@@ -372,6 +372,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             buttons={initialData.inputScheme?.buttons ?? []}
             schemeId={initialData.inputScheme?.id}
             lefty={virtualLefty}
+            onOpenDiscSelect={initialData.isM3u ? discSelectDisclosure.onOpen : undefined}
           />
         )}
 

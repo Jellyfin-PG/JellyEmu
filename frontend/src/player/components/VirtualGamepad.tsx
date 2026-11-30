@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { InputButtonDefinition } from '../../types/player';
 import { PlayerBridge } from '../services/playerBridge';
+import { VirtualStick } from './VirtualStick';
 
 const directions: Record<number, [string, string]> = {
   4: ['↑', 'col-start-2 row-start-1'],
@@ -9,24 +10,55 @@ const directions: Record<number, [string, string]> = {
   7: ['→', 'col-start-3 row-start-2'],
 };
 
-// The IDs are JellyEmu input IDs. The rows only change their on-screen position.
-const faceRowsByScheme: Partial<Record<string, number[][]>> = {
-  segaMD: [[10, 9, 11], [1, 0, 8]], // X Y Z, then A B C
-  nes: [[0, 8]], // B A
+type Layout = {
+  faces: (number | null)[][];
+  center: number[][];
+  shoulders?: [number[], number[]];
+  sticks?: ('left' | 'right')[];
+  cPad?: boolean;
+  angled?: boolean;
 };
-const centerIds = [2, 3];
-const diskIds = [10, 11];
+
+const startSelect = [2, 3];
+const shoulders: [number[], number[]] = [[10], [11]];
+const twoButtons = [[0, 8]];
+const diamond = [[null, 9, null], [1, null, 8], [null, 0, null]];
+
+// These are JellyEmu input IDs. The layout only changes placement and labels.
+const layouts: Partial<Record<string, Layout>> = {
+  segaMD: { faces: [[10, 9, 11], [1, 0, 8]], center: [startSelect] },
+  nes: { faces: twoButtons, center: [startSelect, [10, 11]] },
+  gb: { faces: twoButtons, center: [startSelect], angled: true },
+  gba: { faces: twoButtons, center: [startSelect], shoulders, angled: true },
+  snes: { faces: diamond, center: [startSelect], shoulders },
+  psx: { faces: diamond, center: [startSelect], shoulders: [[10, 12, 14], [11, 13, 15]], sticks: ['left', 'right'] },
+  n64: { faces: [[1, 0]], center: [[12, 3]], shoulders, sticks: ['left'], cPad: true },
+  segaSaturn: { faces: [[9, 10, 11], [1, 0, 8]], center: [[3]], shoulders: [[12], [13]] }
+};
+
+const cDirections = [
+  [23, '↑', 'col-start-2 row-start-1'],
+  [21, '←', 'col-start-1 row-start-2'],
+  [20, '→', 'col-start-3 row-start-2'],
+  [22, '↓', 'col-start-2 row-start-3']
+] as const;
+
+const stickDirectionIds = {
+  left: [16, 17, 18, 19],
+  right: [20, 21, 22, 23]
+};
 
 const directionStyle = 'size-11 text-lg text-white/70 data-[pressed=true]:bg-white/30';
 const faceStyle = 'rounded-full border border-white/30 text-sm shadow-md';
 const defaultFaceStyle = `${faceStyle} size-11 bg-zinc-800/95 data-[pressed=true]:bg-zinc-500`;
-const nesFaceStyle = `${faceStyle} size-14 bg-red-900 data-[pressed=true]:bg-red-600`;
+const handheldFaceStyle = `${faceStyle} size-14 bg-red-900 data-[pressed=true]:bg-red-600`;
 const pillStyle = 'rounded-full border border-white/25 bg-zinc-900/95 px-3 text-[10px] data-[pressed=true]:bg-zinc-600';
 
-export function VirtualGamepad({ buttons, schemeId, lefty }: {
+export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect }: {
   buttons: InputButtonDefinition[];
   schemeId?: string;
   lefty: boolean;
+  onOpenDiscSelect?: () => void;
 }) {
   const active = useRef(new Map<number, number>());
   const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
@@ -97,69 +129,113 @@ export function VirtualGamepad({ buttons, schemeId, lefty }: {
 
   const dpad = buttons.filter((button) => button.id in directions);
   const actions = buttons.filter((button) => button.id >= 0 && button.id < 24 && !(button.id in directions));
-  const faceRows = schemeId ? faceRowsByScheme[schemeId] : undefined;
+  const layout = schemeId ? layouts[schemeId] : undefined;
   const actionsById = new Map(actions.map((button) => [button.id, button]));
-  const centerRows = faceRows
-    ? (schemeId === 'nes' ? [centerIds, diskIds] : [centerIds])
-        .map((row) => row.flatMap((id) => actionsById.get(id) ?? []))
-        .filter((row) => row.length > 0)
-    : [];
-  const arrangedIds = new Set([...(faceRows?.flat() ?? []), ...centerRows.flat().map((button) => button.id)]);
+  const findButtons = (ids: readonly number[]) => ids.flatMap((id) => actionsById.get(id) ?? []);
+  const centerRows = layout?.center.map(findButtons).filter((row) => row.length > 0) ?? [];
+  const sticks = layout?.sticks?.filter((side) => stickDirectionIds[side].every((id) => actionsById.has(id))) ?? [];
+  const arrangedIds = new Set([
+    ...(layout?.faces.flat() ?? []),
+    ...(layout?.center.flat() ?? []),
+    ...(layout?.shoulders?.flat() ?? []),
+    ...sticks.flatMap((side) => stickDirectionIds[side]),
+    ...(layout?.cPad ? cDirections.map(([id]) => id) : [])
+  ]);
   const otherButtons = actions.filter((button) => !arrangedIds.has(button.id));
-  const centerSpace = centerRows.length === 2 ? 'pb-24' : 'pb-12';
+  const selectDisc = schemeId === 'psx' ? onOpenDiscSelect : undefined;
+  const hasCenter = centerRows.length > 0 || sticks.length > 0 || Boolean(selectDisc);
+  const coloredFaces = schemeId === 'nes' || schemeId === 'gb' || schemeId === 'gba';
+  const sideClass = `row-start-1 flex flex-col items-center justify-end gap-1 ${layout?.shoulders ? 'self-stretch' : ''}`;
+
+  const renderShoulders = (ids: number[] = []) => (
+    <div className="mb-auto flex gap-1">
+      {findButtons(ids).map((button) => renderButton(button,
+        `${pillStyle} px-0 size-11`
+      ))}
+    </div>
+  );
 
   return (
     <div
       role="group"
       aria-label="Virtual gamepad"
-      className={`fixed left-[max(0.5rem,env(safe-area-inset-left))]
-        right-[max(0.5rem,env(safe-area-inset-right))]
-        bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))] z-30 flex items-end
-        justify-between gap-2 ${lefty ? 'flex-row-reverse' : ''}
-        ${centerRows.length ? `${centerSpace} min-[540px]:pb-0` : ''}`}
+      className="fixed bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))] left-[max(0.5rem,env(safe-area-inset-left))]
+        right-[max(0.5rem,env(safe-area-inset-right))] z-30 grid grid-cols-2 items-end gap-x-2 gap-y-1
+        min-[540px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
-      {dpad.length > 0 && (
-        <div className="relative isolate grid grid-cols-3 grid-rows-3">
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-0 left-1/3 right-1/3 -z-10 rounded-lg bg-zinc-900"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 top-1/3 bottom-1/3 -z-10 rounded-lg bg-zinc-900"
-          />
-          {dpad.map((button) => renderButton(button, `rounded-md ${directionStyle}`))}
-        </div>
-      )}
+      <div className={`${sideClass} ${lefty ? 'col-start-2 justify-self-end min-[540px]:col-start-3' : 'col-start-1 justify-self-start'}`}>
+        {layout?.shoulders && renderShoulders(layout.shoulders[0])}
+        {dpad.length > 0 && (
+          <div className="relative isolate grid grid-cols-3 grid-rows-3">
+            <div
+              aria-hidden="true"
+              className="absolute inset-y-0 left-1/3 right-1/3 -z-10 rounded-lg bg-zinc-900"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-1/3 bottom-1/3 -z-10 rounded-lg bg-zinc-900"
+            />
+            {dpad.map((button) => renderButton(button, `rounded-md ${directionStyle}`))}
+          </div>
+        )}
+      </div>
 
-      {centerRows.length > 0 && (
-        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1">
-          {centerRows.map((row) => (
+      {hasCenter && (
+        <div className="col-span-2 row-start-2 flex flex-col items-center gap-1
+          min-[540px]:col-span-1 min-[540px]:col-start-2 min-[540px]:row-start-1"
+        >
+          {sticks.length > 0 && (
+            <div className={`flex gap-2 ${lefty ? 'flex-row-reverse' : ''}`}>
+              {sticks.map((side) => <VirtualStick key={side} side={side} />)}
+            </div>
+          )}
+          {centerRows.map((row, index) => (
             <div key={row[0].id} className="flex gap-2 whitespace-nowrap">
               {row.map((button) => renderButton(
                 button,
                 pillStyle,
                 schemeId === 'nes' && button.id === 11 ? 'EJECT / INSERT' : undefined
               ))}
+              {index === 0 && selectDisc && (
+                <button
+                  type="button"
+                  aria-label="Select Disc"
+                  className={`pointer-events-auto min-h-11 min-w-11 font-semibold text-white ${pillStyle} active:bg-zinc-600`}
+                  onClick={selectDisc}
+                >
+                  DISC
+                </button>
+              )}
             </div>
           ))}
         </div>
       )}
 
-      <div className={`flex min-w-0 max-w-[56%] flex-col items-center gap-1.5
-        ${lefty ? 'mr-auto' : 'ml-auto'} ${faceRows ? '' : 'w-44'}`}
-      >
-        {faceRows?.map((row) => (
-          <div key={row[0]} className="flex gap-1.5">
-            {row.flatMap((id) => {
+      <div className={`${sideClass} min-w-0 ${lefty ? 'col-start-1 justify-self-start' : 'col-start-2 justify-self-end min-[540px]:col-start-3'}`}>
+        {layout?.shoulders && renderShoulders(layout.shoulders[1])}
+        {layout?.cPad && (
+          <div role="group" aria-label="C-buttons" className="grid grid-cols-3 grid-rows-3">
+            {cDirections.flatMap(([id, arrow, position]) => {
+              const button = actionsById.get(id);
+              return button ? renderButton(button, `${faceStyle} size-11 ${position} bg-amber-700 data-[pressed=true]:bg-amber-500`, arrow) : [];
+            })}
+          </div>
+        )}
+        {layout?.faces.map((row, rowIndex) => (
+          <div key={rowIndex} className={`flex ${row.includes(null) ? '' : 'gap-1.5'} ${layout.angled ? 'items-start' : ''}`}>
+            {row.flatMap((id, index) => {
+              if (id === null) return <span key={`space-${index}`} aria-hidden="true" className="size-11" />;
               const button = actionsById.get(id);
               if (!button) return [];
-              return renderButton(button, schemeId === 'nes' ? nesFaceStyle : defaultFaceStyle);
+              const style = coloredFaces ? handheldFaceStyle : defaultFaceStyle;
+              const position = layout.angled && index === 0 ? 'mt-3' : '';
+              const label = schemeId === 'psx' ? button.label.split(' ')[0] : undefined;
+              return renderButton(button, `${style} ${position}`, label);
             })}
           </div>
         ))}
         {otherButtons.length > 0 && (
-          <div className={`grid w-full gap-1 ${faceRows ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          <div className="grid w-36 max-w-full grid-cols-3 gap-1 min-[540px]:w-44">
             {otherButtons.map((button) => renderButton(
               button,
               button.label.length === 1
