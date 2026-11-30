@@ -36,6 +36,9 @@ const layouts: Partial<Record<string, Layout>> = {
   segaSaturn: { faces: [[9, 10, 11], [1, 0, 8]], center: [[3]], shoulders: [[12], [13]] }
 };
 
+// On short screens, B and A fill the two corners beside C-down.
+const compactN64Faces = 'landscape:[@media(max-height:319px)]:absolute landscape:[@media(max-height:319px)]:inset-x-0 landscape:[@media(max-height:319px)]:bottom-0 landscape:[@media(max-height:319px)]:justify-between';
+
 const cDirections = [
   [23, '↑', 'col-start-2 row-start-1'],
   [21, '←', 'col-start-1 row-start-2'],
@@ -211,7 +214,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect }: {
         </div>
       )}
 
-      <div className={`${sideClass} min-w-0 ${lefty ? 'col-start-1 justify-self-start' : 'col-start-2 justify-self-end min-[540px]:col-start-3'}`}>
+      <div className={`${sideClass} relative min-w-0 ${lefty ? 'col-start-1 justify-self-start' : 'col-start-2 justify-self-end min-[540px]:col-start-3'}`}>
         {layout?.shoulders && renderShoulders(layout.shoulders[1])}
         {layout?.cPad && (
           <div role="group" aria-label="C-buttons" className="grid grid-cols-3 grid-rows-3">
@@ -222,7 +225,11 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect }: {
           </div>
         )}
         {layout?.faces.map((row, rowIndex) => (
-          <div key={rowIndex} className={`flex ${row.includes(null) ? '' : 'gap-1.5'} ${layout.angled ? 'items-start' : ''}`}>
+          <div
+            key={rowIndex}
+            className={`flex ${row.includes(null) ? '' : 'gap-1.5'} ${layout.angled ? 'items-start' : ''}
+              ${layout.cPad ? compactN64Faces : ''}`}
+          >
             {row.flatMap((id, index) => {
               if (id === null) return <span key={`space-${index}`} aria-hidden="true" className="size-11" />;
               const button = actionsById.get(id);
