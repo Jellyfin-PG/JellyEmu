@@ -36,8 +36,8 @@ const layouts: Partial<Record<string, Layout>> = {
   segaSaturn: { faces: [[9, 10, 11], [1, 0, 8]], center: [[3]], shoulders: [[12], [13]] }
 };
 
-// On short screens, B and A fill the two corners beside C-down.
-const compactN64Faces = 'landscape:[@media(max-height:319px)]:absolute landscape:[@media(max-height:319px)]:inset-x-0 landscape:[@media(max-height:319px)]:bottom-0 landscape:[@media(max-height:319px)]:justify-between';
+// Short landscape uses the horizontal space to give A/B a separate column.
+const shortLandscapeFaces = 'landscape:[@media(max-height:331px)]:flex-col';
 
 const cDirections = [
   [23, '↑', 'col-start-2 row-start-1'],
@@ -56,6 +56,15 @@ const faceStyle = 'rounded-full border border-white/30 text-sm shadow-md';
 const defaultFaceStyle = `${faceStyle} size-11 bg-zinc-800/95 data-[pressed=true]:bg-zinc-500`;
 const handheldFaceStyle = `${faceStyle} size-14 bg-red-900 data-[pressed=true]:bg-red-600`;
 const pillStyle = 'rounded-full border border-white/25 bg-zinc-900/95 px-3 text-[10px] data-[pressed=true]:bg-zinc-600';
+
+function PadSurface({ color }: { color: string }) {
+  return (
+    <>
+      <div aria-hidden="true" className={`absolute inset-y-0 left-1/3 right-1/3 -z-10 rounded-lg ${color}`} />
+      <div aria-hidden="true" className={`absolute inset-x-0 top-1/3 bottom-1/3 -z-10 rounded-lg ${color}`} />
+    </>
+  );
+}
 
 export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect }: {
   buttons: InputButtonDefinition[];
@@ -170,14 +179,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect }: {
         {layout?.shoulders && renderShoulders(layout.shoulders[0])}
         {dpad.length > 0 && (
           <div className="relative isolate grid grid-cols-3 grid-rows-3">
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-1/3 right-1/3 -z-10 rounded-lg bg-zinc-900"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-1/3 bottom-1/3 -z-10 rounded-lg bg-zinc-900"
-            />
+            <PadSurface color="bg-zinc-900" />
             {dpad.map((button) => renderButton(button, `rounded-md ${directionStyle}`))}
           </div>
         )}
@@ -214,33 +216,44 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect }: {
         </div>
       )}
 
-      <div className={`${sideClass} relative min-w-0 ${lefty ? 'col-start-1 justify-self-start' : 'col-start-2 justify-self-end min-[540px]:col-start-3'}`}>
+      <div className={`${sideClass} min-w-0 ${lefty ? 'col-start-1 justify-self-start' : 'col-start-2 justify-self-end min-[540px]:col-start-3'}`}>
         {layout?.shoulders && renderShoulders(layout.shoulders[1])}
-        {layout?.cPad && (
-          <div role="group" aria-label="C-buttons" className="grid grid-cols-3 grid-rows-3">
-            {cDirections.flatMap(([id, arrow, position]) => {
-              const button = actionsById.get(id);
-              return button ? renderButton(button, `${faceStyle} size-11 ${position} bg-amber-700 data-[pressed=true]:bg-amber-500`, arrow) : [];
-            })}
-          </div>
-        )}
-        {layout?.faces.map((row, rowIndex) => (
-          <div
-            key={rowIndex}
-            className={`flex ${row.includes(null) ? '' : 'gap-1.5'} ${layout.angled ? 'items-start' : ''}
-              ${layout.cPad ? compactN64Faces : ''}`}
-          >
-            {row.flatMap((id, index) => {
-              if (id === null) return <span key={`space-${index}`} aria-hidden="true" className="size-11" />;
-              const button = actionsById.get(id);
-              if (!button) return [];
-              const style = coloredFaces ? handheldFaceStyle : defaultFaceStyle;
-              const position = layout.angled && index === 0 ? 'mt-3' : '';
-              const label = schemeId === 'psx' ? button.label.split(' ')[0] : undefined;
-              return renderButton(button, `${style} ${position}`, label);
-            })}
-          </div>
-        ))}
+        <div
+          className={layout?.cPad
+            ? `flex flex-col items-center gap-3 landscape:[@media(max-height:331px)]:items-end
+              ${lefty ? 'landscape:[@media(max-height:331px)]:flex-row-reverse' : 'landscape:[@media(max-height:331px)]:flex-row'}`
+            : 'contents'}
+        >
+          {layout?.cPad && (
+            <div role="group" aria-label="C-buttons" className="relative isolate grid grid-cols-3 grid-rows-3">
+              <PadSurface color="bg-amber-700" />
+              <span aria-hidden="true" className="pointer-events-none col-start-2 row-start-2 grid place-items-center text-xs font-bold text-white">
+                C
+              </span>
+              {cDirections.flatMap(([id, arrow, position]) => {
+                const button = actionsById.get(id);
+                return button ? renderButton(button, `size-11 rounded-md text-lg ${position} data-[pressed=true]:bg-amber-500`, arrow) : [];
+              })}
+            </div>
+          )}
+          {layout?.faces.map((row, rowIndex) => (
+            <div
+              key={rowIndex}
+              className={`flex ${row.includes(null) ? '' : 'gap-1.5'} ${layout.angled ? 'items-start' : ''}
+                ${layout.cPad ? shortLandscapeFaces : ''}`}
+            >
+              {row.flatMap((id, index) => {
+                if (id === null) return <span key={`space-${index}`} aria-hidden="true" className="size-11" />;
+                const button = actionsById.get(id);
+                if (!button) return [];
+                const style = coloredFaces ? handheldFaceStyle : defaultFaceStyle;
+                const position = layout.angled && index === 0 ? 'mt-3' : '';
+                const label = schemeId === 'psx' ? button.label.split(' ')[0] : undefined;
+                return renderButton(button, `${style} ${position}`, label);
+              })}
+            </div>
+          ))}
+        </div>
         {otherButtons.length > 0 && (
           <div className="grid w-36 max-w-full grid-cols-3 gap-1 min-[540px]:w-44">
             {otherButtons.map((button) => renderButton(
