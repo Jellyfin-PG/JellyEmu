@@ -15,6 +15,7 @@ const faceRowsByScheme: Partial<Record<string, number[][]>> = {
   nes: [[0, 8]], // B A
 };
 const centerIds = [2, 3];
+const diskIds = [10, 11];
 
 const directionStyle = 'size-11 text-lg text-white/70 data-[pressed=true]:bg-white/30';
 const faceStyle = 'rounded-full border border-white/30 text-sm shadow-md';
@@ -98,11 +99,14 @@ export function VirtualGamepad({ buttons, schemeId, lefty }: {
   const actions = buttons.filter((button) => button.id >= 0 && button.id < 24 && !(button.id in directions));
   const faceRows = schemeId ? faceRowsByScheme[schemeId] : undefined;
   const actionsById = new Map(actions.map((button) => [button.id, button]));
-  const centerButtons = faceRows ? centerIds.flatMap((id) => actionsById.get(id) ?? []) : [];
-  const faceIds = faceRows?.flat();
-  const otherButtons = faceIds
-    ? actions.filter((button) => !centerIds.includes(button.id) && !faceIds.includes(button.id))
-    : actions;
+  const centerRows = faceRows
+    ? (schemeId === 'nes' ? [centerIds, diskIds] : [centerIds])
+        .map((row) => row.flatMap((id) => actionsById.get(id) ?? []))
+        .filter((row) => row.length > 0)
+    : [];
+  const arrangedIds = new Set([...(faceRows?.flat() ?? []), ...centerRows.flat().map((button) => button.id)]);
+  const otherButtons = actions.filter((button) => !arrangedIds.has(button.id));
+  const centerSpace = centerRows.length === 2 ? 'pb-24' : 'pb-12';
 
   return (
     <div
@@ -112,7 +116,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty }: {
         right-[max(0.5rem,env(safe-area-inset-right))]
         bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))] z-30 flex items-end
         justify-between gap-2 ${lefty ? 'flex-row-reverse' : ''}
-        ${centerButtons.length ? 'pb-12 min-[540px]:pb-0' : ''}`}
+        ${centerRows.length ? `${centerSpace} min-[540px]:pb-0` : ''}`}
     >
       {dpad.length > 0 && (
         <div className="relative isolate grid grid-cols-3 grid-rows-3">
@@ -128,9 +132,17 @@ export function VirtualGamepad({ buttons, schemeId, lefty }: {
         </div>
       )}
 
-      {centerButtons.length > 0 && (
-        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 gap-2">
-          {centerButtons.map((button) => renderButton(button, pillStyle))}
+      {centerRows.length > 0 && (
+        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1">
+          {centerRows.map((row) => (
+            <div key={row[0].id} className="flex gap-2 whitespace-nowrap">
+              {row.map((button) => renderButton(
+                button,
+                pillStyle,
+                schemeId === 'nes' && button.id === 11 ? 'EJECT / INSERT' : undefined
+              ))}
+            </div>
+          ))}
         </div>
       )}
 
@@ -152,8 +164,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty }: {
               button,
               button.label.length === 1
                 ? `${defaultFaceStyle} justify-self-center`
-                : `${pillStyle} break-words px-1`,
-              schemeId === 'nes' && button.id === 11 ? 'EJECT / INSERT' : undefined
+                : `${pillStyle} break-words px-1`
             ))}
           </div>
         )}
