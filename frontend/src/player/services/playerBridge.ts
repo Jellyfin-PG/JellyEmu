@@ -748,6 +748,13 @@ export class PlayerBridge {
     }
   }
 
+  public static sendVirtualStick(side: 'left' | 'right', x: number, y: number): void {
+    const input = this.emu?.input;
+    if (!input) return;
+    input.sendAxis(0, side === 'left' ? 'L_STICK_X' : 'R_STICK_X', x);
+    input.sendAxis(0, side === 'left' ? 'L_STICK_Y' : 'R_STICK_Y', y);
+  }
+
   public static async syncVirtualControls(userId: string | undefined, enabled: boolean, lefty: boolean): Promise<void> {
     const e = this.getEmulator();
     if (e) {

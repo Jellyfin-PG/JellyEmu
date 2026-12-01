@@ -368,7 +368,12 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
         />
 
         {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && (
-          <VirtualGamepad buttons={initialData.inputScheme?.buttons ?? []} lefty={virtualLefty} />
+          <VirtualGamepad
+            buttons={initialData.inputScheme?.buttons ?? []}
+            schemeId={initialData.inputScheme?.id}
+            lefty={virtualLefty}
+            onOpenDiscSelect={initialData.isM3u ? discSelectDisclosure.onOpen : undefined}
+          />
         )}
 
         {/* Bottom Dock */}
