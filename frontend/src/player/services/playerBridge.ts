@@ -8,6 +8,7 @@ import {
   GamepadDetails
 } from '../../types/player';
 import { PlayerSessionTracker } from './playerSession';
+import { romCache } from './romCache';
 
 export class PlayerBridge {
   private static emu: RetroKit | null = null;
@@ -203,38 +204,84 @@ export class PlayerBridge {
     const urlClean = (config.romUrl || '').split('?')[0];
     const ext = urlClean.includes('.') ? urlClean.split('.').pop()! : 'bin';
     const cleanGameName = (config.gameName || config.itemId || 'game').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const cacheKey = config.itemId || urlClean;
     let primaryRomUrl = config.romUrl;
     let resolvedFileName = `${cleanGameName}.${ext}`;
     let additionalFiles: Array<{ name: string; data: Uint8Array }> | undefined;
+    let romInput: string | Uint8Array = primaryRomUrl;
 
-    // Fetch multi-file / folder manifest if applicable
-    if (config.hasAdditionalFiles && config.itemId) {
-      try {
-        const userQuery = config.userId ? `?userId=${encodeURIComponent(config.userId)}` : '';
-        const filesResp = await fetch(this.getUrl(`/jellyemu/rom/${config.itemId}/files${userQuery}`), {
-          headers: this.getAuthHeaders()
-        });
-        if (filesResp.ok) {
-          const manifest = await filesResp.json();
-          const fileList: Array<{ name: string; url: string }> = Array.isArray(manifest?.files) ? manifest.files : [];
-          if (manifest?.primaryFile && manifest?.primaryUrl) {
-            primaryRomUrl = this.getUrl(manifest.primaryUrl);
-            resolvedFileName = manifest.primaryFile;
+    const cachedRom = cacheKey ? await romCache.get(cacheKey) : null;
+    if (cachedRom) {
+      romInput = new Uint8Array(cachedRom.romData);
+      if (cachedRom.fileName) {
+        resolvedFileName = cachedRom.fileName;
+      }
+      if (cachedRom.additionalFiles && cachedRom.additionalFiles.length > 0) {
+        additionalFiles = cachedRom.additionalFiles.map((f) => ({
+          name: f.name,
+          data: new Uint8Array(f.data)
+        }));
+      }
+      console.info(
+        `[PlayerBridge] Loaded ROM from offline browser cache (${resolvedFileName}, ${cachedRom.romData.byteLength} bytes)`
+      );
+    } else {
+      // Fetch multi-file / folder manifest if applicable
+      if (config.hasAdditionalFiles && config.itemId) {
+        try {
+          const userQuery = config.userId ? `?userId=${encodeURIComponent(config.userId)}` : '';
+          const filesResp = await fetch(this.getUrl(`/jellyemu/rom/${config.itemId}/files${userQuery}`), {
+            headers: this.getAuthHeaders()
+          });
+          if (filesResp.ok) {
+            const manifest = await filesResp.json();
+            const fileList: Array<{ name: string; url: string }> = Array.isArray(manifest?.files) ? manifest.files : [];
+            if (manifest?.primaryFile && manifest?.primaryUrl) {
+              primaryRomUrl = this.getUrl(manifest.primaryUrl);
+              resolvedFileName = manifest.primaryFile;
+            }
+            const companions = fileList.filter((f) => f.name && f.name !== resolvedFileName && f.url);
+            if (companions.length > 0) {
+              const loaded = await Promise.all(
+                companions.map(async (f) => {
+                  const r = await fetch(this.getUrl(f.url), { headers: this.getAuthHeaders() });
+                  if (!r.ok) return null;
+                  return { name: f.name, data: new Uint8Array(await r.arrayBuffer()) };
+                })
+              );
+              additionalFiles = loaded.filter((x): x is { name: string; data: Uint8Array } => x !== null);
+            }
           }
-          const companions = fileList.filter((f) => f.name && f.name !== resolvedFileName && f.url);
-          if (companions.length > 0) {
-            const loaded = await Promise.all(
-              companions.map(async (f) => {
-                const r = await fetch(this.getUrl(f.url), { headers: this.getAuthHeaders() });
-                if (!r.ok) return null;
-                return { name: f.name, data: new Uint8Array(await r.arrayBuffer()) };
-              })
-            );
-            additionalFiles = loaded.filter((x): x is { name: string; data: Uint8Array } => x !== null);
-          }
+        } catch (err) {
+          console.warn('[PlayerBridge] Failed to fetch multi-file ROM manifest:', err);
         }
-      } catch (err) {
-        console.warn('[PlayerBridge] Failed to fetch multi-file ROM manifest:', err);
+      }
+
+      if (primaryRomUrl) {
+        try {
+          const romResp = await fetch(this.getUrl(primaryRomUrl), {
+            headers: this.getAuthHeaders()
+          });
+          if (romResp.ok) {
+            const romBuf = await romResp.arrayBuffer();
+            romInput = new Uint8Array(romBuf);
+            if (cacheKey) {
+              void romCache.put({
+                key: cacheKey,
+                fileName: resolvedFileName,
+                romData: romBuf,
+                additionalFiles: additionalFiles?.map((f) => ({
+                  name: f.name,
+                  data: f.data.slice().buffer
+                })),
+                updatedAt: Date.now()
+              });
+            }
+          }
+        } catch (err) {
+          console.warn('[PlayerBridge] Failed to prefetch/cache ROM, falling back to URL load:', err);
+          romInput = primaryRomUrl;
+        }
       }
     }
 
@@ -288,7 +335,7 @@ export class PlayerBridge {
     }
 
     // Load Game via RetroKit
-    await this.emu.load(primaryRomUrl, {
+    await this.emu.load(romInput, {
       core: config.core,
       system: config.platformTag,
       platformTag: config.platformTag,
@@ -633,8 +680,9 @@ export class PlayerBridge {
     }
   }
 
-  public static async deleteCachedRom(_itemId?: string): Promise<boolean> {
+  public static async deleteCachedRom(itemId?: string): Promise<boolean> {
     try {
+      const cacheDeleted = itemId ? await romCache.delete(itemId) : await romCache.clear();
       const e = this.getEmulator();
       if (e && e.gameManager && typeof e.gameManager.deleteCache === 'function') {
         e.gameManager.deleteCache();
@@ -647,7 +695,7 @@ export class PlayerBridge {
           }
         }
       }
-      return true;
+      return cacheDeleted;
     } catch {
       return false;
     }
