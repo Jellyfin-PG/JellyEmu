@@ -216,6 +216,12 @@ export class PlayerBridge {
       if (cachedRom.fileName) {
         resolvedFileName = cachedRom.fileName;
       }
+      if (
+        cachedRom.extension &&
+        !resolvedFileName.toLowerCase().endsWith(`.${cachedRom.extension.toLowerCase()}`)
+      ) {
+        resolvedFileName = `${resolvedFileName}.${cachedRom.extension}`;
+      }
       if (cachedRom.additionalFiles && cachedRom.additionalFiles.length > 0) {
         additionalFiles = cachedRom.additionalFiles.map((f) => ({
           name: f.name,
@@ -263,12 +269,32 @@ export class PlayerBridge {
             headers: this.getAuthHeaders()
           });
           if (romResp.ok) {
+            const disp = romResp.headers.get('content-disposition') || '';
+            const dispMatch = disp.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+            const hdrName = romResp.headers.get('x-rom-name');
+            const hdrExt = (romResp.headers.get('x-rom-extension') || '').replace(/^\./, '');
+
+            if (dispMatch?.[1]) {
+              resolvedFileName = decodeURIComponent(dispMatch[1].trim());
+            } else if (hdrName && hdrExt) {
+              resolvedFileName = `${hdrName}.${hdrExt}`;
+            }
+
+            const resolvedExt =
+              (resolvedFileName.includes('.') ? resolvedFileName.split('.').pop() : '') ||
+              hdrExt ||
+              ext;
+            if (resolvedExt && !resolvedFileName.toLowerCase().endsWith(`.${resolvedExt.toLowerCase()}`)) {
+              resolvedFileName = `${resolvedFileName}.${resolvedExt}`;
+            }
+
             const romBuf = await romResp.arrayBuffer();
             romInput = new Uint8Array(romBuf);
             if (cacheKey) {
               void romCache.put({
                 key: cacheKey,
                 fileName: resolvedFileName,
+                extension: resolvedExt,
                 romData: romBuf,
                 additionalFiles: additionalFiles?.map((f) => ({
                   name: f.name,

@@ -1,6 +1,7 @@
 export interface CachedRomEntry {
   key: string;
   fileName: string;
+  extension: string;
   romData: ArrayBuffer;
   additionalFiles?: Array<{ name: string; data: ArrayBuffer }>;
   updatedAt: number;
