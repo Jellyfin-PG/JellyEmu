@@ -578,22 +578,40 @@
       let activeSlot = 0;
       let currentIndex = 0;
       let cycleStart = performance.now();
-      let portalVideoOpacity = 0;
+      let portalFadeProgress = 0;
+      let portalVideoReady = false;
+      let portalLoadToken = 0;
 
       function loadVideoInto(el, item, isPortal) {
+        const token = isPortal ? ++portalLoadToken : portalLoadToken;
         if (isPortal) {
-          portalVideoOpacity = 0;
+          portalFadeProgress = 0;
+          portalVideoReady = false;
         }
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+
         el.muted = true;
         el.src = item.src;
         el.load();
-        const seekAndPlay = () => {
+
+        const startPlayback = () => {
+          if (isPortal && token !== portalLoadToken) return;
           if (item.startAt && el.duration && el.duration > item.startAt + 5) {
             try { el.currentTime = item.startAt; } catch (_) {}
           }
-          el.play().catch(() => {});
+          const markReady = () => {
+            if (isPortal && token === portalLoadToken) {
+              portalVideoReady = true;
+            }
+          };
+          el.addEventListener('seeked', markReady, { once: true });
+          el.addEventListener('playing', markReady, { once: true });
+          el.play().then(markReady).catch(() => {});
         };
-        el.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+
+        el.addEventListener('loadedmetadata', startPlayback, { once: true });
         el.play().catch(() => {});
       }
 
@@ -619,11 +637,14 @@
         activeSlot = activeSlot === 0 ? 1 : 0;
         cycleStart = performance.now();
 
-        // Preload the following gameplay video into the newly hidden portal buffer
-        portalVideoOpacity = 0;
+        // Immediately clear old video from the new portal slot so no remnant ever appears,
+        // and start loading the next preview video after the crossfade finishes.
+        portalFadeProgress = 0;
+        portalVideoReady = false;
+        ++portalLoadToken;
         setTimeout(() => {
           loadVideoInto(outgoing, nextPreviewItem, true);
-        }, 1250);
+        }, 1150);
       }
 
       // Initialize current background video (CH-01) and live portal preview video (CH-02)
@@ -787,6 +808,7 @@
           }
           if (t >= 1) {
             gateway.active = false;
+            gateway.switched = false;
           }
         }
 
@@ -840,12 +862,20 @@
           ctx.closePath();
           ctx.clip();
 
-          // Always show black while loading, then smoothly fade the preview video in once ready
+          // Always show black while loading/transitioning, then smoothly fade in with a soft cloudy dissolve
           ctx.fillStyle = '#000000';
           ctx.fillRect(0, 0, width, height);
 
-          if (portalVideo && portalVideo.readyState >= 2 && portalVideo.videoWidth > 0) {
-            portalVideoOpacity = Math.min(1, portalVideoOpacity + 0.035);
+          const canShowPortalVideo =
+            !gateway.switched &&
+            portalVideoReady &&
+            portalVideo &&
+            portalVideo.readyState >= 2 &&
+            portalVideo.videoWidth > 0;
+
+          if (canShowPortalVideo) {
+            portalFadeProgress = Math.min(1, portalFadeProgress + 0.012);
+            const smoothAlpha = portalFadeProgress * portalFadeProgress * (3 - 2 * portalFadeProgress);
             const vw = portalVideo.videoWidth;
             const vh = portalVideo.videoHeight;
             const coverScale = Math.max(width / vw, height / vh);
@@ -854,12 +884,29 @@
             const dx = (width - dw) * 0.5;
             const dy = (height - dh) * 0.5;
             ctx.save();
-            ctx.globalAlpha = portalVideoOpacity;
-            ctx.filter = 'brightness(0.95) contrast(1.12) saturate(1.22)';
+            ctx.globalAlpha = smoothAlpha;
+            ctx.filter = `blur(${((1 - smoothAlpha) * 8).toFixed(2)}px) brightness(0.95) contrast(1.12) saturate(1.22)`;
             ctx.drawImage(portalVideo, dx, dy, dw, dh);
             ctx.restore();
+
+            // Soft cloudy mist layer that parts as the preview fades in
+            if (smoothAlpha < 0.99) {
+              const cloudAlpha = 1 - smoothAlpha;
+              for (let c = 0; c < 4; c++) {
+                const ang = now * 0.0005 + c * 1.57;
+                const cx = pointer.x + Math.cos(ang) * scale * 0.38;
+                const cy = pointer.y + Math.sin(ang * 1.3) * scale * 0.38;
+                const rad = scale * (0.95 + 0.25 * Math.sin(now * 0.001 + c));
+                const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+                cg.addColorStop(0, `rgba(10, 16, 30, ${0.72 * cloudAlpha})`);
+                cg.addColorStop(0.55, `rgba(6, 10, 20, ${0.42 * cloudAlpha})`);
+                cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = cg;
+                ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+              }
+            }
           } else {
-            portalVideoOpacity = 0;
+            portalFadeProgress = 0;
           }
 
           // Subtle faceted glass sheen over the portal triangles
