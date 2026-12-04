@@ -87,6 +87,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: JellyEmu v${{ steps.version.outputs.VERSION }}
+          append_body: true
           body: |
             ## JellyEmu v${{ steps.version.outputs.VERSION }}
 

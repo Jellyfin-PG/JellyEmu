@@ -51,4 +51,4 @@ template: |
   $CHANGES
 
   ### Installation
-  Download `JellyEmu_$RESOLVED_VERSION.zip`, extract, and copy both DLLs to your Jellyfin plugins folder.
+  Download `JellyEmu_$RESOLVED_VERSION.zip`, extract, and copy the DLLs to your Jellyfin plugins folder.
