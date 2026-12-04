@@ -862,10 +862,8 @@
           ctx.closePath();
           ctx.clip();
 
-          // Always show black while loading/transitioning, then smoothly fade in with a soft cloudy dissolve
-          ctx.fillStyle = '#000000';
-          ctx.fillRect(0, 0, width, height);
-
+          // Keep portal transparent while loading/transitioning so the current background video shows seamlessly,
+          // then smoothly fade the next preview in with a soft cloudy dissolve
           const canShowPortalVideo =
             !gateway.switched &&
             portalVideoReady &&
