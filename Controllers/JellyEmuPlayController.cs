@@ -169,6 +169,7 @@ namespace JellyEmu.Controllers
                 data_base_url = JsEnc(dataBaseUrl),
                 available_cores_json = availableCoresJson,
                 input_scheme_json = inputSchemeJson,
+                player_canvas_id = inputScheme?.Id == "dos" ? "canvas" : "retrokit-canvas",
                 save_get_url = JsEnc(saveGetUrl),
                 save_post_url = JsEnc(savePostUrl),
                 active_slot = activeSlot,

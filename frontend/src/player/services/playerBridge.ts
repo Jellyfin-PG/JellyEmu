@@ -365,6 +365,7 @@ export class PlayerBridge {
       core: config.core,
       system: config.platformTag,
       platformTag: config.platformTag,
+      preserveCanvas: config.inputScheme?.id === 'dos' ? true : undefined,
       fileName: resolvedFileName,
       gameId: config.itemId,
       bios: biosMap,
@@ -1162,7 +1163,7 @@ export class PlayerBridge {
   // Screenshots
   public static captureCanvas(format = 'image/jpeg', quality = 0.9): string | null {
     try {
-      const canvas = (document.getElementById('retrokit-canvas') ||
+      const canvas = (document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') ||
         document.querySelector('canvas:not([data-hud-canvas])')) as HTMLCanvasElement | null;
       if (canvas && canvas.width > 0 && canvas.height > 0) {
         const dpr = window.devicePixelRatio || 1;

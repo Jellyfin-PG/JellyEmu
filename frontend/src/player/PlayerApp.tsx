@@ -14,6 +14,7 @@ import { InGameDiscSelectModal } from './components/InGameDiscSelectModal';
 import { PlayerNotification } from './components/PlayerNotification';
 import { PlayerPerformanceOverlay } from './components/PlayerPerformanceOverlay';
 import { PlayerBridge } from './services/playerBridge';
+import { DosTouchControls } from './components/DosTouchControls';
 import { VirtualGamepad } from './components/VirtualGamepad';
 
 interface PlayerAppProps {
@@ -49,7 +50,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
   const [supportsSaveStates, setSupportsSaveStates] = useState<boolean | undefined>(undefined);
   const [supportsSram, setSupportsSram] = useState<boolean | undefined>(undefined);
   const [engineReady, setEngineReady] = useState(false);
-  const isRetroKit = Boolean(document.getElementById('retrokit-canvas'));
+  const isRetroKit = Boolean(document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]'));
   const [virtualEnabled, setVirtualEnabled] = useState(
     initialData.virtualGamepad === 'true' || initialData.virtualGamepad === '1'
   );
@@ -63,7 +64,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
     let booted = false;
     const attemptBoot = async () => {
       if (booted || PlayerBridge.getEngine()) return;
-      const canvas = (document.getElementById('retrokit-canvas') ||
+      const canvas = (document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') ||
         document.querySelector('canvas.ejs_canvas') ||
         document.querySelector('#game canvas') ||
         document.querySelector('canvas')) as HTMLCanvasElement | null;
@@ -134,16 +135,16 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
   useEffect(() => {
     setHasOpenModal(anyModalOpen);
     if (!anyModalOpen) {
-      const canvas = document.getElementById('retrokit-canvas') as HTMLElement | null;
+      const canvas = document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') as HTMLElement | null;
       if (canvas) {
         requestAnimationFrame(() => canvas.focus({ preventScroll: true }));
       }
     }
   }, [anyModalOpen, setHasOpenModal]);
 
-  // Ensure clicking/tapping anywhere on the game screen always focuses #retrokit-canvas and blurs any dock/topbar button
+  // Ensure clicking/tapping anywhere on the game screen always focuses the RetroKit canvas and blurs any dock/topbar button
   useEffect(() => {
-    const canvas = document.getElementById('retrokit-canvas') as HTMLElement | null;
+    const canvas = document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') as HTMLElement | null;
     if (!canvas) return;
     if (!canvas.hasAttribute('tabindex')) {
       canvas.setAttribute('tabindex', '0');
@@ -220,7 +221,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
       const activeEl = document.activeElement as HTMLElement | null;
       if (activeEl && activeEl.tagName === 'BUTTON' && !activeEl.closest('[role="dialog"]')) {
         activeEl.blur();
-        const canvas = document.getElementById('retrokit-canvas') as HTMLElement | null;
+        const canvas = document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') as HTMLElement | null;
         canvas?.focus({ preventScroll: true });
       }
 
@@ -367,7 +368,10 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
           isArSupported={isArSupported}
         />
 
-        {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && (
+        {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && initialData.inputScheme?.id === 'dos' && (
+          <DosTouchControls buttons={initialData.inputScheme.buttons} lefty={virtualLefty} />
+        )}
+        {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && initialData.inputScheme?.id !== 'dos' && (
           <VirtualGamepad
             buttons={initialData.inputScheme?.buttons ?? []}
             schemeId={initialData.inputScheme?.id}
