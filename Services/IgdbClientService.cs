@@ -17,7 +17,7 @@ namespace JellyEmu.Services
         }
 
         private string ClientId => Plugin.Instance?.Configuration.IgdbClientId ?? string.Empty;
-        private string ClientSecret => Plugin.Instance?.Configuration.IgdbClientSecret ?? string.Empty;
+        private string ClientSecret => Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.IgdbClientSecret, nameof(PluginConfiguration.IgdbClientSecret));
 
         public async Task<string> GetTokenAsync(CancellationToken cancellationToken)
         {

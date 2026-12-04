@@ -18,7 +18,7 @@ namespace JellyEmu.Providers
         protected static bool IsEnabled => Plugin.Instance?.Configuration.RommEnabled == true;
         protected static string InstanceUrl => (Plugin.Instance?.Configuration.RommInstanceUrl ?? string.Empty).TrimEnd('/');
         protected static string Username => Plugin.Instance?.Configuration.RommUsername ?? string.Empty;
-        protected static string Password => Plugin.Instance?.Configuration.RommPassword ?? string.Empty;
+        protected static string Password => Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.RommPassword, nameof(PluginConfiguration.RommPassword));
 
         protected BaseRommProvider(IHttpClientFactory httpClientFactory, ILogger logger)
         {

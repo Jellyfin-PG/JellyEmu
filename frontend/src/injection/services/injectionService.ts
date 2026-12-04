@@ -189,6 +189,52 @@ export const injectionService = {
     }
   },
 
+  getSaveShareStatus: async (
+    itemId: string,
+    userId: string,
+    slot: number
+  ): Promise<{ active: boolean; token?: string; shareUrl?: string; createdAt?: string }> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${itemId}/${userId}/${slot}`);
+      const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+      if (!res.ok) return { active: false };
+      return await res.json();
+    } catch {
+      return { active: false };
+    }
+  },
+
+  createSaveShare: async (
+    itemId: string,
+    userId: string,
+    slot: number
+  ): Promise<{ active: boolean; token?: string; shareUrl?: string; createdAt?: string }> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${itemId}/${userId}/${slot}`);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: injectionService.getAuthHeaders()
+      });
+      if (!res.ok) return { active: false };
+      return await res.json();
+    } catch {
+      return { active: false };
+    }
+  },
+
+  revokeSaveShare: async (itemId: string, userId: string, slot: number): Promise<boolean> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${itemId}/${userId}/${slot}`);
+      const res = await fetch(url, {
+        method: 'DELETE',
+        headers: injectionService.getAuthHeaders()
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
   getPlaytime: async (itemId: string, userId: string): Promise<{ seconds: number } | null> => {
     try {
       const url = jellyfinApi.getApiUrl(`jellyemu/playtime/${itemId}/${userId}`);

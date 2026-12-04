@@ -159,8 +159,11 @@ namespace JellyEmu.Services
             var effectiveManualUrl = localManualUrl ?? details?.ManualUrl;
             var effectiveGuideUrl = details?.GuideUrl;
             var effectiveMapUrl = details?.MapUrl;
+            var effectiveVideoUrl = item?.GetProviderId("Trailer")
+                                 ?? item?.RemoteTrailers?.FirstOrDefault()?.Url
+                                 ?? details?.VideoUrl;
 
-            if (details != null || !string.IsNullOrEmpty(effectiveManualUrl))
+            if (details != null || !string.IsNullOrEmpty(effectiveManualUrl) || !string.IsNullOrEmpty(effectiveVideoUrl))
             {
                 var resolvedTitle = details != null && !string.IsNullOrWhiteSpace(details.Title) && details.Title != details.GameId
                     ? details.Title
@@ -169,13 +172,13 @@ namespace JellyEmu.Services
                 return new GameGuideResponse
                 {
                     ItemId = itemId,
-                    Provider = "ScreenScraper",
+                    Provider = details != null ? "ScreenScraper" : "Metadata",
                     GameId = details?.GameId ?? gameId,
                     Title = resolvedTitle,
                     GuideUrl = effectiveGuideUrl,
                     ManualUrl = effectiveManualUrl,
                     MapUrl = effectiveMapUrl,
-                    VideoUrl = details?.VideoUrl,
+                    VideoUrl = effectiveVideoUrl,
                     BoxArtUrl = details?.BoxArtUrl,
                     WheelUrl = details?.WheelUrl,
                     Overview = details?.Overview,

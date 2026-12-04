@@ -3,7 +3,12 @@ import {
   Button,
   Spinner,
   Card,
-  CardBody
+  CardBody,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter
 } from '@heroui/react';
 import {
   Save,
@@ -16,7 +21,12 @@ import {
   Search,
   Download,
   Globe,
-  RefreshCw
+  RefreshCw,
+  Share2,
+  Copy,
+  Check,
+  ShieldOff,
+  Link2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { injectionService } from '../services/injectionService';
@@ -57,6 +67,84 @@ export const GlobalSaveBrowserPage: React.FC = () => {
   const [filterQuery, setFilterQuery] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<string>('');
   const [selectedPlatform, setSelectedPlatform] = useState<string>('');
+
+  // Share Modal State
+  const [shareTarget, setShareTarget] = useState<SaveStateEntry | null>(null);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareActive, setShareActive] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const buildPublicShareUrl = (token?: string, fallbackUrl?: string) => {
+    const raw = token
+      ? jellyfinApi.getApiUrl(`jellyemu/save/shared/${token}`)
+      : (fallbackUrl || '');
+    if (!raw) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    return `${window.location.origin}${raw.startsWith('/') ? '' : '/'}${raw}`;
+  };
+
+  const openShareModal = async (entry: SaveStateEntry) => {
+    const uid = injectionService.getCurrentUserId();
+    if (!uid) return;
+    setShareTarget(entry);
+    setShareLoading(true);
+    setShareActive(false);
+    setShareUrl('');
+    setCopiedShare(false);
+
+    const status = await injectionService.getSaveShareStatus(entry.itemId, uid, entry.slot);
+    setShareActive(Boolean(status.active));
+    if (status.active && (status.token || status.shareUrl)) {
+      setShareUrl(buildPublicShareUrl(status.token, status.shareUrl));
+    }
+    setShareLoading(false);
+  };
+
+  const handleCreateShare = async () => {
+    if (!shareTarget) return;
+    const uid = injectionService.getCurrentUserId();
+    if (!uid) return;
+    setShareBusy(true);
+    const res = await injectionService.createSaveShare(shareTarget.itemId, uid, shareTarget.slot);
+    if (res.active && (res.token || res.shareUrl)) {
+      setShareActive(true);
+      setShareUrl(buildPublicShareUrl(res.token, res.shareUrl));
+      injectionService.toast('Public save share link created');
+    } else {
+      injectionService.toast('Failed to create share link');
+    }
+    setShareBusy(false);
+  };
+
+  const handleRevokeShare = async () => {
+    if (!shareTarget) return;
+    const uid = injectionService.getCurrentUserId();
+    if (!uid) return;
+    setShareBusy(true);
+    const ok = await injectionService.revokeSaveShare(shareTarget.itemId, uid, shareTarget.slot);
+    if (ok) {
+      setShareActive(false);
+      setShareUrl('');
+      setCopiedShare(false);
+      injectionService.toast('Save share link revoked');
+    } else {
+      injectionService.toast('Failed to revoke share link');
+    }
+    setShareBusy(false);
+  };
+
+  const handleCopyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      injectionService.toast('Copy failed — select and copy manually');
+    }
+  };
 
   const loadSaves = async () => {
     setLoading(true);
@@ -342,16 +430,28 @@ export const GlobalSaveBrowserPage: React.FC = () => {
                       </div>
 
                       {/* Action Buttons */}
-                      <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-                        <motion.div whileTap={{ scale: 0.94 }} className="flex-1">
+                      <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                        <motion.div whileTap={{ scale: 0.94 }} className="flex-1 min-w-0">
                           <Button
                             size="sm"
                             variant="solid"
-                            startContent={<Play className="w-3.5 h-3.5 fill-black text-black" />}
-                            className="w-full font-semibold text-xs bg-white hover:bg-neutral-200 active:bg-neutral-300 text-black border border-white/40 shadow-sm cursor-pointer"
+                            startContent={<Play className="w-3.5 h-3.5 fill-black text-black shrink-0" />}
+                            className="w-full px-2.5 font-semibold text-xs bg-white hover:bg-neutral-200 active:bg-neutral-300 text-black border border-white/40 shadow-sm cursor-pointer"
                             onPress={() => injectionService.launchEmulator(s.itemId, s.slot)}
                           >
                             Play Slot
+                          </Button>
+                        </motion.div>
+                        <motion.div whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}>
+                          <Button
+                            size="sm"
+                            variant="flat"
+                            isIconOnly
+                            onPress={() => openShareModal(s)}
+                            title="Share Save Slot"
+                            className="bg-white/5 hover:bg-cyan-500/20 text-neutral-300 hover:text-cyan-300 border border-white/10 cursor-pointer shrink-0"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
                           </Button>
                         </motion.div>
                         <motion.a
@@ -385,6 +485,121 @@ export const GlobalSaveBrowserPage: React.FC = () => {
           </AnimatePresence>
         </motion.div>
       )}
+
+      {/* Public Save Share Modal */}
+      <Modal
+        isOpen={Boolean(shareTarget)}
+        onOpenChange={(open) => { if (!open) setShareTarget(null); }}
+        size="md"
+        backdrop="blur"
+        placement="center"
+        classNames={{
+          base: 'bg-[#121216] border border-white/15 text-white shadow-2xl rounded-2xl',
+          header: 'border-b border-white/10 px-5 py-4',
+          body: 'px-5 py-5 space-y-4',
+          footer: 'border-t border-white/10 px-5 py-3.5',
+          closeButton: 'text-neutral-400 hover:text-white hover:bg-white/10'
+        }}
+      >
+        <ModalContent>
+          {() => (
+            <>
+              <ModalHeader className="flex items-center gap-2.5">
+                <Share2 className="w-4 h-4 text-cyan-400" />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-white truncate">
+                    Share Save Slot {shareTarget?.slot}
+                  </div>
+                  <div className="text-xs font-normal text-neutral-400 truncate">
+                    {shareTarget?.gameName || shareTarget?.itemName || shareTarget?.itemId}
+                  </div>
+                </div>
+              </ModalHeader>
+
+              <ModalBody>
+                {shareLoading ? (
+                  <div className="flex items-center justify-center py-6">
+                    <Spinner size="sm" color="primary" />
+                  </div>
+                ) : shareActive ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+                      <Globe className="w-4 h-4 shrink-0" />
+                      <span>Active Public Share — anyone with this link can download this save slot.</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-0 bg-black/50 border border-white/15 rounded-xl px-3 py-2">
+                        <Link2 className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                        <input
+                          type="text"
+                          readOnly
+                          value={shareUrl}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className="w-full bg-transparent text-xs font-mono text-neutral-200 focus:outline-none"
+                        />
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        onPress={handleCopyShareUrl}
+                        className="bg-white/10 hover:bg-white/20 text-white border border-white/15 cursor-pointer shrink-0"
+                        startContent={copiedShare ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      >
+                        {copiedShare ? 'Copied' : 'Copy'}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-xs text-neutral-300 bg-white/[0.03] border border-white/10 rounded-xl p-3.5">
+                    <p className="font-medium text-white">This save slot is currently private.</p>
+                    <p className="text-neutral-400">
+                      Create a public share link to let others download this save state. You can revoke access at any time.
+                    </p>
+                  </div>
+                )}
+              </ModalBody>
+
+              <ModalFooter className="flex items-center justify-between gap-2">
+                {shareActive ? (
+                  <Button
+                    size="sm"
+                    variant="flat"
+                    color="danger"
+                    isLoading={shareBusy}
+                    onPress={handleRevokeShare}
+                    startContent={<ShieldOff className="w-3.5 h-3.5" />}
+                    className="bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/25 cursor-pointer"
+                  >
+                    Revoke Share
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="solid"
+                    isLoading={shareBusy}
+                    isDisabled={shareLoading}
+                    onPress={handleCreateShare}
+                    startContent={<Share2 className="w-3.5 h-3.5" />}
+                    className="bg-cyan-500 hover:bg-cyan-400 text-black font-semibold cursor-pointer"
+                  >
+                    Create Public Share Link
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  variant="light"
+                  onPress={() => setShareTarget(null)}
+                  className="text-neutral-400 hover:text-white cursor-pointer"
+                >
+                  Close
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
     </motion.div>
   );
 };

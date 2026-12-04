@@ -37,7 +37,7 @@ namespace JellyEmu.Providers
         {
             var list = new List<RemoteImageInfo>();
             if (!string.IsNullOrEmpty(item.Path) && (!RomExtensions.IsRomPath(item.Path) || RomExtensions.IsWindowsRom(item.Path))) return list;
-            var apiKey = Plugin.Instance?.Configuration.SteamGridDbApiKey;
+            var apiKey = Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.SteamGridDbApiKey, nameof(PluginConfiguration.SteamGridDbApiKey));
             if (string.IsNullOrEmpty(apiKey)) return list;
 
             var gameId = item.GetProviderId("SteamGridDb");

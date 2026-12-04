@@ -17,7 +17,7 @@ namespace JellyEmu.Providers
         protected const string BaseUrl = "https://api.thegamesdb.net/v1/";
         protected const string CdnFallback = "https://cdn.thegamesdb.net/images/original/";
 
-        protected static string ApiKey => Plugin.Instance?.Configuration.TheGamesDbApiKey ?? string.Empty;
+        protected static string ApiKey => Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.TheGamesDbApiKey, nameof(PluginConfiguration.TheGamesDbApiKey));
 
         protected BaseTheGamesDbProvider(IHttpClientFactory httpClientFactory, ILogger logger)
         {

@@ -40,10 +40,12 @@ namespace JellyEmu
 
             serviceCollection.AddSingleton<JellyEmuPlayManager>();
 
+            serviceCollection.AddSingleton<JellyEmuCryptoService>();
             serviceCollection.AddSingleton<JellyEmuSessionService>();
             serviceCollection.AddSingleton<IgdbClientService>();
             serviceCollection.AddSingleton<MarketplaceService>();
             serviceCollection.AddSingleton<JellyEmuBiosService>();
+            serviceCollection.AddSingleton<JellyEmuSaveShareService>();
             serviceCollection.AddSingleton<JellyEmuPreferenceService>();
             serviceCollection.AddSingleton<JellyEmuInputService>();
             serviceCollection.AddMemoryCache();

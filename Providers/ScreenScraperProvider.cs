@@ -26,13 +26,13 @@ namespace JellyEmu.Providers
         protected const string BaseUrl = "https://api.screenscraper.fr/api2/";
 
         protected static string DevId => Plugin.Instance?.Configuration.ScreenScraperDevId ?? string.Empty;
-        protected static string DevPassword => Plugin.Instance?.Configuration.ScreenScraperDevPassword ?? string.Empty;
+        protected static string DevPassword => Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.ScreenScraperDevPassword, nameof(PluginConfiguration.ScreenScraperDevPassword));
         protected static string SoftName => !string.IsNullOrEmpty(Plugin.Instance?.Configuration.ScreenScraperSoftName)
             ? Plugin.Instance.Configuration.ScreenScraperSoftName
             : "JellyEmu";
 
         protected static string User => Plugin.Instance?.Configuration.ScreenScraperUser ?? string.Empty;
-        protected static string Password => Plugin.Instance?.Configuration.ScreenScraperPassword ?? string.Empty;
+        protected static string Password => Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.ScreenScraperPassword, nameof(PluginConfiguration.ScreenScraperPassword));
 
         protected static string RegionPreference => !string.IsNullOrEmpty(Plugin.Instance?.Configuration.ScreenScraperRegionPreference)
             ? Plugin.Instance.Configuration.ScreenScraperRegionPreference
@@ -590,6 +590,15 @@ namespace JellyEmu.Providers
                             {
                                 book.CommunityRating = (float)Math.Round(noteVal / 2.0f, 1);
                             }
+                        }
+
+                        // Trailer video
+                        var videoUrl = ExtractMediaUrl(jeu, "video-normalized", targetRegion)
+                                    ?? ExtractMediaUrl(jeu, "video", targetRegion);
+                        if (!string.IsNullOrWhiteSpace(videoUrl))
+                        {
+                            try { book.AddTrailerUrl(videoUrl); } catch { }
+                            book.SetProviderId("Trailer", videoUrl);
                         }
 
                         result.Item = book;

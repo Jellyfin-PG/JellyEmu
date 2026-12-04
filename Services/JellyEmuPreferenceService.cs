@@ -54,6 +54,7 @@ namespace JellyEmu.Services
     {
         private readonly IApplicationPaths _appPaths;
         private readonly ILogger<JellyEmuPreferenceService> _logger;
+        private readonly JellyEmuCryptoService _crypto;
         private readonly string _connectionString;
         private bool _dbInitialized = false;
         private readonly object _dbLock = new object();
@@ -80,15 +81,32 @@ namespace JellyEmu.Services
             ShowFps: "0",
             AudioEq: "{}");
 
-        public JellyEmuPreferenceService(IApplicationPaths appPaths, ILogger<JellyEmuPreferenceService>? logger = null)
+        public JellyEmuPreferenceService(IApplicationPaths appPaths, ILogger<JellyEmuPreferenceService>? logger = null, JellyEmuCryptoService? crypto = null)
         {
             _appPaths = appPaths;
             _logger = logger ?? NullLogger<JellyEmuPreferenceService>.Instance;
+            _crypto = crypto ?? new JellyEmuCryptoService(appPaths);
 
             var dbPath = Path.Combine(_appPaths.DataPath, "jellyemu-preferences.litedb");
             _connectionString = $"Filename={dbPath};Connection=shared";
 
             EnsureDatabaseCreated();
+        }
+
+        private static string BuildPreferenceAad(string userId, string scope, string targetId, string key)
+            => $"prefs:{userId}:{scope}:{targetId ?? string.Empty}:{key}";
+
+        private string UnprotectEntryValue(PreferenceEntry entry)
+        {
+            try
+            {
+                return _crypto.Unprotect(entry.Value, BuildPreferenceAad(entry.UserId, entry.Scope, entry.TargetId, entry.Key));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[JellyEmu] Failed to decrypt preference {Key} for user {UserId}", entry.Key, entry.UserId);
+                return string.Empty;
+            }
         }
 
         private static string BuildEntryId(string userId, string scope, string targetId, string key)
@@ -301,20 +319,20 @@ namespace JellyEmu.Services
 
                     foreach (var e in entries.Where(x => x.Scope == "global" && string.IsNullOrEmpty(x.TargetId)))
                     {
-                        dict[e.Key] = e.Value;
+                        dict[e.Key] = UnprotectEntryValue(e);
                     }
 
                     if (!string.IsNullOrWhiteSpace(platformTag))
                     {
                         foreach (var e in entries.Where(x => x.Scope == "system" && x.TargetId == platformTag))
                         {
-                            dict[e.Key] = e.Value;
+                            dict[e.Key] = UnprotectEntryValue(e);
                         }
                         if (!string.IsNullOrWhiteSpace(canonical))
                         {
                             foreach (var e in entries.Where(x => x.Scope == "system" && x.TargetId == canonical))
                             {
-                                dict[e.Key] = e.Value;
+                                dict[e.Key] = UnprotectEntryValue(e);
                             }
                         }
                     }
@@ -407,7 +425,7 @@ namespace JellyEmu.Services
                     var col = db.GetCollection<PreferenceEntry>("UserPreferences");
                     foreach (var e in col.Find(x => x.UserId == userId && x.Scope == normalizedScope && (x.TargetId ?? "") == normalizedTarget))
                     {
-                        results[e.Key] = e.Value;
+                        results[e.Key] = UnprotectEntryValue(e);
                     }
                 }
             }
@@ -455,7 +473,7 @@ namespace JellyEmu.Services
                                 Scope = normalizedScope,
                                 TargetId = normalizedTarget,
                                 Key = key,
-                                Value = value,
+                                Value = _crypto.Protect(value, BuildPreferenceAad(userId, normalizedScope, normalizedTarget, key)),
                                 UpdatedAt = now
                             });
                         }

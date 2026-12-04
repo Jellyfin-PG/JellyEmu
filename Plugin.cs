@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using JellyEmu.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
@@ -22,6 +23,11 @@ namespace JellyEmu
             : base(applicationPaths, xmlSerializer)
         {
             Instance = this;
+            Crypto = new JellyEmuCryptoService(applicationPaths);
+            if (ProtectConfigSecrets(Configuration))
+            {
+                SaveConfiguration();
+            }
         }
 
         public override string Name => "JellyEmu";
@@ -29,6 +35,47 @@ namespace JellyEmu
         public override Guid Id => Guid.Parse("9bab105e-9af0-4e25-a87d-876713b60962");
 
         public static Plugin? Instance { get; private set; }
+
+        public JellyEmuCryptoService Crypto { get; }
+
+        public override void UpdateConfiguration(BasePluginConfiguration configuration)
+        {
+            if (configuration is PluginConfiguration cfg)
+            {
+                ProtectConfigSecrets(cfg);
+            }
+            base.UpdateConfiguration(configuration);
+        }
+
+        public static string UnprotectConfigSecret(string? value, string fieldName)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            return Instance?.Crypto != null
+                ? Instance.Crypto.Unprotect(value, $"config:{fieldName}")
+                : value;
+        }
+
+        private bool ProtectConfigSecrets(PluginConfiguration cfg)
+        {
+            bool changed = false;
+
+            string ProtectField(string val, string name)
+            {
+                if (string.IsNullOrEmpty(val) || JellyEmuCryptoService.IsProtected(val))
+                    return val;
+                changed = true;
+                return Crypto.Protect(val, $"config:{name}");
+            }
+
+            cfg.IgdbClientSecret = ProtectField(cfg.IgdbClientSecret, nameof(PluginConfiguration.IgdbClientSecret));
+            cfg.RawgApiKey = ProtectField(cfg.RawgApiKey, nameof(PluginConfiguration.RawgApiKey));
+            cfg.SteamGridDbApiKey = ProtectField(cfg.SteamGridDbApiKey, nameof(PluginConfiguration.SteamGridDbApiKey));
+            cfg.TheGamesDbApiKey = ProtectField(cfg.TheGamesDbApiKey, nameof(PluginConfiguration.TheGamesDbApiKey));
+            cfg.RommPassword = ProtectField(cfg.RommPassword, nameof(PluginConfiguration.RommPassword));
+            cfg.ScreenScraperDevPassword = ProtectField(cfg.ScreenScraperDevPassword, nameof(PluginConfiguration.ScreenScraperDevPassword));
+            cfg.ScreenScraperPassword = ProtectField(cfg.ScreenScraperPassword, nameof(PluginConfiguration.ScreenScraperPassword));
+            return changed;
+        }
 
         public IEnumerable<PluginPageInfo> GetPages() => new[]
         {

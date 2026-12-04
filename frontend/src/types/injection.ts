@@ -101,4 +101,5 @@ export interface GameGuideData {
   manualUrl?: string | null;
   mapUrl?: string | null;
   guideUrl?: string | null;
+  videoUrl?: string | null;
 }

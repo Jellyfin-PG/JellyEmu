@@ -776,5 +776,153 @@ namespace JellyEmu.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError);
             }
         }
+
+        private JellyEmuSaveShareService GetShareService()
+        {
+            return HttpContext?.RequestServices?.GetService(typeof(JellyEmuSaveShareService)) as JellyEmuSaveShareService
+                ?? new JellyEmuSaveShareService(AppPaths);
+        }
+
+        [HttpGet("/jellyemu/save/share/{itemId}/{userId}/{slot:int}")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public IActionResult GetSaveShareStatus(string itemId, string userId, int slot)
+        {
+            if (!IsValidId(itemId) || !IsValidId(userId))
+                return BadRequest("Invalid item or user ID.");
+            if (!VerifyUser(userId))
+                return Forbid();
+
+            var slotNum = Math.Max(1, slot);
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            var rec = GetShareService().GetShareForSlot(userId, itemId, slotNum);
+            if (rec == null)
+            {
+                return Ok(new { active = false });
+            }
+
+            return Ok(new
+            {
+                active = true,
+                token = rec.Id,
+                shareUrl = ToAppUrl($"jellyemu/save/shared/{rec.Id}"),
+                createdAt = rec.CreatedAt.ToString("O")
+            });
+        }
+
+        [HttpPost("/jellyemu/save/share/{itemId}/{userId}/{slot:int}")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public IActionResult CreateSaveShare(string itemId, string userId, int slot)
+        {
+            if (!IsValidId(itemId) || !IsValidId(userId))
+                return BadRequest("Invalid item or user ID.");
+            if (!VerifyUser(userId))
+                return Forbid();
+
+            var slotNum = Math.Max(1, slot);
+            var savePath = GetSavePath(userId, itemId, slotNum);
+            if (!System.IO.File.Exists(savePath))
+                return NotFound("Save state file not found for this slot.");
+
+            var item = LibraryManager.GetItemById(itemId);
+            var gameName = item?.Name ?? itemId;
+            var platform = item != null ? ResolvePlatformTag(item) : string.Empty;
+
+            var rec = GetShareService().CreateOrGetShare(userId, itemId, slotNum, gameName, platform);
+            Logger.LogInformation("[JellyEmu] Created public save share for item {ItemId} user {UserId} slot {Slot}",
+                SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+
+            return Ok(new
+            {
+                active = true,
+                token = rec.Id,
+                shareUrl = ToAppUrl($"jellyemu/save/shared/{rec.Id}"),
+                createdAt = rec.CreatedAt.ToString("O")
+            });
+        }
+
+        [HttpDelete("/jellyemu/save/share/{itemId}/{userId}/{slot:int}")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public IActionResult RevokeSaveShare(string itemId, string userId, int slot)
+        {
+            if (!IsValidId(itemId) || !IsValidId(userId))
+                return BadRequest("Invalid item or user ID.");
+            if (!VerifyUser(userId))
+                return Forbid();
+
+            var slotNum = Math.Max(1, slot);
+            GetShareService().RevokeShare(userId, itemId, slotNum);
+            Logger.LogInformation("[JellyEmu] Revoked public save share for item {ItemId} user {UserId} slot {Slot}",
+                SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+
+            return Ok(new { active = false });
+        }
+
+        [HttpGet("/jellyemu/save/shared/{token}")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public IActionResult DownloadSharedSave(string token)
+        {
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+
+            if (string.IsNullOrWhiteSpace(token) || token.Length > 64)
+                return NotFound();
+
+            var rec = GetShareService().GetActiveShareByToken(token);
+            if (rec == null)
+                return NotFound();
+
+            var savePath = GetSavePath(rec.UserId, rec.ItemId, rec.Slot);
+            if (!System.IO.File.Exists(savePath))
+                return NotFound();
+
+            var safeGame = string.IsNullOrWhiteSpace(rec.GameName) ? rec.ItemId : rec.GameName;
+            foreach (var c in Path.GetInvalidFileNameChars())
+            {
+                safeGame = safeGame.Replace(c, '_');
+            }
+
+            var bytes = System.IO.File.ReadAllBytes(savePath);
+            Response.Headers["Content-Disposition"] = $"attachment; filename=\"{safeGame}_slot{rec.Slot}.state\"";
+            return File(bytes, "application/octet-stream");
+        }
+
+        [HttpGet("/jellyemu/save/shared/{token}/info")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public IActionResult GetSharedSaveInfo(string token)
+        {
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+
+            if (string.IsNullOrWhiteSpace(token) || token.Length > 64)
+                return NotFound();
+
+            var rec = GetShareService().GetActiveShareByToken(token);
+            if (rec == null)
+                return NotFound();
+
+            var savePath = GetSavePath(rec.UserId, rec.ItemId, rec.Slot);
+            if (!System.IO.File.Exists(savePath))
+                return NotFound();
+
+            var info = new FileInfo(savePath);
+            return Ok(new
+            {
+                token = rec.Id,
+                gameName = rec.GameName,
+                platform = rec.Platform,
+                slot = rec.Slot,
+                sizeBytes = info.Length,
+                createdAt = rec.CreatedAt.ToString("O")
+            });
+        }
     }
 }

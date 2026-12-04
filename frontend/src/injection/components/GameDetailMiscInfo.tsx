@@ -7,7 +7,8 @@ import {
   Map as MapIcon,
   Compass,
   AlertTriangle,
-  Globe
+  Globe,
+  Film
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { injectionService } from '../services/injectionService';
@@ -312,6 +313,23 @@ export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
         >
           <Compass className="w-3 h-3 text-purple-400" />
           Guide
+        </motion.a>
+      )}
+
+      {/* Game Trailer */}
+      {(providerIds.Trailer || providerIds.trailer || guides?.videoUrl) && (
+        <motion.a
+          variants={pillVariants}
+          whileHover={{ scale: 1.06, y: -1 }}
+          whileTap={{ scale: 0.94 }}
+          href={providerIds.Trailer || providerIds.trailer || guides?.videoUrl || '#'}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Watch Game Trailer"
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[11px] font-medium transition-colors shadow-sm"
+        >
+          <Film className="w-3 h-3 text-rose-400" />
+          Trailer
         </motion.a>
       )}
 

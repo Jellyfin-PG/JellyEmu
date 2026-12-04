@@ -990,7 +990,7 @@ namespace JellyEmu.Controllers
             if (cfg == null) return client;
 
             var username = cfg.RommUsername;
-            var password = cfg.RommPassword;
+            var password = Plugin.UnprotectConfigSecret(cfg.RommPassword, nameof(PluginConfiguration.RommPassword));
             if (!string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password))
             {
                 var creds = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{username}:{password}"));

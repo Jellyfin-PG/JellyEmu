@@ -15,7 +15,7 @@ namespace JellyEmu.Providers
         protected readonly IHttpClientFactory HttpClientFactory;
         protected readonly ILogger Logger;
 
-        protected static string ApiKey => Plugin.Instance?.Configuration.RawgApiKey ?? string.Empty;
+        protected static string ApiKey => Plugin.UnprotectConfigSecret(Plugin.Instance?.Configuration.RawgApiKey, nameof(PluginConfiguration.RawgApiKey));
 
         protected BaseRawgProvider(IHttpClientFactory httpClientFactory, ILogger logger)
         {
@@ -259,6 +259,39 @@ namespace JellyEmu.Providers
                     item.SetProviderId("RAWG", gameId);
                     result.HasMetadata = true;
                     result.Item = item;
+
+                    try
+                    {
+                        var moviesResponse = await GetHttpClient().GetAsync(
+                            $"https://api.rawg.io/api/games/{gameId}/movies?key={ApiKey}", cancellationToken).ConfigureAwait(false);
+                        if (moviesResponse.IsSuccessStatusCode)
+                        {
+                            using var moviesDoc = JsonDocument.Parse(await moviesResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+                            if (moviesDoc.RootElement.TryGetProperty("results", out var moviesArray) && moviesArray.ValueKind == JsonValueKind.Array)
+                            {
+                                string? firstTrailerUrl = null;
+                                foreach (var mov in moviesArray.EnumerateArray())
+                                {
+                                    if (mov.TryGetProperty("data", out var dataEl) && dataEl.ValueKind == JsonValueKind.Object)
+                                    {
+                                        string? trailerUrl = null;
+                                        if (dataEl.TryGetProperty("max", out var maxEl)) trailerUrl = maxEl.GetString();
+                                        else if (dataEl.TryGetProperty("480", out var sdEl)) trailerUrl = sdEl.GetString();
+                                        if (!string.IsNullOrWhiteSpace(trailerUrl))
+                                        {
+                                            try { item.AddTrailerUrl(trailerUrl); } catch { }
+                                            firstTrailerUrl ??= trailerUrl;
+                                        }
+                                    }
+                                }
+                                if (!string.IsNullOrEmpty(firstTrailerUrl))
+                                {
+                                    item.SetProviderId("Trailer", firstTrailerUrl);
+                                }
+                            }
+                        }
+                    }
+                    catch { }
 
                     try
                     {

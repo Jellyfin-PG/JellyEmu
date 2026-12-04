@@ -226,7 +226,7 @@ namespace JellyEmu.Providers
             {
                 var client = await IgdbClientService.GetIgdbClientAsync(cancellationToken).ConfigureAwait(false);
                 var content = new StringContent(
-                    $"where id = {gameId}; fields name,slug,summary,first_release_date,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,total_rating,total_rating_count,collection.name,franchises.name;",
+                    $"where id = {gameId}; fields name,slug,summary,first_release_date,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,total_rating,total_rating_count,collection.name,franchises.name,videos.video_id,videos.name;",
                     Encoding.UTF8, "text/plain");
                 var response = await client.PostAsync("https://api.igdb.com/v4/games", content, cancellationToken).ConfigureAwait(false);
 
@@ -304,6 +304,35 @@ namespace JellyEmu.Providers
                             if (franchises[0].TryGetProperty("name", out var franchiseName))
                                 item.SeriesName = franchiseName.GetString();
 
+                        if (root.TryGetProperty("videos", out var videosArray) && videosArray.ValueKind == JsonValueKind.Array)
+                        {
+                            string? firstTrailerUrl = null;
+                            string? preferredTrailerUrl = null;
+                            foreach (var vid in videosArray.EnumerateArray())
+                            {
+                                if (vid.TryGetProperty("video_id", out var vidIdEl))
+                                {
+                                    var vidId = vidIdEl.GetString();
+                                    if (!string.IsNullOrWhiteSpace(vidId))
+                                    {
+                                        var ytUrl = $"https://www.youtube.com/watch?v={vidId}";
+                                        firstTrailerUrl ??= ytUrl;
+                                        var vidName = vid.TryGetProperty("name", out var vidNameEl) ? vidNameEl.GetString() : null;
+                                        if (preferredTrailerUrl == null && !string.IsNullOrEmpty(vidName) && vidName.Contains("Trailer", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            preferredTrailerUrl = ytUrl;
+                                        }
+                                        try { item.AddTrailerUrl(ytUrl); } catch { }
+                                    }
+                                }
+                            }
+                            var chosenTrailer = preferredTrailerUrl ?? firstTrailerUrl;
+                            if (!string.IsNullOrEmpty(chosenTrailer))
+                            {
+                                item.SetProviderId("Trailer", chosenTrailer);
+                            }
+                        }
+
                         try
                         {
                             var ttbContent = new StringContent($"where game_id = {gameId}; fields normally,hastily,completely; limit 1;", Encoding.UTF8, "text/plain");
@@ -346,7 +375,10 @@ namespace JellyEmu.Providers
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[JellyEmu] IgdbMetadataProvider.GetMetadata failed for {Name} (IGDB={GameId})", info.Name, gameId);
+            }
             return result;
         }
     }
