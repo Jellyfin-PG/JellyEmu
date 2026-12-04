@@ -136,7 +136,7 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
           if (btn && btn.getAttribute('aria-haspopup') !== 'dialog') {
             requestAnimationFrame(() => {
               btn.blur();
-              (document.getElementById('retrokit-canvas') as HTMLElement | null)?.focus({ preventScroll: true });
+              (document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') as HTMLElement | null)?.focus({ preventScroll: true });
             });
           }
         }}

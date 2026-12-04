@@ -81,7 +81,7 @@ export const PlayerPerformanceOverlay: React.FC<PlayerPerformanceOverlayProps> =
         }
 
         // Detect core canvas internal resolution
-        const emuCanvas = (document.getElementById('retrokit-canvas') ||
+        const emuCanvas = (document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') ||
           document.querySelector('canvas:not([data-hud-canvas])')) as HTMLCanvasElement | null;
         if (emuCanvas && (emuCanvas.width !== resolution.w || emuCanvas.height !== resolution.h)) {
           setResolution({ w: emuCanvas.width, h: emuCanvas.height });
