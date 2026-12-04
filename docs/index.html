@@ -61,15 +61,12 @@
       height: 100%;
       object-fit: cover;
       opacity: 0;
-      transform: scale(1.03);
-      transition: opacity 1.1s ease, transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
       filter: brightness(0.68) contrast(1.08) saturate(1.15);
       pointer-events: none;
     }
 
     .bg-video.active {
       opacity: 1;
-      transform: scale(1);
     }
 
     .stage-scrim {
@@ -503,13 +500,6 @@
         />
       </div>
 
-      <div>
-        <span class="eyebrow">
-          <span class="eyebrow-dot"></span>
-          Jellyfin Retro Gaming Plugin
-        </span>
-      </div>
-
       <h1 class="hero-title">JellyEmu</h1>
 
       <p class="hero-desc">
@@ -728,7 +718,7 @@
       let gateway = {
         active: false,
         start: 0,
-        duration: 1450,
+        duration: 1850,
         switched: false
       };
 
@@ -786,11 +776,17 @@
 
         if (gateway.active) {
           const t = Math.min(1, (now - gateway.start) / gateway.duration);
-          const maxR = Math.hypot(width, height) * 0.72;
+          // Large enough so the rotated 3D hexahedron hull encloses 100% of all 4 viewport corners
+          const maxR = Math.hypot(width, height) * 1.15;
           if (t < 0.5) {
-            const ease = Math.pow(t * 2, 2.2);
+            // Smooth cubic-in-out expansion to full screen
+            const p = t / 0.5;
+            const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
             scale = 68 + ease * maxR;
-            if (t >= 0.45 && !gateway.switched) {
+          } else if (t < 0.56) {
+            // Hold full-screen for a brief beat and swap the underlying background video invisibly
+            scale = 68 + maxR;
+            if (!gateway.switched) {
               gateway.switched = true;
               switchGameplay(currentIndex + 1);
             }
@@ -799,9 +795,11 @@
               gateway.switched = true;
               switchGameplay(currentIndex + 1);
             }
-            const ease = 1 - Math.pow((t - 0.5) * 2, 0.75);
+            // Smooth quintic-out contraction back to the cursor, revealing the new active background
+            const p = (t - 0.56) / 0.44;
+            const ease = 1 - (1 - Math.pow(1 - p, 3));
             scale = 68 + ease * maxR;
-            alphaBoost = Math.max(0.25, ease);
+            alphaBoost = Math.max(0.35, ease);
           }
           if (t >= 1) {
             gateway.active = false;
