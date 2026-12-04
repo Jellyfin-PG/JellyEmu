@@ -602,27 +602,40 @@
         el.play().catch(() => {});
       }
 
+      function getCurrentVideoEl() {
+        return activeSlot === 0 ? videoA : videoB;
+      }
+
+      function getPortalVideoEl() {
+        return activeSlot === 0 ? videoB : videoA;
+      }
+
       function switchGameplay(nextIdx) {
         currentIndex = (nextIdx + GAMEPLAY_PLAYLIST.length) % GAMEPLAY_PLAYLIST.length;
+        const nextPreviewIndex = (currentIndex + 1) % GAMEPLAY_PLAYLIST.length;
         const item = GAMEPLAY_PLAYLIST[currentIndex];
-        const incoming = activeSlot === 0 ? videoB : videoA;
-        const outgoing = activeSlot === 0 ? videoA : videoB;
+        const nextPreviewItem = GAMEPLAY_PLAYLIST[nextPreviewIndex];
 
-        loadVideoInto(incoming, item);
+        const incoming = getPortalVideoEl();
+        const outgoing = getCurrentVideoEl();
+
         incoming.classList.add('active');
         outgoing.classList.remove('active');
-        setTimeout(() => {
-          try { outgoing.pause(); } catch (_) {}
-        }, 1200);
 
         activeSlot = activeSlot === 0 ? 1 : 0;
         channelLabel.textContent = item.label;
         cycleStart = performance.now();
+
+        // Preload the following gameplay video into the newly hidden portal buffer
+        setTimeout(() => {
+          loadVideoInto(outgoing, nextPreviewItem);
+        }, 1250);
       }
 
-      // Initialize first video
+      // Initialize current background video (CH-01) and live portal preview video (CH-02)
       loadVideoInto(videoA, GAMEPLAY_PLAYLIST[0]);
       videoA.classList.add('active');
+      loadVideoInto(videoB, GAMEPLAY_PLAYLIST[1]);
 
       // Procedural retro pixel fallback backdrop while videos buffer
       const fbCanvas = document.getElementById('fallback-gameplay');
@@ -766,15 +779,15 @@
         pointer.x += (pointer.targetX - pointer.x) * 0.09;
         pointer.y += (pointer.targetY - pointer.y) * 0.09;
 
-        let scale = 34 + Math.sin(now * 0.0022) * 3;
+        let scale = 68 + Math.sin(now * 0.0022) * 5;
         let alphaBoost = 1;
 
         if (gateway.active) {
           const t = Math.min(1, (now - gateway.start) / gateway.duration);
-          const maxR = Math.hypot(width, height) * 0.65;
+          const maxR = Math.hypot(width, height) * 0.72;
           if (t < 0.5) {
             const ease = Math.pow(t * 2, 2.2);
-            scale = 34 + ease * maxR;
+            scale = 68 + ease * maxR;
             if (t >= 0.45 && !gateway.switched) {
               gateway.switched = true;
               switchGameplay(currentIndex + 1);
@@ -784,8 +797,8 @@
               gateway.switched = true;
               switchGameplay(currentIndex + 1);
             }
-            const ease = 1 - Math.pow((t - 0.5) * 2, 0.7);
-            scale = 34 + ease * maxR;
+            const ease = 1 - Math.pow((t - 0.5) * 2, 0.75);
+            scale = 68 + ease * maxR;
             alphaBoost = Math.max(0.25, ease);
           }
           if (t >= 1) {
@@ -797,11 +810,11 @@
         const ay = now * 0.00105;
         const az = now * 0.00052;
 
-        // Morphing points so triangles subtly breathe & shift
+        // Morphing points so the hexahedron silhouette & internal triangles subtly shift
         const transformed = BASE_VERTS.map((v, i) => {
           const morph = 1 + 0.14 * Math.sin(now * 0.0028 + i * 1.15);
           const p = rotatePoint([v[0] * morph, v[1] * morph, v[2] * morph], ax, ay, az);
-          const perspective = 420 / (420 - p[2] * scale * 0.45);
+          const perspective = 460 / (460 - p[2] * scale * 0.42);
           return {
             x: pointer.x + p[0] * scale * perspective,
             y: pointer.y + p[1] * scale * perspective,
@@ -809,54 +822,110 @@
           };
         });
 
-        // Sort triangles painter's-algorithm style
-        const sortedTris = HEX_TRIS.map((tri, idx) => ({
-          tri,
-          idx,
-          depth: (transformed[tri[0]].z + transformed[tri[1]].z + transformed[tri[2]].z) / 3
-        })).sort((a, b) => a.depth - b.depth);
+        // Compute 2D convex hull of the projected hexahedron to form a solid portal aperture
+        function convexHull(pts) {
+          const sorted = [...pts].sort((a, b) => a.x === b.x ? a.y - b.y : a.x - b.x);
+          const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+          const lower = [];
+          for (const p of sorted) {
+            while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+            lower.push(p);
+          }
+          const upper = [];
+          for (let i = sorted.length - 1; i >= 0; i--) {
+            const p = sorted[i];
+            while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+            upper.push(p);
+          }
+          upper.pop();
+          lower.pop();
+          return lower.concat(upper);
+        }
 
-        // Draw dynamic translucent triangles
-        for (const item of sortedTris) {
-          const [a, b, c] = item.tri;
-          const pa = transformed[a];
-          const pb = transformed[b];
-          const pc = transformed[c];
-          const hue = 192 + Math.sin(now * 0.0018 + item.idx * 0.6) * 42;
-          const fillAlpha = (0.06 + (item.depth + 1.5) * 0.03) * alphaBoost;
+        const hull = convexHull(transformed);
+        const portalVideo = getPortalVideoEl();
 
+        // Clip to the spinning hexahedron portal and render the NEXT gameplay video inside
+        if (hull.length >= 3) {
+          ctx.save();
           ctx.beginPath();
-          ctx.moveTo(pa.x, pa.y);
-          ctx.lineTo(pb.x, pb.y);
-          ctx.lineTo(pc.x, pc.y);
+          ctx.moveTo(hull[0].x, hull[0].y);
+          for (let i = 1; i < hull.length; i++) {
+            ctx.lineTo(hull[i].x, hull[i].y);
+          }
           ctx.closePath();
-          ctx.fillStyle = `hsla(${hue}, 95%, 62%, ${fillAlpha})`;
-          ctx.fill();
-        }
+          ctx.clip();
 
-        // Draw glowing wireframe edges & triangulation diagonals
-        ctx.lineWidth = gateway.active ? 2 : 1.25;
-        for (let i = 0; i < HEX_EDGES.length; i++) {
-          const [u, v] = HEX_EDGES[i];
-          const pu = transformed[u];
-          const pv = transformed[v];
-          const isDiag = i >= 12;
+          if (portalVideo && portalVideo.readyState >= 2 && portalVideo.videoWidth > 0) {
+            // Map video with object-fit: cover in full-viewport coordinates so the portal looks like a real window into the next game
+            const vw = portalVideo.videoWidth;
+            const vh = portalVideo.videoHeight;
+            const coverScale = Math.max(width / vw, height / vh);
+            const dw = vw * coverScale;
+            const dh = vh * coverScale;
+            const dx = (width - dw) * 0.5;
+            const dy = (height - dh) * 0.5;
+            ctx.filter = 'brightness(0.95) contrast(1.12) saturate(1.22)';
+            ctx.drawImage(portalVideo, dx, dy, dw, dh);
+            ctx.filter = 'none';
+          } else {
+            // Fallback shimmer while next stream buffers
+            const grad = ctx.createLinearGradient(pointer.x - scale, pointer.y - scale, pointer.x + scale, pointer.y + scale);
+            grad.addColorStop(0, '#0b1e3b');
+            grad.addColorStop(1, '#261447');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+          }
+
+          // Subtle faceted glass sheen over the portal triangles
+          const sortedTris = HEX_TRIS.map((tri, idx) => ({
+            tri,
+            idx,
+            depth: (transformed[tri[0]].z + transformed[tri[1]].z + transformed[tri[2]].z) / 3
+          })).sort((a, b) => a.depth - b.depth);
+
+          for (const item of sortedTris) {
+            const [a, b, c] = item.tri;
+            const pa = transformed[a];
+            const pb = transformed[b];
+            const pc = transformed[c];
+            const hue = 192 + Math.sin(now * 0.002 + item.idx * 0.7) * 40;
+            ctx.beginPath();
+            ctx.moveTo(pa.x, pa.y);
+            ctx.lineTo(pb.x, pb.y);
+            ctx.lineTo(pc.x, pc.y);
+            ctx.closePath();
+            ctx.fillStyle = `hsla(${hue}, 95%, 65%, ${0.07 * alphaBoost})`;
+            ctx.fill();
+            ctx.strokeStyle = `rgba(124, 92, 255, ${0.18 * alphaBoost})`;
+            ctx.lineWidth = 0.75;
+            ctx.stroke();
+          }
+
+          ctx.restore();
+
+          // Glowing outer portal rim along the hexahedron hull
           ctx.beginPath();
-          ctx.moveTo(pu.x, pu.y);
-          ctx.lineTo(pv.x, pv.y);
-          ctx.strokeStyle = isDiag
-            ? `rgba(124, 92, 255, ${0.42 * alphaBoost})`
-            : `rgba(0, 212, 255, ${0.78 * alphaBoost})`;
+          ctx.moveTo(hull[0].x, hull[0].y);
+          for (let i = 1; i < hull.length; i++) {
+            ctx.lineTo(hull[i].x, hull[i].y);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = `rgba(0, 220, 255, ${0.88 * alphaBoost})`;
+          ctx.lineWidth = gateway.active ? 2.8 : 1.75;
+          ctx.shadowColor = 'rgba(0, 212, 255, 0.75)';
+          ctx.shadowBlur = gateway.active ? 24 : 12;
           ctx.stroke();
-        }
+          ctx.shadowBlur = 0;
 
-        // Draw vertex nodes
-        for (let i = 0; i < transformed.length; i++) {
-          const p = transformed[i];
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, gateway.active ? 3.5 : 2.3, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(165, 243, 252, ${0.9 * alphaBoost})`;
-          ctx.fill();
+          // Vertex nodes along the portal rim
+          for (let i = 0; i < hull.length; i++) {
+            const p = hull[i];
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, gateway.active ? 3.5 : 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(186, 246, 255, ${0.95 * alphaBoost})`;
+            ctx.fill();
+          }
         }
 
         requestAnimationFrame(renderHexahedron);
