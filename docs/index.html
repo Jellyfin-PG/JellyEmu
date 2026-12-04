@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JellyEmu — Retro Gaming Inside Jellyfin</title>
+  <title>JellyEmu | Retro Gaming Inside Jellyfin</title>
   <meta name="description" content="Play retro console, handheld, arcade, and DOS games directly inside Jellyfin with cloud saves, netplay, and WebAssembly cores." />
   <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/Jellyfin-PG/JellyEmu@main/assets/jellyemu.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -63,7 +63,7 @@
       opacity: 0;
       transform: scale(1.03);
       transition: opacity 1.1s ease, transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: brightness(0.48) contrast(1.12) saturate(1.18);
+      filter: brightness(0.68) contrast(1.08) saturate(1.15);
       pointer-events: none;
     }
 
@@ -76,8 +76,8 @@
       position: absolute;
       inset: 0;
       background:
-        radial-gradient(circle at 50% 45%, rgba(5, 8, 16, 0.25) 0%, rgba(4, 6, 12, 0.78) 78%),
-        linear-gradient(180deg, rgba(4, 6, 12, 0.72) 0%, rgba(4, 6, 12, 0.22) 45%, rgba(4, 6, 12, 0.88) 100%);
+        radial-gradient(circle at 50% 45%, rgba(5, 8, 16, 0.14) 0%, rgba(4, 6, 12, 0.48) 78%),
+        linear-gradient(180deg, rgba(4, 6, 12, 0.45) 0%, rgba(4, 6, 12, 0.12) 45%, rgba(4, 6, 12, 0.58) 100%);
       pointer-events: none;
     }
 
@@ -97,23 +97,23 @@
           0deg,
           rgba(0, 0, 0, 0) 0px,
           rgba(0, 0, 0, 0) 2px,
-          rgba(0, 0, 0, 0.28) 3px,
-          rgba(0, 0, 0, 0.28) 4px
+          rgba(0, 0, 0, 0.14) 3px,
+          rgba(0, 0, 0, 0.14) 4px
         ),
         repeating-linear-gradient(
           90deg,
-          rgba(255, 0, 76, 0.035) 0px,
-          rgba(0, 255, 170, 0.035) 1px,
-          rgba(0, 140, 255, 0.035) 2px,
+          rgba(255, 0, 76, 0.025) 0px,
+          rgba(0, 255, 170, 0.025) 1px,
+          rgba(0, 140, 255, 0.025) 2px,
           transparent 3px
         );
-      opacity: 0.75;
+      opacity: 0.55;
     }
 
     .crt-vignette {
       position: absolute;
       inset: 0;
-      box-shadow: inset 0 0 130px rgba(0, 0, 0, 0.85), inset 0 0 36px rgba(0, 164, 220, 0.12);
+      box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.45), inset 0 0 30px rgba(0, 164, 220, 0.1);
     }
 
     .crt-sweep {
@@ -513,7 +513,7 @@
       <h1 class="hero-title">JellyEmu</h1>
 
       <p class="hero-desc">
-        Play retro console, handheld, arcade, and DOS games directly inside Jellyfin — with cloud saves, netplay, and WebAssembly cores.
+        Play retro console, handheld, arcade, and DOS games directly inside Jellyfin with cloud saves, netplay, and WebAssembly cores.
       </p>
 
       <div class="hero-actions">
@@ -531,15 +531,12 @@
       <div class="mentioned-list">
         <a href="https://jellywatch.app/blog/jellyemu-retro-gaming-jellyfin-emulator-plugin-2026" target="_blank" rel="noopener noreferrer" class="press-card">
           <span>JellyWatch</span>
-          <span class="press-tag">BLOG</span>
         </a>
         <a href="https://www.howtogeek.com/jellyfin-isnt-just-free-plex-clone-how-use-it-with-games-ebooks-more/" target="_blank" rel="noopener noreferrer" class="press-card">
           <span>How-To Geek</span>
-          <span class="press-tag">FEATURE</span>
         </a>
         <a href="https://retro-gamer.jp/?p=47117" target="_blank" rel="noopener noreferrer" class="press-card">
           <span>Retro-Gamer.jp</span>
-          <span class="press-tag">ARTICLE</span>
         </a>
       </div>
     </footer>
