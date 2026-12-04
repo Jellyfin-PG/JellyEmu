@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { PlayerBridge } from '../services/playerBridge';
 
 const neutral = { x: 0, y: 0 };
 
-export function VirtualStick({ side }: { side: 'left' | 'right' }) {
+export function VirtualStick({ side, label, onMove }: {
+  side: 'left' | 'right';
+  label?: string;
+  onMove?: (x: number, y: number) => void;
+}) {
   const pointer = useRef<number | null>(null);
   const [position, setPosition] = useState(neutral);
+
+  const send = useCallback((x: number, y: number) => {
+    if (onMove) onMove(x, y);
+    else PlayerBridge.sendVirtualStick(side, x, y);
+  }, [onMove, side]);
 
   useEffect(() => {
     const reset = () => {
       if (pointer.current === null) return;
       pointer.current = null;
-      PlayerBridge.sendVirtualStick(side, 0, 0);
+      send(0, 0);
       setPosition(neutral);
     };
     const onVisibilityChange = () => {
@@ -24,7 +33,7 @@ export function VirtualStick({ side }: { side: 'left' | 'right' }) {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reset();
     };
-  }, [side]);
+  }, [send]);
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== event.pointerId) return;
@@ -34,7 +43,7 @@ export function VirtualStick({ side }: { side: 'left' | 'right' }) {
     const y = (event.clientY - bounds.top - bounds.height / 2) / radius;
     const distance = Math.hypot(x, y);
     const scale = distance < 0.12 ? 0 : 1 / Math.max(1, distance);
-    PlayerBridge.sendVirtualStick(side, x * scale, y * scale);
+    send(x * scale, y * scale);
     const travel = bounds.width / 4 - 2;
     setPosition({ x: x * scale * travel, y: y * scale * travel });
   };
@@ -42,14 +51,14 @@ export function VirtualStick({ side }: { side: 'left' | 'right' }) {
   const release = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== pointer.current) return;
     pointer.current = null;
-    PlayerBridge.sendVirtualStick(side, 0, 0);
+    send(0, 0);
     setPosition(neutral);
   };
 
   return (
     <div
       role="group"
-      aria-label={side === 'left' ? 'Left analog stick' : 'Right analog stick'}
+      aria-label={label ?? (side === 'left' ? 'Left analog stick' : 'Right analog stick')}
       className="pointer-events-auto relative grid size-[72px] touch-none place-items-center rounded-full
         border border-white/30 bg-zinc-900"
       onPointerDown={(event) => {
@@ -70,7 +79,7 @@ export function VirtualStick({ side }: { side: 'left' | 'right' }) {
           bg-zinc-700 text-[10px] font-semibold text-white/80 shadow"
         style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
       >
-        {side === 'left' ? 'L' : 'R'}
+        {label ? '↕' : side === 'left' ? 'L' : 'R'}
       </span>
     </div>
   );

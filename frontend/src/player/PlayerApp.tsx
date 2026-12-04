@@ -369,9 +369,13 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
 
         {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && (
           <VirtualGamepad
+            key={initialData.itemId}
             buttons={initialData.inputScheme?.buttons ?? []}
             schemeId={initialData.inputScheme?.id}
             lefty={virtualLefty}
+            arcadePreferenceKey={initialData.inputScheme?.id === 'arcade'
+              ? `jellyemu:arcade:${initialData.userId ?? ''}:${initialData.itemId}`
+              : undefined}
             onOpenDiscSelect={initialData.isM3u ? discSelectDisclosure.onOpen : undefined}
           />
         )}
