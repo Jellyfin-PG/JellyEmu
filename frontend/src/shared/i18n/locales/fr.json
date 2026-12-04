@@ -1,0 +1,89 @@
+{
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "reset": "Réinitialiser",
+    "close": "Fermer",
+    "loading": "Chargement...",
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "search": "Rechercher",
+    "refresh": "Actualiser",
+    "auto": "Auto (Jellyfin / Navigateur)"
+  },
+  "player": {
+    "topBar": {
+      "minimize": "Réduire le HUD",
+      "restore": "Afficher le HUD",
+      "mute": "Couper le son",
+      "unmute": "Rétablir le son",
+      "fullscreen": "Plein écran",
+      "exit": "Quitter le jeu"
+    },
+    "dock": {
+      "pause": "Pause",
+      "resume": "Reprendre",
+      "restart": "Redémarrer",
+      "saves": "Sauvegardes",
+      "cheats": "Codes",
+      "controls": "Contrôles",
+      "coreOptions": "Options du cœur",
+      "disc": "Disque",
+      "netplay": "Jeu en ligne",
+      "settings": "Paramètres",
+      "screenshot": "Capture",
+      "fastForward": "Avance rapide",
+      "slowMotion": "Ralenti"
+    },
+    "settings": {
+      "title": "Paramètres",
+      "systemTab": "Système",
+      "globalTab": "Global",
+      "languageLabel": "Langue de l'interface",
+      "languageDesc": "S'applique aux menus et overlays JellyEmu.",
+      "deleteCachedRom": "Supprimer la ROM en cache",
+      "deleteCachedRomDesc": "Force le re-téléchargement au prochain lancement",
+      "deleteCache": "Vider le cache",
+      "cacheDeleted": "Cache ROM supprimé",
+      "cacheDeleteFailed": "Échec de la suppression du cache",
+      "saveSettings": "Enregistrer",
+      "resetDefault": "Par défaut"
+    },
+    "notifications": {
+      "quickSaved": "Sauvegarde rapide (Emplacement {{slot}})",
+      "quickSaveFailed": "Échec de sauvegarde (Emplacement {{slot}})",
+      "quickLoaded": "Chargement rapide (Emplacement {{slot}})",
+      "noSaveInSlot": "Aucune sauvegarde (Emplacement {{slot}})",
+      "saveSlot": "Emplacement {{slot}}",
+      "paused": "En pause",
+      "resumed": "Repris",
+      "muted": "Son coupé",
+      "unmuted": "Son activé",
+      "screenshotSaved": "Capture enregistrée"
+    }
+  },
+  "config": {
+    "tabs": {
+      "settings": "Paramètres",
+      "statistics": "Statistiques",
+      "marketplace": "Catalogue",
+      "community": "Communauté",
+      "api": "Docs API",
+      "about": "À propos"
+    },
+    "settings": {
+      "saveAll": "Enregistrer la configuration",
+      "saved": "Configuration enregistrée !",
+      "languageTitle": "Langue de l'interface",
+      "languageDesc": "Choisissez la langue de JellyEmu ou suivez Jellyfin / Navigateur."
+    }
+  },
+  "injection": {
+    "play": "Jouer",
+    "openInVantage": "Ouvrir dans Vantage",
+    "saves": "Sauvegardes",
+    "gamepadConfig": "Configuration manette",
+    "clientSettings": "Paramètres JellyEmu"
+  }
+}

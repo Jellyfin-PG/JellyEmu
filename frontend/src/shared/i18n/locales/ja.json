@@ -1,0 +1,89 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "キャンセル",
+    "delete": "削除",
+    "reset": "リセット",
+    "close": "閉じる",
+    "loading": "読み込み中...",
+    "enabled": "有効",
+    "disabled": "無効",
+    "search": "検索",
+    "refresh": "更新",
+    "auto": "自動 (Jellyfin / ブラウザ)"
+  },
+  "player": {
+    "topBar": {
+      "minimize": "HUDを最小化",
+      "restore": "HUDを表示",
+      "mute": "ミュート",
+      "unmute": "ミュート解除",
+      "fullscreen": "全画面表示",
+      "exit": "ゲームを終了"
+    },
+    "dock": {
+      "pause": "一時停止",
+      "resume": "再開",
+      "restart": "再起動",
+      "saves": "セーブ",
+      "cheats": "チート",
+      "controls": "操作設定",
+      "coreOptions": "コア設定",
+      "disc": "ディスク",
+      "netplay": "ネットプレイ",
+      "settings": "設定",
+      "screenshot": "スクリーンショット",
+      "fastForward": "早送り",
+      "slowMotion": "スロー"
+    },
+    "settings": {
+      "title": "設定",
+      "systemTab": "システム",
+      "globalTab": "全体",
+      "languageLabel": "表示言語",
+      "languageDesc": "JellyEmuのメニューとオーバーレイに適用されます。",
+      "deleteCachedRom": "キャッシュされたROMを削除",
+      "deleteCachedRomDesc": "次回起動時にサーバーから再ダウンロードします",
+      "deleteCache": "キャッシュ削除",
+      "cacheDeleted": "ROMキャッシュを削除しました",
+      "cacheDeleteFailed": "キャッシュの削除に失敗しました",
+      "saveSettings": "設定を保存",
+      "resetDefault": "初期設定に戻す"
+    },
+    "notifications": {
+      "quickSaved": "クイックセーブ完了 (スロット {{slot}})",
+      "quickSaveFailed": "クイックセーブ失敗 (スロット {{slot}})",
+      "quickLoaded": "クイックロード完了 (スロット {{slot}})",
+      "noSaveInSlot": "スロット {{slot}} にセーブがありません",
+      "saveSlot": "セーブスロット {{slot}}",
+      "paused": "一時停止中",
+      "resumed": "再開しました",
+      "muted": "ミュート",
+      "unmuted": "ミュート解除",
+      "screenshotSaved": "スクリーンショットを保存しました"
+    }
+  },
+  "config": {
+    "tabs": {
+      "settings": "設定",
+      "statistics": "統計",
+      "marketplace": "マーケット",
+      "community": "コミュニティ",
+      "api": "APIドキュメント",
+      "about": "情報"
+    },
+    "settings": {
+      "saveAll": "設定を保存",
+      "saved": "設定を保存しました！",
+      "languageTitle": "表示言語",
+      "languageDesc": "JellyEmuの表示言語を選択するか、Jellyfin / ブラウザに自動で合わせます。"
+    }
+  },
+  "injection": {
+    "play": "プレイ",
+    "openInVantage": "Vantageで開く",
+    "saves": "セーブデータ",
+    "gamepadConfig": "コントローラー設定",
+    "clientSettings": "JellyEmu設定"
+  }
+}

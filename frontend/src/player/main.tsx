@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { PlayerApp } from './PlayerApp';
 import { PlayerInitialData } from '../types/player';
 import { initSafeWakeLock } from '../shared/wakeLock';
+import '../shared/i18n';
 import '../index.css';
 
 initSafeWakeLock();

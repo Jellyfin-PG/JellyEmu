@@ -1,0 +1,89 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "reset": "重置",
+    "close": "关闭",
+    "loading": "加载中...",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "search": "搜索",
+    "refresh": "刷新",
+    "auto": "自动 (Jellyfin / 浏览器)"
+  },
+  "player": {
+    "topBar": {
+      "minimize": "最小化 HUD",
+      "restore": "还原 HUD",
+      "mute": "静音",
+      "unmute": "取消静音",
+      "fullscreen": "全屏",
+      "exit": "退出游戏"
+    },
+    "dock": {
+      "pause": "暂停",
+      "resume": "继续",
+      "restart": "重启",
+      "saves": "存档",
+      "cheats": "金手指",
+      "controls": "控制",
+      "coreOptions": "核心选项",
+      "disc": "光盘",
+      "netplay": "联机",
+      "settings": "设置",
+      "screenshot": "截图",
+      "fastForward": "快进",
+      "slowMotion": "慢动作"
+    },
+    "settings": {
+      "title": "设置",
+      "systemTab": "系统",
+      "globalTab": "全局",
+      "languageLabel": "界面语言",
+      "languageDesc": "应用于 JellyEmu 菜单和浮层。",
+      "deleteCachedRom": "删除已缓存的 ROM",
+      "deleteCachedRomDesc": "下次启动时将从服务器重新下载",
+      "deleteCache": "清除缓存",
+      "cacheDeleted": "已清除 ROM 缓存",
+      "cacheDeleteFailed": "清除缓存失败",
+      "saveSettings": "保存设置",
+      "resetDefault": "恢复默认"
+    },
+    "notifications": {
+      "quickSaved": "快速存档完成 (槽位 {{slot}})",
+      "quickSaveFailed": "快速存档失败 (槽位 {{slot}})",
+      "quickLoaded": "快速读档完成 (槽位 {{slot}})",
+      "noSaveInSlot": "槽位 {{slot}} 没有存档",
+      "saveSlot": "存档槽位 {{slot}}",
+      "paused": "已暂停",
+      "resumed": "已继续",
+      "muted": "已静音",
+      "unmuted": "已取消静音",
+      "screenshotSaved": "截图已保存"
+    }
+  },
+  "config": {
+    "tabs": {
+      "settings": "设置",
+      "statistics": "统计",
+      "marketplace": "商店",
+      "community": "社区",
+      "api": "API 文档",
+      "about": "关于"
+    },
+    "settings": {
+      "saveAll": "保存配置",
+      "saved": "配置已保存！",
+      "languageTitle": "界面语言",
+      "languageDesc": "选择 JellyEmu 界面语言，或自动跟随 Jellyfin / 浏览器。"
+    }
+  },
+  "injection": {
+    "play": "开始游戏",
+    "openInVantage": "在 Vantage 中打开",
+    "saves": "存档管理",
+    "gamepadConfig": "手柄设置",
+    "clientSettings": "JellyEmu 设置"
+  }
+}

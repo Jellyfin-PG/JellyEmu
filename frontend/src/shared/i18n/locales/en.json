@@ -1,0 +1,89 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "reset": "Reset",
+    "close": "Close",
+    "loading": "Loading...",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "search": "Search",
+    "refresh": "Refresh",
+    "auto": "Auto (Jellyfin / Browser)"
+  },
+  "player": {
+    "topBar": {
+      "minimize": "Minimize HUD",
+      "restore": "Restore HUD",
+      "mute": "Mute Audio",
+      "unmute": "Unmute Audio",
+      "fullscreen": "Fullscreen",
+      "exit": "Exit Game"
+    },
+    "dock": {
+      "pause": "Pause",
+      "resume": "Resume",
+      "restart": "Restart",
+      "saves": "Saves",
+      "cheats": "Cheats",
+      "controls": "Controls",
+      "coreOptions": "Core Options",
+      "disc": "Disc",
+      "netplay": "Netplay",
+      "settings": "Settings",
+      "screenshot": "Screenshot",
+      "fastForward": "Fast Forward",
+      "slowMotion": "Slow Motion"
+    },
+    "settings": {
+      "title": "Settings",
+      "systemTab": "System",
+      "globalTab": "Global",
+      "languageLabel": "Interface Language",
+      "languageDesc": "Applies to JellyEmu menus and overlays.",
+      "deleteCachedRom": "Delete Cached ROM",
+      "deleteCachedRomDesc": "Forces re-download from server on next launch",
+      "deleteCache": "Delete Cache",
+      "cacheDeleted": "Game ROM cache deleted",
+      "cacheDeleteFailed": "Failed to delete cache",
+      "saveSettings": "Save Settings",
+      "resetDefault": "Reset to Default"
+    },
+    "notifications": {
+      "quickSaved": "Quick Saved (Slot {{slot}})",
+      "quickSaveFailed": "Quick Save Failed (Slot {{slot}})",
+      "quickLoaded": "Quick Loaded (Slot {{slot}})",
+      "noSaveInSlot": "No Save in Slot {{slot}}",
+      "saveSlot": "Save Slot {{slot}}",
+      "paused": "Paused",
+      "resumed": "Resumed",
+      "muted": "Audio Muted",
+      "unmuted": "Audio Unmuted",
+      "screenshotSaved": "Screenshot Saved"
+    }
+  },
+  "config": {
+    "tabs": {
+      "settings": "Settings",
+      "statistics": "Statistics",
+      "marketplace": "Marketplace",
+      "community": "Community",
+      "api": "API Docs",
+      "about": "About"
+    },
+    "settings": {
+      "saveAll": "Save Configuration",
+      "saved": "Configuration saved!",
+      "languageTitle": "Interface Language",
+      "languageDesc": "Choose a language for JellyEmu UI or follow Jellyfin / Browser automatically."
+    }
+  },
+  "injection": {
+    "play": "Play",
+    "openInVantage": "Open in Vantage",
+    "saves": "Saves",
+    "gamepadConfig": "Controller Setup",
+    "clientSettings": "JellyEmu Settings"
+  }
+}

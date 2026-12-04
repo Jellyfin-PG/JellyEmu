@@ -15,6 +15,7 @@ import { PlayerNotification } from './components/PlayerNotification';
 import { PlayerPerformanceOverlay } from './components/PlayerPerformanceOverlay';
 import { PlayerBridge } from './services/playerBridge';
 import { DosTouchControls } from './components/DosTouchControls';
+import { i18n } from '../shared/i18n';
 import { VirtualGamepad } from './components/VirtualGamepad';
 
 interface PlayerAppProps {
@@ -250,7 +251,9 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             if (ctx.initialData.itemId && ctx.initialData.userId) {
               PlayerBridge.saveState(ctx.initialData.itemId, ctx.initialData.userId, slot).then((ok) => {
                 PlayerBridge.notify({
-                  message: ok ? `Quick Saved (Slot ${slot})` : `Quick Save Failed (Slot ${slot})`,
+                  message: ok
+                    ? i18n.t('player.notifications.quickSaved', { slot })
+                    : i18n.t('player.notifications.quickSaveFailed', { slot }),
                   icon: 'save',
                   variant: ok ? 'success' : 'danger'
                 });
@@ -263,7 +266,9 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             if (ctx.initialData.itemId && ctx.initialData.userId) {
               PlayerBridge.loadState(ctx.initialData.itemId, ctx.initialData.userId, slot).then((ok) => {
                 PlayerBridge.notify({
-                  message: ok ? `Quick Loaded (Slot ${slot})` : `No Save in Slot ${slot}`,
+                  message: ok
+                    ? i18n.t('player.notifications.quickLoaded', { slot })
+                    : i18n.t('player.notifications.noSaveInSlot', { slot }),
                   icon: 'save',
                   variant: ok ? 'success' : 'warning'
                 });
@@ -273,7 +278,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
           }
           case 26: {
             const nextSlot = PlayerBridge.cycleActiveSlot();
-            PlayerBridge.notify({ message: `Save Slot ${nextSlot}`, icon: 'save', variant: 'accent' });
+            PlayerBridge.notify({ message: i18n.t('player.notifications.saveSlot', { slot: nextSlot }), icon: 'save', variant: 'accent' });
             return;
           }
           case 27:

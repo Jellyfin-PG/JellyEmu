@@ -4,6 +4,14 @@ import { Folder, Camera, MonitorPlay, Layers, Cpu, Edit3, ListFilter, RefreshCw 
 import { PluginConfiguration } from '../../../types/config';
 import { jellyfinApi } from '../../../shared/apiClient';
 import { CustomSelect } from '../../../shared/CustomSelect';
+import {
+  getUiLanguagePreference,
+  LANGUAGE_LABELS,
+  setUiLanguage,
+  SUPPORTED_LANGUAGES,
+  useTranslation,
+  type SupportedLanguage
+} from '../../../shared/i18n';
 
 interface SystemSectionProps {
   config: PluginConfiguration;
@@ -17,6 +25,8 @@ interface LibraryFolder {
 }
 
 export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }) => {
+  const { t } = useTranslation();
+  const [uiLangPref, setUiLangPref] = useState<'auto' | SupportedLanguage>(() => getUiLanguagePreference());
   const [libraryFolders, setLibraryFolders] = useState<LibraryFolder[]>([]);
   const [loadingFolders, setLoadingFolders] = useState<boolean>(true);
   const [customGamesPathMode, setCustomGamesPathMode] = useState<boolean>(false);
@@ -252,6 +262,24 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
               <Layers className="w-4 h-4 text-primary" />
               Runtime & UI Options
             </h4>
+
+            <div className="space-y-1.5 pb-1">
+              <label className="text-xs font-semibold text-slate-300 block">{t('config.settings.languageTitle')}</label>
+              <CustomSelect
+                value={uiLangPref}
+                onChange={(val) => {
+                  const next = (val || 'auto') as 'auto' | SupportedLanguage;
+                  setUiLangPref(next);
+                  setUiLanguage(next);
+                }}
+                options={[
+                  { value: 'auto', label: LANGUAGE_LABELS.auto },
+                  ...SUPPORTED_LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_LABELS[code] }))
+                ]}
+                size="sm"
+              />
+              <p className="text-[11px] text-slate-400">{t('config.settings.languageDesc')}</p>
+            </div>
 
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/5">

@@ -8,6 +8,7 @@ import { GlobalSaveBrowserPage } from './components/GlobalSaveBrowserPage';
 import { injectionService } from './services/injectionService';
 import { playbackInterceptor } from './services/playbackInterceptor';
 import { initSafeWakeLock } from '../shared/wakeLock';
+import '../shared/i18n';
 import '../index.css';
 
 initSafeWakeLock();

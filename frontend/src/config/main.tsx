@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { ConfigApp } from './ConfigApp';
+import '../shared/i18n';
 import '../index.css';
 
 let configRoot: Root | null = null;

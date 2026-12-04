@@ -132,6 +132,10 @@ namespace JellyEmu.Controllers
 
             var gameName = HtmlEncoder.Default.Encode(item.Name);
 
+            var serverConfigMgr = HttpContext.RequestServices.GetService(typeof(MediaBrowser.Controller.Configuration.IServerConfigurationManager))
+                as MediaBrowser.Controller.Configuration.IServerConfigurationManager;
+            var uiLanguage = serverConfigMgr?.Configuration?.UICulture ?? string.Empty;
+
             var assembly = typeof(JellyEmuPlayController).Assembly;
             var resourceName = "JellyEmu.Templates.player.html";
 
@@ -192,6 +196,7 @@ namespace JellyEmu.Controllers
                 virtual_gamepad = JsEnc(effectivePrefs.VirtualGamepad),
                 virtual_gamepad_lefty = JsEnc(effectivePrefs.VirtualGamepadLefty),
                 screenshots_to_library = !string.IsNullOrWhiteSpace(Plugin.Instance?.Configuration.ScreenshotsFolder),
+                ui_language = JsEnc(uiLanguage),
                 version = JsEnc(JellyEmuVersion.Value)
             });
 

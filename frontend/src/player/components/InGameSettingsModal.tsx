@@ -22,6 +22,14 @@ import {
 import { PlayerBridge } from '../services/playerBridge';
 import { PlayerInitialData } from '../../types/player';
 import { CustomSelect } from '../../shared/CustomSelect';
+import {
+  getUiLanguagePreference,
+  LANGUAGE_LABELS,
+  setUiLanguage,
+  SUPPORTED_LANGUAGES,
+  useTranslation,
+  type SupportedLanguage
+} from '../../shared/i18n';
 
 interface InGameSettingsModalProps {
   isOpen: boolean;
@@ -34,6 +42,8 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
   onOpenChange,
   config
 }) => {
+  const { t } = useTranslation();
+  const [uiLangPref, setUiLangPref] = useState<'auto' | SupportedLanguage>(() => getUiLanguagePreference());
   const [activeTab, setActiveTab] = useState<string>('sys');
   const [statusMessage, setStatusMessage] = useState<string>('');
 
@@ -239,7 +249,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
             <ModalHeader>
               <div className="flex items-center gap-2">
                 <Settings className="w-5 h-5 text-white" />
-                <h2 className="text-base font-semibold tracking-wide">Settings</h2>
+                <h2 className="text-base font-semibold tracking-wide">{t('player.settings.title')}</h2>
               </div>
             </ModalHeader>
 
@@ -326,9 +336,9 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
 
                   <div className="flex items-center justify-between p-3.5 rounded-xl bg-black/40 border border-white/10">
                     <div className="flex flex-col pr-3">
-                      <span className="text-xs font-medium text-white">Delete Cached ROM</span>
+                      <span className="text-xs font-medium text-white">{t('player.settings.deleteCachedRom')}</span>
                       <span className="text-[11px] text-neutral-400 mt-0.5">
-                        Forces re-download from server on next launch
+                        {t('player.settings.deleteCachedRomDesc')}
                       </span>
                     </div>
                     <Button
@@ -338,7 +348,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                       className="h-7 px-3 text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
                       startContent={<Trash2 className="w-3.5 h-3.5" />}
                     >
-                      Delete Cache
+                      {t('player.settings.deleteCache')}
                     </Button>
                   </div>
                 </div>
@@ -444,6 +454,24 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                           size="sm"
                         />
                       </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 pt-1">
+                      <label className="text-xs text-neutral-300 font-medium">{t('player.settings.languageLabel')}</label>
+                      <CustomSelect
+                        value={uiLangPref}
+                        onChange={(val) => {
+                          const next = (val || 'auto') as 'auto' | SupportedLanguage;
+                          setUiLangPref(next);
+                          setUiLanguage(next);
+                        }}
+                        options={[
+                          { value: 'auto', label: LANGUAGE_LABELS.auto },
+                          ...SUPPORTED_LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_LABELS[code] }))
+                        ]}
+                        size="sm"
+                      />
+                      <span className="text-[11px] text-neutral-400">{t('player.settings.languageDesc')}</span>
                     </div>
 
                     {/* Toggles */}
