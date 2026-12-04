@@ -524,12 +524,6 @@
           Join Google Group
         </a>
       </div>
-
-      <button type="button" id="gateway-trigger" class="gateway-status" title="Expand hexahedron gateway to switch gameplay video">
-        <span id="channel-label">CH-01 // LIFE FORCE · ARCADE</span>
-        <span>·</span>
-        <span id="cycle-timer">NEXT 03:00</span>
-      </button>
     </main>
 
     <footer class="bottom-bar">
@@ -553,7 +547,7 @@
 
   <script>
     (function () {
-      const ROTATE_MS = 180000; // 3 minutes per gameplay preview
+      const ROTATE_MS = 60000; // 1 minute per gameplay preview
 
       const GAMEPLAY_PLAYLIST = [
         {
@@ -580,15 +574,16 @@
 
       const videoA = document.getElementById('bg-video-a');
       const videoB = document.getElementById('bg-video-b');
-      const channelLabel = document.getElementById('channel-label');
-      const cycleTimer = document.getElementById('cycle-timer');
-      const gatewayTrigger = document.getElementById('gateway-trigger');
 
       let activeSlot = 0;
       let currentIndex = 0;
       let cycleStart = performance.now();
+      let portalVideoOpacity = 0;
 
-      function loadVideoInto(el, item) {
+      function loadVideoInto(el, item, isPortal) {
+        if (isPortal) {
+          portalVideoOpacity = 0;
+        }
         el.muted = true;
         el.src = item.src;
         el.load();
@@ -613,7 +608,6 @@
       function switchGameplay(nextIdx) {
         currentIndex = (nextIdx + GAMEPLAY_PLAYLIST.length) % GAMEPLAY_PLAYLIST.length;
         const nextPreviewIndex = (currentIndex + 1) % GAMEPLAY_PLAYLIST.length;
-        const item = GAMEPLAY_PLAYLIST[currentIndex];
         const nextPreviewItem = GAMEPLAY_PLAYLIST[nextPreviewIndex];
 
         const incoming = getPortalVideoEl();
@@ -623,19 +617,19 @@
         outgoing.classList.remove('active');
 
         activeSlot = activeSlot === 0 ? 1 : 0;
-        channelLabel.textContent = item.label;
         cycleStart = performance.now();
 
         // Preload the following gameplay video into the newly hidden portal buffer
+        portalVideoOpacity = 0;
         setTimeout(() => {
-          loadVideoInto(outgoing, nextPreviewItem);
+          loadVideoInto(outgoing, nextPreviewItem, true);
         }, 1250);
       }
 
       // Initialize current background video (CH-01) and live portal preview video (CH-02)
-      loadVideoInto(videoA, GAMEPLAY_PLAYLIST[0]);
+      loadVideoInto(videoA, GAMEPLAY_PLAYLIST[0], false);
       videoA.classList.add('active');
-      loadVideoInto(videoB, GAMEPLAY_PLAYLIST[1]);
+      loadVideoInto(videoB, GAMEPLAY_PLAYLIST[1], true);
 
       // Procedural retro pixel fallback backdrop while videos buffer
       const fbCanvas = document.getElementById('fallback-gameplay');
@@ -727,11 +721,6 @@
         gateway.switched = false;
       }
 
-      gatewayTrigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        triggerGateway();
-      });
-
       document.addEventListener('click', (e) => {
         if (e.target.closest('a, button')) return;
         triggerGateway();
@@ -759,13 +748,8 @@
       function renderHexahedron(now) {
         ctx.clearRect(0, 0, width, height);
 
-        // Auto-expand every 3 minutes (180,000 ms)
+        // Auto-expand every 1 minute (60,000 ms)
         const elapsedCycle = now - cycleStart;
-        const remaining = Math.max(0, ROTATE_MS - elapsedCycle);
-        const mins = String(Math.floor(remaining / 60000)).padStart(2, '0');
-        const secs = String(Math.floor((remaining % 60000) / 1000)).padStart(2, '0');
-        cycleTimer.textContent = `NEXT ${mins}:${secs}`;
-
         if (elapsedCycle >= ROTATE_MS && !gateway.active) {
           triggerGateway();
         }
@@ -856,8 +840,12 @@
           ctx.closePath();
           ctx.clip();
 
+          // Always show black while loading, then smoothly fade the preview video in once ready
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, width, height);
+
           if (portalVideo && portalVideo.readyState >= 2 && portalVideo.videoWidth > 0) {
-            // Map video with object-fit: cover in full-viewport coordinates so the portal looks like a real window into the next game
+            portalVideoOpacity = Math.min(1, portalVideoOpacity + 0.035);
             const vw = portalVideo.videoWidth;
             const vh = portalVideo.videoHeight;
             const coverScale = Math.max(width / vw, height / vh);
@@ -865,16 +853,13 @@
             const dh = vh * coverScale;
             const dx = (width - dw) * 0.5;
             const dy = (height - dh) * 0.5;
+            ctx.save();
+            ctx.globalAlpha = portalVideoOpacity;
             ctx.filter = 'brightness(0.95) contrast(1.12) saturate(1.22)';
             ctx.drawImage(portalVideo, dx, dy, dw, dh);
-            ctx.filter = 'none';
+            ctx.restore();
           } else {
-            // Fallback shimmer while next stream buffers
-            const grad = ctx.createLinearGradient(pointer.x - scale, pointer.y - scale, pointer.x + scale, pointer.y + scale);
-            grad.addColorStop(0, '#0b1e3b');
-            grad.addColorStop(1, '#261447');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, width, height);
+            portalVideoOpacity = 0;
           }
 
           // Subtle faceted glass sheen over the portal triangles
