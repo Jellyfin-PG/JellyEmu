@@ -79,6 +79,15 @@ namespace JellyEmu.Controllers
                 var username = r.TryGetProperty("username", out var u) ? u.GetString() : null;
                 var password = r.TryGetProperty("password", out var p) ? p.GetString() : null;
 
+                if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(username))
+                {
+                    var raScoped = await PreferenceService.GetScopedPreferencesAsync(userId, "ra", string.Empty).ConfigureAwait(false);
+                    if (string.IsNullOrWhiteSpace(username) && raScoped.TryGetValue("username", out var storedUser))
+                        username = storedUser;
+                    if (string.IsNullOrWhiteSpace(password) && raScoped.TryGetValue("password", out var storedPass))
+                        password = storedPass;
+                }
+
                 if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
                 {
                     return Ok(new { success = false, message = "Username and password are required to generate a Connect Token." });
@@ -104,6 +113,7 @@ namespace JellyEmu.Controllers
                 await PreferenceService.SetPreferencesAsync(userId, "ra", string.Empty, new Dictionary<string, string?>
                 {
                     ["username"] = username,
+                    ["password"] = password,
                     ["raConnectToken"] = connectToken
                 }).ConfigureAwait(false);
 

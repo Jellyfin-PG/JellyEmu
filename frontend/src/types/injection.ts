@@ -75,6 +75,7 @@ export interface SystemUserPreferences {
 export interface RetroAchievementsPreferences {
   username?: string;
   token?: string;
+  password?: string;
 }
 
 export interface SystemCoreInfo {
