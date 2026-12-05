@@ -1,0 +1,150 @@
+name: Build Libretro WASM Cores
+
+on:
+  workflow_dispatch:
+    inputs:
+      core:
+        description: 'Optional single core to build (leave empty for all Wave 1 cores)'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish compiled *_libretro.js/.wasm to a GitHub release (tag: cores-latest)'
+        type: boolean
+        default: false
+
+jobs:
+  build-core:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gambatte
+            repo: https://github.com/libretro/gambatte-libretro.git
+            build_dir: .
+            makefile: Makefile.libretro
+            extra_args: ''
+            ra_args: ''
+          - name: mgba
+            repo: https://github.com/libretro/mgba.git
+            build_dir: .
+            makefile: Makefile.libretro
+            extra_args: ''
+            ra_args: ''
+          - name: fceumm
+            repo: https://github.com/libretro/libretro-fceumm.git
+            build_dir: .
+            makefile: Makefile.libretro
+            extra_args: ''
+            ra_args: ''
+          - name: nestopia
+            repo: https://github.com/libretro/nestopia.git
+            build_dir: libretro
+            makefile: Makefile
+            extra_args: ''
+            ra_args: ''
+          - name: snes9x
+            repo: https://github.com/libretro/snes9x.git
+            build_dir: libretro
+            makefile: Makefile
+            extra_args: ''
+            ra_args: ''
+          - name: genesis_plus_gx
+            repo: https://github.com/libretro/Genesis-Plus-GX.git
+            build_dir: .
+            makefile: Makefile.libretro
+            extra_args: ''
+            ra_args: ''
+          - name: picodrive
+            repo: https://github.com/libretro/picodrive.git
+            build_dir: .
+            makefile: Makefile.libretro
+            extra_args: ''
+            ra_args: 'INITIAL_HEAP=536870912'
+          - name: pcsx_rearmed
+            repo: https://github.com/libretro/pcsx_rearmed.git
+            build_dir: .
+            makefile: Makefile.libretro
+            extra_args: ''
+            ra_args: 'INITIAL_HEAP=536870912'
+          - name: mednafen_pce_fast
+            repo: https://github.com/libretro/beetle-pce-fast-libretro.git
+            build_dir: .
+            makefile: Makefile
+            extra_args: ''
+            ra_args: ''
+          - name: fbneo
+            repo: https://github.com/libretro/FBNeo.git
+            build_dir: src/burner/libretro
+            makefile: Makefile
+            extra_args: ''
+            ra_args: 'INITIAL_HEAP=536870912'
+
+    if: ${{ github.event.inputs.core == '' || github.event.inputs.core == matrix.name }}
+
+    steps:
+      - name: Checkout JellyEmu (for RetroArch patch)
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 'latest'
+
+      - name: Clone RetroArch and apply memory exports patch
+        run: |
+          git clone --depth 1 https://github.com/libretro/RetroArch.git retroarch
+          cd retroarch
+          git apply "${{ github.workspace }}/patches/retroarch-emscripten.patch"
+
+      - name: Clone and compile core (${{ matrix.name }})
+        run: |
+          git clone --depth 1 --recursive "${{ matrix.repo }}" core-src
+          cd "core-src/${{ matrix.build_dir }}"
+          emmake make -f "${{ matrix.makefile }}" platform=emscripten ${{ matrix.extra_args }} -j"$(nproc)"
+          BC_FILE=$(ls -1 *_libretro_emscripten.bc | head -n 1)
+          if [ -z "$BC_FILE" ]; then
+            echo "No *_libretro_emscripten.bc produced!"
+            exit 1
+          fi
+          cp -f "$BC_FILE" "${{ github.workspace }}/retroarch/libretro_emscripten.a"
+
+      - name: Link ${{ matrix.name }}_libretro.js and .wasm
+        run: |
+          cd retroarch
+          emmake make -f Makefile.emscripten \
+            LIBRETRO="${{ matrix.name }}" \
+            TARGET="${{ matrix.name }}_libretro.js" \
+            ${{ matrix.ra_args }} \
+            -j"$(nproc)"
+          mkdir -p "${{ github.workspace }}/dist-cores"
+          cp -f "${{ matrix.name }}_libretro.js" "${{ matrix.name }}_libretro.wasm" "${{ github.workspace }}/dist-cores/"
+
+      - name: Upload core artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: libretro-core-${{ matrix.name }}
+          path: dist-cores/*
+
+  publish:
+    needs: build-core
+    if: ${{ github.event.inputs.publish_release == true }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all core artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: libretro-core-*
+          merge-multiple: true
+          path: release-cores
+
+      - name: Publish cores-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete cores-latest --yes || true
+          gh release create cores-latest release-cores/* \
+            --title "JellyEmu Libretro WASM Cores (Memory Exports Enabled)" \
+            --notes "Custom libretro/RetroArch Emscripten builds with _retro_get_memory_data, _retro_get_memory_size, cwrap, HEAPU8, and full RetroKit compatibility exports."
