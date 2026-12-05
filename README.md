@@ -1,5 +1,6 @@
 <div align="center">
   <img src="assets/jellyemu-github-banner.jpg" alt="JellyEmu Logo" />
+  <p>Built on-top of <a href="https://github.com/Jellyfin-PG/RetroKit">RetroKit</a>.</p>
   <p>A plugin for jellyfin (10.11.x - 12) to import, manage, play and share your games with users.</p>
   <p><sub>Now with pico-8, Flash, VR/AR, <a href="https://github.com/Jellyfin-PG/JellyEmu-HomeAssistant-Plugin">HomeAssistant</a>, RetroArch, NetPlay, and <a href="https://github.com/Jellyfin-PG/JellyEmu-Playnite">Playnite</a> support.</sub></p>
 </div>
