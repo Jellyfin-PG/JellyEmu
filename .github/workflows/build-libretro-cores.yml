@@ -13,74 +13,48 @@ on:
         default: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Build core matrix
+        id: set-matrix
+        env:
+          INPUT_CORE: ${{ inputs.core }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+
+          cores = [
+            {"name": "gambatte", "repo": "https://github.com/libretro/gambatte-libretro.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
+            {"name": "mgba", "repo": "https://github.com/libretro/mgba.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
+            {"name": "fceumm", "repo": "https://github.com/libretro/libretro-fceumm.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
+            {"name": "nestopia", "repo": "https://github.com/libretro/nestopia.git", "build_dir": "libretro", "makefile": "Makefile", "extra_args": "", "ra_args": ""},
+            {"name": "snes9x", "repo": "https://github.com/libretro/snes9x.git", "build_dir": "libretro", "makefile": "Makefile", "extra_args": "", "ra_args": ""},
+            {"name": "genesis_plus_gx", "repo": "https://github.com/libretro/Genesis-Plus-GX.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
+            {"name": "picodrive", "repo": "https://github.com/libretro/picodrive.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": "INITIAL_HEAP=536870912"},
+            {"name": "pcsx_rearmed", "repo": "https://github.com/libretro/pcsx_rearmed.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": "INITIAL_HEAP=536870912"},
+            {"name": "mednafen_pce_fast", "repo": "https://github.com/libretro/beetle-pce-fast-libretro.git", "build_dir": ".", "makefile": "Makefile", "extra_args": "", "ra_args": ""},
+            {"name": "fbneo", "repo": "https://github.com/libretro/FBNeo.git", "build_dir": "src/burner/libretro", "makefile": "Makefile", "extra_args": "", "ra_args": "INITIAL_HEAP=536870912"},
+          ]
+
+          target = os.environ.get("INPUT_CORE", "").strip()
+          if target:
+            cores = [c for c in cores if c["name"] == target]
+            if not cores:
+              raise SystemExit(f"Unknown core: {target}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write("matrix=" + json.dumps({"include": cores}) + "\n")
+          EOF
+
   build-core:
+    needs: prepare
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: gambatte
-            repo: https://github.com/libretro/gambatte-libretro.git
-            build_dir: .
-            makefile: Makefile.libretro
-            extra_args: ''
-            ra_args: ''
-          - name: mgba
-            repo: https://github.com/libretro/mgba.git
-            build_dir: .
-            makefile: Makefile.libretro
-            extra_args: ''
-            ra_args: ''
-          - name: fceumm
-            repo: https://github.com/libretro/libretro-fceumm.git
-            build_dir: .
-            makefile: Makefile.libretro
-            extra_args: ''
-            ra_args: ''
-          - name: nestopia
-            repo: https://github.com/libretro/nestopia.git
-            build_dir: libretro
-            makefile: Makefile
-            extra_args: ''
-            ra_args: ''
-          - name: snes9x
-            repo: https://github.com/libretro/snes9x.git
-            build_dir: libretro
-            makefile: Makefile
-            extra_args: ''
-            ra_args: ''
-          - name: genesis_plus_gx
-            repo: https://github.com/libretro/Genesis-Plus-GX.git
-            build_dir: .
-            makefile: Makefile.libretro
-            extra_args: ''
-            ra_args: ''
-          - name: picodrive
-            repo: https://github.com/libretro/picodrive.git
-            build_dir: .
-            makefile: Makefile.libretro
-            extra_args: ''
-            ra_args: 'INITIAL_HEAP=536870912'
-          - name: pcsx_rearmed
-            repo: https://github.com/libretro/pcsx_rearmed.git
-            build_dir: .
-            makefile: Makefile.libretro
-            extra_args: ''
-            ra_args: 'INITIAL_HEAP=536870912'
-          - name: mednafen_pce_fast
-            repo: https://github.com/libretro/beetle-pce-fast-libretro.git
-            build_dir: .
-            makefile: Makefile
-            extra_args: ''
-            ra_args: ''
-          - name: fbneo
-            repo: https://github.com/libretro/FBNeo.git
-            build_dir: src/burner/libretro
-            makefile: Makefile
-            extra_args: ''
-            ra_args: 'INITIAL_HEAP=536870912'
-
-    if: ${{ github.event.inputs.core == '' || github.event.inputs.core == matrix.name }}
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
     steps:
       - name: Checkout JellyEmu (for RetroArch patch)
@@ -128,7 +102,7 @@ jobs:
 
   publish:
     needs: build-core
-    if: ${{ github.event.inputs.publish_release == true }}
+    if: ${{ inputs.publish_release == true }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
