@@ -339,7 +339,7 @@ namespace JellyEmu.Tests
                 var itemId = Guid.NewGuid();
                 var itemIdStr = itemId.ToString("N");
                 var mockItem = RomItem(cuePath, tags: Array.Empty<string>());
-                mockItem.Setup(i => i.Id).Returns(itemId);
+                mockItem.Object.Id = itemId;
                 libraryManagerMock.Setup(l => l.GetItemById(itemId)).Returns(mockItem.Object);
 
                 var listResult = Assert.IsType<OkObjectResult>(controller.ListRomFiles(itemIdStr, TestUser.Id.ToString("N")));
@@ -395,7 +395,7 @@ namespace JellyEmu.Tests
                 var itemId = Guid.NewGuid();
                 var visible = scenario != "hidden_with_spoofed_userId";
                 var mockItem = RomItem(romPath, visible: visible, tags: new[] { "JellyEmu" });
-                mockItem.Setup(i => i.Id).Returns(itemId);
+                mockItem.Object.Id = itemId;
                 libraryManagerMock.Setup(l => l.GetItemById(itemId)).Returns(mockItem.Object);
 
                 if (scenario == "anonymous")
