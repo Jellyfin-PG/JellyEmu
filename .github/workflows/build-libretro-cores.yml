@@ -28,7 +28,7 @@ jobs:
 
           cores = [
             {"name": "gambatte", "repo": "https://github.com/libretro/gambatte-libretro.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
-            {"name": "mgba", "repo": "https://github.com/libretro/mgba.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
+            {"name": "mgba", "repo": "https://github.com/EmulatorJS/mgba.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
             {"name": "fceumm", "repo": "https://github.com/libretro/libretro-fceumm.git", "build_dir": ".", "makefile": "Makefile.libretro", "extra_args": "", "ra_args": ""},
             {"name": "nestopia", "repo": "https://github.com/libretro/nestopia.git", "build_dir": "libretro", "makefile": "Makefile", "extra_args": "", "ra_args": ""},
             {"name": "snes9x", "repo": "https://github.com/libretro/snes9x.git", "build_dir": "libretro", "makefile": "Makefile", "extra_args": "", "ra_args": ""},
@@ -87,6 +87,7 @@ jobs:
         run: |
           cd retroarch
           emmake make -f Makefile.emscripten \
+            LD=em++ \
             LIBRETRO="${{ matrix.name }}" \
             TARGET="${{ matrix.name }}_libretro.js" \
             ${{ matrix.ra_args }} \
