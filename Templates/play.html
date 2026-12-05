@@ -17,7 +17,7 @@
         window.__JELLYEMU_PLAYER_DATA__ = {
             itemId: "{{ item_id }}",
             userId: "{{ user_id }}",
-            gameName: "{{ game_name }}",
+            gameName: "{{ game_name_js }}",
             systemName: "PlayStation 2",
             platformTag: "{{ platform_tag }}",
             core: "play",
@@ -167,7 +167,7 @@
             itemId: '{{ item_id }}',
             userId: '{{ user_id }}',
             token: userToken,
-            gameName: '{{ game_name }}',
+            gameName: '{{ game_name_js }}',
             systemName: 'PlayStation 2',
             platformTag: '{{ platform_tag }}',
             core: 'play',
@@ -417,7 +417,7 @@
                 await saveMgr.restoreMemoryCard();
 
                 // Boot disc image
-                const discFilename = '{{ game_name }}.iso';
+                const discFilename = '{{ game_name_js }}.iso';
                 statusEl.textContent = 'Booting PlayStation 2 Disc…';
                 console.log('[JellyEmu Play!] Booting disc image:', discFilename, 'Size:', romBlob.size);
 

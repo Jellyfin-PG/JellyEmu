@@ -9,6 +9,7 @@ import {
 } from '../../types/player';
 import { PlayerSessionTracker } from './playerSession';
 import { romCache } from './romCache';
+import { RetroAchievementsService, PlayerAchievementItem } from './retroAchievementsService';
 
 export class PlayerBridge {
   private static emu: RetroKit | null = null;
@@ -98,7 +99,7 @@ export class PlayerBridge {
     }
 
     // Fetch RetroAchievements credentials if user is logged in
-    let retroAchievements: { username?: string; token?: string; hardcore?: boolean } | undefined;
+    let retroAchievements: { username?: string; token?: string; connectToken?: string; hardcore?: boolean; apiEndpoint?: string } | undefined;
     if (config.userId) {
       try {
         const raResp = await fetch(this.getUrl(`/jellyemu/prefs/${config.userId}?scope=ra`), {
@@ -108,27 +109,34 @@ export class PlayerBridge {
           const raData = await raResp.json();
           const prefs = raData?.preferences || raData;
           const username = prefs?.raUsername || prefs?.username;
-          const token = prefs?.raToken || prefs?.token;
-          if (username && token) {
+          const token = prefs?.raApiKey || prefs?.raToken || prefs?.token;
+          const connectToken = prefs?.raConnectToken;
+          if (username && (token || connectToken)) {
             retroAchievements = {
               username,
               token,
-              hardcore: prefs?.raHardcore === true || prefs?.raHardcore === 'true' || prefs?.hardcore === true
+              connectToken,
+              hardcore: prefs?.raHardcore === true || prefs?.raHardcore === 'true' || prefs?.hardcore === true,
+              apiEndpoint: this.getUrl('/jellyemu/retroachievements/dorequest.php')
             };
           }
         }
       } catch (_) {}
     }
 
-    // Instantiate RetroKit universal orchestrator with custom data directory and per-engine paths
+    // Instantiate RetroKit universal orchestrator without passing retroAchievements
+    // directly so RetroKit does not fire unauthenticated /r=login or /ra-api/dorequest.php
+    // requests; RetroAchievementsService handles RA lifecycle via JellyEmu's backend.
     this.emu = new RetroKit({
       canvas,
       assetBaseUrl,
       assetPaths,
       fetchHeaders: this.getAuthHeaders(),
-      retroAchievements,
       debug: false
     });
+    if (this.emu.achievements) {
+      (this.emu.achievements as any)._defaultApi = this.getUrl('/jellyemu/retroachievements/dorequest.php');
+    }
     (window as any).emu = this.emu;
 
     // Core Lifecycle Event Listeners
@@ -146,6 +154,22 @@ export class PlayerBridge {
       });
       const loader = document.getElementById('je-loader');
       if (loader) loader.classList.add('je-dismiss');
+
+      const isLibretroCore = !['play', 'pico8'].includes((core || '').toLowerCase());
+      RetroAchievementsService.initializeForGame({
+        itemId: config.itemId,
+        userId: config.userId,
+        gameName: config.gameName,
+        core,
+        isLibretroCore,
+        getUrl: (p) => this.getUrl(p),
+        getAuthHeaders: () => this.getAuthHeaders(),
+        emu: this.emu,
+        username: retroAchievements?.username,
+        token: retroAchievements?.token,
+        connectToken: retroAchievements?.connectToken,
+        hardcore: retroAchievements?.hardcore
+      }).catch(() => {});
 
       if (launchSlot > 0 && config.itemId && config.userId) {
         setTimeout(() => {
@@ -176,6 +200,10 @@ export class PlayerBridge {
 
     this.emu.on('sramModified', () => {
       this.queueSramSync();
+    });
+
+    this.emu.on('achievementsLoaded', ({ achievements }) => {
+      RetroAchievementsService.syncFromRetroKitLoaded(achievements);
     });
 
     this.emu.on('achievementUnlocked', ({ achievement, hardcore }) => {
@@ -609,10 +637,34 @@ export class PlayerBridge {
     } catch (_) {}
   }
 
+  public static async unlockRetroAchievement(achievementId: number): Promise<{ success: boolean; error?: string }> {
+    const hardcore = Boolean((this.emu?.achievements as any)?.hardcore);
+    return RetroAchievementsService.unlockAchievement({
+      achievementId,
+      itemId: this.config?.itemId,
+      userId: this.config?.userId,
+      hardcore,
+      getUrl: (p) => this.getUrl(p),
+      getAuthHeaders: () => this.getAuthHeaders(),
+      emu: this.emu,
+      onUnlocked: (ach: PlayerAchievementItem, hc: boolean) => {
+        this.playAchievementSound();
+        this.notify({
+          message: `Achievement Unlocked: ${ach.title}`,
+          subtext: `${ach.points} Points${hc ? ' [Hardcore]' : ''} - ${ach.description}`,
+          icon: 'trophy',
+          variant: 'warning',
+          duration: 6000
+        });
+      }
+    });
+  }
+
   public static exit(): void {
     this.notify({ message: 'Exiting Game...', subtext: 'Closing session', icon: 'exit', variant: 'default' });
     this.flushSramImmediate();
     PlayerSessionTracker.stop();
+    RetroAchievementsService.stopLoop();
 
     if (this.emu) {
       this.emu.destroy();

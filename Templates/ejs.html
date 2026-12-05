@@ -14,7 +14,7 @@
         window.__JELLYEMU_PLAYER_DATA__ = {
             itemId: "{{ item_id }}",
             userId: "{{ user_id }}",
-            gameName: "{{ game_name }}",
+            gameName: "{{ game_name_js }}",
             systemName: "{{ platform_tag }}",
             platformTag: "{{ platform_tag }}",
             core: "{{ core }}",
@@ -346,7 +346,7 @@
 
             // Log initial boot milestones
             _jeLogLoadingStep('Initializing JellyEmu launcher...');
-            _jeLogLoadingStep('Game: {{ game_name }}');
+            _jeLogLoadingStep('Game: {{ game_name_js }}');
             if (window.EJS_core) _jeLogLoadingStep('Target Core: ' + window.EJS_core);
             if (window.EJS_gameUrl) _jeLogLoadingStep('ROM payload stream ready');
 
@@ -1119,7 +1119,7 @@
     <script>
         window.EJS_player = '#game';
         window.EJS_gameUrl = window.JellyEmu.withApiKey('{{ rom_url }}', window._jellyToken);
-        window.EJS_gameName = '{{ game_name }}';
+        window.EJS_gameName = '{{ game_name_js }}';
         window.EJS_pathtodata = '{{ ejs_base }}/';
         window.EJS_startOnLoaded = true;
         window.EJS_startOnLoad = true;

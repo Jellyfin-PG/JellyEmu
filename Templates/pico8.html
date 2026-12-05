@@ -11,7 +11,7 @@
         window.__JELLYEMU_PLAYER_DATA__ = {
             itemId: "{{ item_id }}",
             userId: "{{ user_id }}",
-            gameName: "{{ game_name }}",
+            gameName: "{{ game_name_js }}",
             systemName: "PICO-8",
             platformTag: "pico8",
             core: "pico8",
@@ -315,7 +315,7 @@
                 if (window.JellyEmu && typeof window.JellyEmu.uploadScreenshot === 'function') {
                     window.JellyEmu.uploadScreenshot('{{ item_id }}', s, {
                         toLibrary: {{ screenshots_to_library }},
-                        gameName: '{{ game_name }}'
+                        gameName: '{{ game_name_js }}'
                     });
                 }
             }

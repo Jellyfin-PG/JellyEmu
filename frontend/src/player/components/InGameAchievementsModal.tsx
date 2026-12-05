@@ -1,0 +1,295 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  Button,
+  Progress,
+  Chip
+} from '@heroui/react';
+import { Trophy, Unlock, CheckCircle2, ExternalLink, Search, AlertCircle } from 'lucide-react';
+import { PlayerBridge } from '../services/playerBridge';
+import {
+  PlayerAchievementsState,
+  RetroAchievementsService
+} from '../services/retroAchievementsService';
+
+interface InGameAchievementsModalProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = ({
+  isOpen,
+  onOpenChange
+}) => {
+  const [state, setState] = useState<PlayerAchievementsState>(() => RetroAchievementsService.getState());
+  const [filter, setFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
+  const [search, setSearch] = useState('');
+  const [unlockingId, setUnlockingId] = useState<number | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    return RetroAchievementsService.subscribe(setState);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...state.achievements]
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+      .filter((a) => {
+        if (filter === 'unlocked' && !a.unlocked) return false;
+        if (filter === 'locked' && a.unlocked) return false;
+        if (!q) return true;
+        return (
+          a.title.toLowerCase().includes(q) ||
+          a.description.toLowerCase().includes(q)
+        );
+      });
+  }, [state.achievements, filter, search]);
+
+  const totalPoints = useMemo(
+    () => state.achievements.reduce((acc, a) => acc + (a.points || 0), 0),
+    [state.achievements]
+  );
+  const earnedPoints = useMemo(
+    () => state.achievements.filter((a) => a.unlocked).reduce((acc, a) => acc + (a.points || 0), 0),
+    [state.achievements]
+  );
+
+  const handleManualUnlock = async (id: number) => {
+    setErrorMsg(null);
+    setUnlockingId(id);
+    try {
+      const res = await PlayerBridge.unlockRetroAchievement(id);
+      if (!res.success) {
+        setErrorMsg(res.error || 'Failed to unlock achievement.');
+      }
+    } finally {
+      setUnlockingId(null);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      size="2xl"
+      scrollBehavior="inside"
+      backdrop="blur"
+      classNames={{
+        base: 'bg-[#121216] border border-white/15 text-white',
+        header: 'border-b border-white/10 pb-3',
+        body: 'py-4'
+      }}
+    >
+      <ModalContent>
+        {() => (
+          <>
+            <ModalHeader className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">
+                    RetroAchievements{state.gameName ? ` — ${state.gameName}` : ''}
+                  </div>
+                  <div className="text-[11px] text-neutral-400 flex items-center gap-2">
+                    <span>
+                      {state.numUnlocked} / {state.numTotal} Unlocked ({state.progressPercent}%)
+                    </span>
+                    <span>•</span>
+                    <span>
+                      {earnedPoints} / {totalPoints} pts
+                    </span>
+                    {!state.isLibretroCore && (
+                      <>
+                        <span>•</span>
+                        <span className="text-amber-300/90">Manual UI Mode</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {state.raGameUrl && (
+                <a
+                  href={state.raGameUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mr-8 text-xs text-neutral-300 hover:text-white flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 shrink-0"
+                >
+                  <span>RA Page</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </ModalHeader>
+
+            <ModalBody className="space-y-4">
+              <Progress
+                value={state.progressPercent}
+                color="warning"
+                size="sm"
+                aria-label="RetroAchievements Progress"
+                classNames={{
+                  track: 'bg-white/10',
+                  indicator: 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                }}
+              />
+
+              {state.requiresAuth && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+                  <span>
+                    Link your RetroAchievements username and Web API key in JellyEmu Client Settings to view progress and unlock achievements.
+                  </span>
+                </div>
+              )}
+
+              {errorMsg && (
+                <div className="p-2.5 rounded-xl bg-danger-500/15 border border-danger-500/30 text-danger-200 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-danger-400" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              {!state.requiresAuth && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {(['all', 'unlocked', 'locked'] as const).map((tab) => (
+                      <Button
+                        key={tab}
+                        size="sm"
+                        variant={filter === tab ? 'solid' : 'flat'}
+                        color={filter === tab ? 'warning' : 'default'}
+                        onPress={() => setFilter(tab)}
+                        className={`h-7 text-xs capitalize ${
+                          filter === tab
+                            ? 'text-black font-semibold'
+                            : 'bg-white/5 text-neutral-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {tab}
+                      </Button>
+                    ))}
+                  </div>
+                  <div className="relative flex-1 min-w-[180px] max-w-xs">
+                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Filter achievements..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400/50"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+                {filtered.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-neutral-400">
+                    {state.requiresAuth
+                      ? 'RetroAchievements credentials required.'
+                      : 'No achievements match your current filter.'}
+                  </div>
+                ) : (
+                  filtered.map((ach) => (
+                    <div
+                      key={ach.id}
+                      className={`p-3 rounded-xl border flex items-center gap-3 transition-colors ${
+                        ach.unlocked
+                          ? 'bg-emerald-500/5 border-emerald-500/20'
+                          : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <div className="w-12 h-12 rounded-lg overflow-hidden bg-black/40 border border-white/10 shrink-0 relative">
+                        {ach.badgeUrl ? (
+                          <img
+                            src={ach.badgeUrl}
+                            alt={ach.title}
+                            className={`w-full h-full object-cover ${ach.unlocked ? '' : 'grayscale opacity-50'}`}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Trophy className={`w-5 h-5 ${ach.unlocked ? 'text-amber-400' : 'text-neutral-600'}`} />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-white truncate">
+                            {ach.title}
+                          </span>
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            className="h-4 text-[10px] bg-amber-500/15 text-amber-300 border border-amber-500/20"
+                          >
+                            {ach.points} pts
+                          </Chip>
+                          {ach.unlockedHardcore && (
+                            <Chip
+                              size="sm"
+                              variant="flat"
+                              className="h-4 text-[10px] bg-amber-400/20 text-amber-200"
+                            >
+                              Hardcore
+                            </Chip>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-neutral-400 leading-snug">
+                          {ach.description}
+                        </p>
+                        {!ach.unlocked && ach.progress && ach.progress.max > 0 && (
+                          <div className="pt-1 space-y-0.5">
+                            <div className="flex justify-between text-[10px] text-neutral-400">
+                              <span>Progress</span>
+                              <span>
+                                {ach.progress.current} / {ach.progress.max}
+                              </span>
+                            </div>
+                            <Progress
+                              value={Math.min(100, Math.round((ach.progress.current / ach.progress.max) * 100))}
+                              size="sm"
+                              color="warning"
+                              aria-label={`${ach.title} progress`}
+                              classNames={{ track: 'bg-white/10 h-1', indicator: 'bg-amber-400' }}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="shrink-0">
+                        {ach.unlocked ? (
+                          <div className="flex items-center gap-1 text-emerald-400 text-xs font-medium px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Unlocked</span>
+                          </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="flat"
+                            color="warning"
+                            isLoading={unlockingId === ach.id}
+                            onPress={() => handleManualUnlock(ach.id)}
+                            startContent={unlockingId === ach.id ? undefined : <Unlock className="w-3.5 h-3.5" />}
+                            className="h-7 text-xs bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30"
+                          >
+                            Unlock
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ModalBody>
+          </>
+        )}
+      </ModalContent>
+    </Modal>
+  );
+};

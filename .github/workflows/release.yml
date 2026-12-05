@@ -99,3 +99,16 @@ jobs:
 
             Update these values in `manifest.json` and `catalog.json` for the plugin repositories.
           files: JellyEmu_${{ steps.version.outputs.VERSION }}.zip
+
+      - name: Ensure checksums appear in release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          EXISTING_BODY=$(gh release view "${{ github.ref_name }}" --json body -q .body)
+          if ! echo "$EXISTING_BODY" | grep -q "\*\*MD5:\*\*"; then
+            gh release edit "${{ github.ref_name }}" --notes "${EXISTING_BODY}
+
+          ---
+          **MD5:** \`${{ steps.checksum.outputs.MD5 }}\`
+          **SHA256:** \`${{ steps.checksum.outputs.SHA256 }}\`"
+          fi
