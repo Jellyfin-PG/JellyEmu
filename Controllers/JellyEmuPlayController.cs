@@ -163,6 +163,7 @@ namespace JellyEmu.Controllers
             var html = template.Render(new
             {
                 game_name = gameName,
+                game_name_js = JsEnc(item.Name),
                 base_url = JsEnc(GetPathBase()),
                 item_id = JsEnc(itemId),
                 user_id = JsEnc(userId),
@@ -280,6 +281,7 @@ namespace JellyEmu.Controllers
             var html = template.Render(new
             {
                 game_name = gameName,
+                game_name_js = JsEnc(item.Name),
                 item_id = itemId,
                 user_id = userId ?? string.Empty,
                 base_url = GetPathBase(),
@@ -360,6 +362,7 @@ namespace JellyEmu.Controllers
             var html = template.Render(new
             {
                 game_name = gameName,
+                game_name_js = JsEnc(item.Name),
                 base_url = GetPathBase(),
                 cart_url = cartUrl,
                 item_id = itemId,
@@ -505,6 +508,7 @@ namespace JellyEmu.Controllers
             var html = template.Render(new
             {
                 game_name = gameName,
+                game_name_js = JsEnc(item.Name),
                 base_url = JsEnc(GetPathBase()),
                 core = JsEnc(MapLegacyCore(resolvedCore)),
                 platform_tag = JsEnc(platformTag),

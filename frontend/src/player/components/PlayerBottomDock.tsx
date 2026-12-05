@@ -27,7 +27,8 @@ import {
   Maximize2,
   Minimize2,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Trophy
 } from 'lucide-react';
 import { PlayerBridge } from '../services/playerBridge';
 
@@ -52,11 +53,13 @@ interface PlayerBottomDockProps {
   supportsCheats?: boolean;
   supportsSaveStates?: boolean;
   supportsSram?: boolean;
+  hasAchievements?: boolean;
   itemId?: string;
   gameName?: string;
   onOpenSaves: () => void;
   onOpenSettings: () => void;
   onOpenCheats: () => void;
+  onOpenAchievements: () => void;
   onOpenInputMap: () => void;
   onOpenNetplay: () => void;
   onOpenCoreOpts: () => void;
@@ -84,11 +87,13 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
   supportsCheats,
   supportsSaveStates,
   supportsSram,
+  hasAchievements = false,
   itemId = '',
   gameName = '',
   onOpenSaves,
   onOpenSettings,
   onOpenCheats,
+  onOpenAchievements,
   onOpenInputMap,
   onOpenNetplay,
   onOpenCoreOpts,
@@ -178,23 +183,6 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
               {/* Separator */}
               <div className="w-[1px] h-5 bg-white/10 mx-0.5" />
 
-              {/* Fast Forward */}
-              <Tooltip content="Fast Forward" placement="top">
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="light"
-                  onPress={onToggleFastForward}
-                  className={`w-9 h-9 min-w-9 rounded-xl transition-colors ${
-                    isFastForward
-                      ? 'bg-white text-black hover:bg-neutral-200'
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <FastForward className="w-4 h-4" />
-                </Button>
-              </Tooltip>
-
               {/* Slow Motion */}
               <Tooltip content="Slow Motion" placement="top">
                 <Button
@@ -209,6 +197,23 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
                   }`}
                 >
                   <Rewind className="w-4 h-4" />
+                </Button>
+              </Tooltip>
+
+              {/* Fast Forward */}
+              <Tooltip content="Fast Forward" placement="top">
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="light"
+                  onPress={onToggleFastForward}
+                  className={`w-9 h-9 min-w-9 rounded-xl transition-colors ${
+                    isFastForward
+                      ? 'bg-white text-black hover:bg-neutral-200'
+                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <FastForward className="w-4 h-4" />
                 </Button>
               </Tooltip>
             </>
@@ -319,6 +324,21 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
               <Camera className="w-4 h-4" />
             </Button>
           </Tooltip>
+
+          {/* RetroAchievements (Shown whenever the game has RetroAchievements, even on non-Libretro cores) */}
+          {hasAchievements && (
+            <Tooltip content="RetroAchievements" placement="top">
+              <Button
+                isIconOnly
+                size="sm"
+                variant="light"
+                onPress={onOpenAchievements}
+                className="w-9 h-9 min-w-9 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl"
+              >
+                <Trophy className="w-4 h-4" />
+              </Button>
+            </Tooltip>
+          )}
 
           {/* Settings */}
           <Tooltip content="Settings" placement="top">

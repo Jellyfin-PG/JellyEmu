@@ -30,6 +30,151 @@ namespace JellyEmu.Controllers
             IHttpClientFactory httpClientFactory)
             : base(libraryManager, appPaths, logger, ejsManager, sessionService, httpClientFactory) { }
 
+        private async Task<(string Username, string ApiKey, string ConnectToken)> GetEffectiveRaCredentialsAsync(string userId)
+        {
+            var prefs = await PreferenceService.GetEffectivePreferencesAsync(userId).ConfigureAwait(false);
+            var username = prefs.RaUsername ?? string.Empty;
+            var apiKey = prefs.RaApiKey ?? string.Empty;
+            var connectToken = string.Empty;
+
+            var raScoped = await PreferenceService.GetScopedPreferencesAsync(userId, "ra", string.Empty).ConfigureAwait(false);
+            if (raScoped != null)
+            {
+                if (string.IsNullOrEmpty(username))
+                {
+                    if (raScoped.TryGetValue("username", out var u1) && !string.IsNullOrEmpty(u1)) username = u1;
+                    else if (raScoped.TryGetValue("raUsername", out var u2) && !string.IsNullOrEmpty(u2)) username = u2;
+                }
+                if (string.IsNullOrEmpty(apiKey))
+                {
+                    if (raScoped.TryGetValue("token", out var k1) && !string.IsNullOrEmpty(k1)) apiKey = k1;
+                    else if (raScoped.TryGetValue("raApiKey", out var k2) && !string.IsNullOrEmpty(k2)) apiKey = k2;
+                    else if (raScoped.TryGetValue("raToken", out var k3) && !string.IsNullOrEmpty(k3)) apiKey = k3;
+                }
+                if (raScoped.TryGetValue("raConnectToken", out var ct) && !string.IsNullOrEmpty(ct))
+                {
+                    connectToken = ct;
+                }
+            }
+
+            return (username, apiKey, connectToken);
+        }
+
+        /// <summary>
+        /// Exchanges RetroAchievements username + password for a Connect Token (without storing the password)
+        /// and saves it in scope="ra" as raConnectToken.
+        /// Path: POST /jellyemu/retroachievements/login/{userId}
+        /// </summary>
+        [HttpPost("/jellyemu/retroachievements/login/{userId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        public async Task<IActionResult> LoginConnectToken(string userId)
+        {
+            if (!VerifyUser(userId)) return Forbid();
+            try
+            {
+                var body = await new System.IO.StreamReader(Request.Body).ReadToEndAsync().ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(body);
+                var r = doc.RootElement;
+
+                var username = r.TryGetProperty("username", out var u) ? u.GetString() : null;
+                var password = r.TryGetProperty("password", out var p) ? p.GetString() : null;
+
+                if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+                {
+                    return Ok(new { success = false, message = "Username and password are required to generate a Connect Token." });
+                }
+
+                var url = $"https://retroachievements.org/dorequest.php?r=login2&u={Uri.EscapeDataString(username)}&p={Uri.EscapeDataString(password)}";
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                var response = await client.GetAsync(url).ConfigureAwait(false);
+                var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                using var resDoc = JsonDocument.Parse(content);
+                var root = resDoc.RootElement;
+
+                var success = root.TryGetProperty("Success", out var sEl) && sEl.ValueKind == JsonValueKind.True;
+                var connectToken = root.TryGetProperty("Token", out var tEl) ? tEl.GetString() : null;
+                if (!success || string.IsNullOrWhiteSpace(connectToken))
+                {
+                    var err = root.TryGetProperty("Error", out var eEl) ? eEl.GetString() : "RetroAchievements login failed.";
+                    return Ok(new { success = false, message = err });
+                }
+
+                await PreferenceService.SetPreferencesAsync(userId, "ra", string.Empty, new Dictionary<string, string?>
+                {
+                    ["username"] = username,
+                    ["raConnectToken"] = connectToken
+                }).ConfigureAwait(false);
+
+                CacheService.EvictByPrefix(JellyEmuCacheKeys.EffectivePrefsUserPrefix(userId));
+                CacheService.EvictByPrefix(JellyEmuCacheKeys.ScopedPrefsUserPrefix(userId));
+                CacheService.Evict(JellyEmuCacheKeys.PrefsSummary(userId));
+
+                return Ok(new { success = true, message = "Connect Token generated and saved!", hasConnectToken = true });
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "[JellyEmu] RA: Error logging in for Connect Token for user {UserId}", userId);
+                return Ok(new { success = false, message = "Failed to contact RetroAchievements." });
+            }
+        }
+
+        /// <summary>
+        /// Verifies RetroAchievements username + Web API key against RetroAchievements.org.
+        /// Path: POST /jellyemu/retroachievements/verify
+        /// </summary>
+        [HttpPost("/jellyemu/retroachievements/verify")]
+        [Produces(MediaTypeNames.Application.Json)]
+        public async Task<IActionResult> VerifyCredentials()
+        {
+            try
+            {
+                var body = await new System.IO.StreamReader(Request.Body).ReadToEndAsync().ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(body);
+                var r = doc.RootElement;
+
+                var username = r.TryGetProperty("username", out var u) ? u.GetString() :
+                               r.TryGetProperty("raUsername", out var ru) ? ru.GetString() : null;
+                var token = r.TryGetProperty("token", out var t) ? t.GetString() :
+                            r.TryGetProperty("raApiKey", out var rk) ? rk.GetString() : null;
+
+                if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(token))
+                {
+                    return Ok(new { success = false, message = "Username and Web API key are required." });
+                }
+
+                var url = $"https://retroachievements.org/API/API_GetUserSummary.php?z={Uri.EscapeDataString(username)}&y={Uri.EscapeDataString(token)}&u={Uri.EscapeDataString(username)}";
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                var response = await client.GetAsync(url).ConfigureAwait(false);
+                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized || response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                {
+                    return Ok(new { success = false, message = "Invalid RetroAchievements username or Web API key." });
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return Ok(new { success = false, message = $"RetroAchievements returned HTTP {(int)response.StatusCode}." });
+                }
+
+                var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                using var resDoc = JsonDocument.Parse(content);
+                if (resDoc.RootElement.ValueKind == JsonValueKind.Object && resDoc.RootElement.TryGetProperty("ID", out _))
+                {
+                    return Ok(new { success = true, message = $"Connected to RetroAchievements as {username}!" });
+                }
+
+                return Ok(new { success = false, message = "Invalid RetroAchievements username or Web API key." });
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "[JellyEmu] RA: Error verifying RetroAchievements credentials");
+                return Ok(new { success = false, message = "Failed to verify RetroAchievements credentials." });
+            }
+        }
+
         /// <summary>
         /// Returns the RetroAchievements credentials for a user.
         /// Path: GET /jellyemu/retroachievements/{userId}
@@ -40,12 +185,13 @@ namespace JellyEmu.Controllers
         public async Task<IActionResult> GetCredentials(string userId)
         {
             if (!VerifyUser(userId)) return Forbid();
-            var prefs = await PreferenceService.GetEffectivePreferencesAsync(userId);
+            var (raUsername, raApiKey, raConnectToken) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
             return Ok(new
             {
                 userId,
-                raUsername = prefs.RaUsername,
-                raApiKey = prefs.RaApiKey
+                raUsername,
+                raApiKey,
+                hasConnectToken = !string.IsNullOrEmpty(raConnectToken)
             });
         }
 
@@ -135,9 +281,9 @@ namespace JellyEmu.Controllers
                 return NotFound(new { error = "Game does not support RetroAchievements." });
             }
 
-            var prefs = await PreferenceService.GetEffectivePreferencesAsync(userId);
+            var (raUsername, raApiKey, _) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
 
-            if (string.IsNullOrEmpty(prefs.RaUsername) || string.IsNullOrEmpty(prefs.RaApiKey))
+            if (string.IsNullOrEmpty(raUsername) || string.IsNullOrEmpty(raApiKey))
             {
                 Logger.LogWarning("[JellyEmu] RA: Missing credentials for user {UserId}. Returning 401.", userId);
                 return Unauthorized(new { error = "RetroAchievements credentials not configured." });
@@ -161,7 +307,7 @@ namespace JellyEmu.Controllers
 
             try
             {
-                var url = $"https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?z={prefs.RaUsername}&y={prefs.RaApiKey}&g={raGameId}&u={prefs.RaUsername}&a=1";
+                var url = $"https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?z={Uri.EscapeDataString(raUsername)}&y={Uri.EscapeDataString(raApiKey)}&g={Uri.EscapeDataString(raGameId)}&u={Uri.EscapeDataString(raUsername)}&a=1";
                 var client = HttpClientFactory.CreateClient();
                 client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
 
@@ -215,6 +361,250 @@ namespace JellyEmu.Controllers
             {
                 Logger.LogError(ex, "[JellyEmu] RA: Error fetching progress for item {ItemId}", itemId);
                 return SafeFallback();
+            }
+        }
+
+        /// <summary>
+        /// Proxies RetroAchievements dorequest.php calls to avoid browser CORS restrictions.
+        /// Path: GET|POST /jellyemu/retroachievements/dorequest.php
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet("/jellyemu/retroachievements/dorequest.php")]
+        [HttpPost("/jellyemu/retroachievements/dorequest.php")]
+        [Produces(MediaTypeNames.Application.Json)]
+        public async Task<IActionResult> ProxyDoRequest([FromQuery(Name = "r")] string? requestType)
+        {
+            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "gameid", "patch", "awardachievement", "login", "login2", "ping"
+            };
+            if (string.IsNullOrEmpty(requestType) || !allowed.Contains(requestType))
+            {
+                return BadRequest(new { Success = false, Error = "Unsupported RetroAchievements request type." });
+            }
+            try
+            {
+                var query = Request.QueryString.HasValue ? Request.QueryString.Value : string.Empty;
+                var targetUrl = $"https://retroachievements.org/dorequest.php{query}";
+
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                HttpResponseMessage response;
+                if (HttpMethods.IsPost(Request.Method) && Request.HasFormContentType)
+                {
+                    var form = await Request.ReadFormAsync().ConfigureAwait(false);
+                    var dict = form.ToDictionary(k => k.Key, v => v.Value.ToString());
+                    response = await client.PostAsync(targetUrl, new FormUrlEncodedContent(dict)).ConfigureAwait(false);
+                }
+                else
+                {
+                    response = await client.GetAsync(targetUrl).ConfigureAwait(false);
+                }
+
+                var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return Content(content, MediaTypeNames.Application.Json);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "[JellyEmu] RA: Failed proxying dorequest.php");
+                return StatusCode(StatusCodes.Status502BadGateway, new { Success = false, Error = "Failed to contact RetroAchievements." });
+            }
+        }
+
+        /// <summary>
+        /// Returns the full RetroAchievements list and user unlock progress for a game item.
+        /// Works for both Libretro and non-Libretro cores.
+        /// Path: GET /jellyemu/retroachievements/list/{itemId}/{userId}
+        /// </summary>
+        [HttpGet("/jellyemu/retroachievements/list/{itemId}/{userId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAchievementsList(string itemId, string userId)
+        {
+            if (!VerifyUser(userId)) return Forbid();
+
+            var item = LibraryManager.GetItemById(itemId);
+            if (item == null) return NotFound();
+
+            string? raGameId = item.GetProviderId("RetroAchievements");
+            if (string.IsNullOrEmpty(raGameId))
+            {
+                var md5 = item.GetProviderId("MD5");
+                if (!string.IsNullOrEmpty(md5))
+                {
+                    raGameId = await ResolveRaGameIdFromHash(md5).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(raGameId))
+                    {
+                        item.SetProviderId("RetroAchievements", raGameId);
+                        await LibraryManager.UpdateItemAsync(item, item.GetParent(), ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+            }
+
+            if (string.IsNullOrEmpty(raGameId))
+            {
+                return Ok(new
+                {
+                    hasAchievements = false,
+                    gameId = (string?)null,
+                    gameName = item.Name,
+                    numUnlocked = 0,
+                    numTotal = 0,
+                    progressPercent = 0,
+                    achievements = Array.Empty<object>()
+                });
+            }
+
+            var (raUsername, raApiKey, _) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(raUsername) || string.IsNullOrEmpty(raApiKey))
+            {
+                return Ok(new
+                {
+                    hasAchievements = true,
+                    requiresAuth = true,
+                    gameId = raGameId,
+                    gameName = item.Name,
+                    raGameUrl = $"https://retroachievements.org/game/{raGameId}",
+                    numUnlocked = 0,
+                    numTotal = 0,
+                    progressPercent = 0,
+                    achievements = Array.Empty<object>()
+                });
+            }
+
+            try
+            {
+                var url = $"https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?z={Uri.EscapeDataString(raUsername)}&y={Uri.EscapeDataString(raApiKey)}&g={Uri.EscapeDataString(raGameId)}&u={Uri.EscapeDataString(raUsername)}&a=1";
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                var response = await client.GetAsync(url).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)response.StatusCode, new { hasAchievements = true, gameId = raGameId, error = "RetroAchievements API request failed." });
+                }
+
+                var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(content);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                {
+                    return Ok(new { hasAchievements = false, gameId = raGameId, gameName = item.Name, achievements = Array.Empty<object>() });
+                }
+
+                var list = new List<object>();
+                if (root.TryGetProperty("Achievements", out var achObj) && achObj.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in achObj.EnumerateObject())
+                    {
+                        var a = prop.Value;
+                        var id = a.TryGetProperty("ID", out var idEl) && idEl.TryGetInt32(out var idVal) ? idVal : 0;
+                        var title = a.TryGetProperty("Title", out var tEl) ? tEl.GetString() ?? "Achievement" : "Achievement";
+                        var desc = a.TryGetProperty("Description", out var dEl) ? dEl.GetString() ?? string.Empty : string.Empty;
+                        var points = a.TryGetProperty("Points", out var pEl) && pEl.TryGetInt32(out var pVal) ? pVal : 0;
+                        var badgeName = a.TryGetProperty("BadgeName", out var bEl) ? bEl.GetString() : null;
+                        var dateEarned = a.TryGetProperty("DateEarned", out var deEl) && deEl.ValueKind == JsonValueKind.String ? deEl.GetString() : null;
+                        var dateEarnedHardcore = a.TryGetProperty("DateEarnedHardcore", out var dehEl) && dehEl.ValueKind == JsonValueKind.String ? dehEl.GetString() : null;
+                        var displayOrder = a.TryGetProperty("DisplayOrder", out var doEl) && doEl.TryGetInt32(out var doVal) ? doVal : 0;
+                        var type = a.TryGetProperty("type", out var tyEl) && tyEl.ValueKind == JsonValueKind.String ? tyEl.GetString() : null;
+
+                        list.Add(new
+                        {
+                            id,
+                            title,
+                            description = desc,
+                            points,
+                            badgeName,
+                            badgeUrl = !string.IsNullOrEmpty(badgeName) ? $"https://media.retroachievements.org/Badge/{badgeName}.png" : null,
+                            unlocked = !string.IsNullOrEmpty(dateEarned) || !string.IsNullOrEmpty(dateEarnedHardcore),
+                            unlockedHardcore = !string.IsNullOrEmpty(dateEarnedHardcore),
+                            dateEarned,
+                            dateEarnedHardcore,
+                            displayOrder,
+                            type
+                        });
+                    }
+                }
+
+                var numUnlocked = list.Count(x => ((dynamic)x).unlocked);
+                var numTotal = list.Count;
+                if (root.TryGetProperty("NumAchievements", out var nt) && nt.TryGetInt32(out var ntVal) && ntVal > 0)
+                {
+                    numTotal = ntVal;
+                }
+
+                return Ok(new
+                {
+                    hasAchievements = numTotal > 0,
+                    gameId = raGameId,
+                    gameName = root.TryGetProperty("Title", out var titleEl) ? titleEl.GetString() ?? item.Name : item.Name,
+                    raGameUrl = $"https://retroachievements.org/game/{raGameId}",
+                    numUnlocked,
+                    numTotal,
+                    progressPercent = numTotal > 0 ? (int)((double)numUnlocked / numTotal * 100) : 0,
+                    achievements = list
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "[JellyEmu] RA: Error fetching achievements list for item {ItemId}", itemId);
+                return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to fetch achievements." });
+            }
+        }
+
+        /// <summary>
+        /// Manually unlocks an achievement on RetroAchievements for the given item and user.
+        /// Path: POST /jellyemu/retroachievements/unlock/{itemId}/{userId}/{achievementId}
+        /// </summary>
+        [HttpPost("/jellyemu/retroachievements/unlock/{itemId}/{userId}/{achievementId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        public async Task<IActionResult> UnlockAchievement(string itemId, string userId, int achievementId, [FromQuery] bool hardcore = false, [FromQuery] string? hash = null)
+        {
+            if (!VerifyUser(userId)) return Forbid();
+
+            var item = LibraryManager.GetItemById(itemId);
+            if (item == null) return NotFound();
+
+            var (raUsername, raApiKey, raConnectToken) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
+            var tokenForRequest = !string.IsNullOrEmpty(raConnectToken) ? raConnectToken : raApiKey;
+            if (string.IsNullOrEmpty(raUsername) || string.IsNullOrEmpty(tokenForRequest))
+            {
+                return Unauthorized(new { success = false, error = "RetroAchievements credentials not configured." });
+            }
+
+            var md5 = !string.IsNullOrEmpty(hash) ? hash : (item.GetProviderId("MD5") ?? string.Empty);
+            try
+            {
+                var url = $"https://retroachievements.org/dorequest.php?r=awardachievement&u={Uri.EscapeDataString(raUsername)}&t={Uri.EscapeDataString(tokenForRequest)}&a={achievementId}&h={(hardcore ? 1 : 0)}&m={Uri.EscapeDataString(md5)}";
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                var response = await client.GetAsync(url).ConfigureAwait(false);
+                var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(content);
+                var root = doc.RootElement;
+
+                var success = root.TryGetProperty("Success", out var sEl) && sEl.ValueKind == JsonValueKind.True;
+                var error = root.TryGetProperty("Error", out var eEl) ? eEl.GetString() : null;
+                var code = root.TryGetProperty("Code", out var cEl) ? cEl.GetString() : null;
+                if (!success && string.Equals(code, "invalid_credentials", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "RetroAchievements requires a Connect Token (from password login) rather than a Web API Key to award achievements on retroachievements.org.";
+                }
+                return Ok(new
+                {
+                    success,
+                    achievementId,
+                    hardcore,
+                    error,
+                    raw = root.Clone()
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "[JellyEmu] RA: Error unlocking achievement {AchievementId} for item {ItemId}", achievementId, itemId);
+                return StatusCode(StatusCodes.Status502BadGateway, new { success = false, error = "Failed to unlock achievement." });
             }
         }
 

@@ -89,6 +89,9 @@ export const ClientSettingsPage: React.FC = () => {
     username: '',
     token: ''
   });
+  const [raPassword, setRaPassword] = useState('');
+  const [hasConnectToken, setHasConnectToken] = useState(false);
+  const [generatingToken, setGeneratingToken] = useState(false);
 
   const loadInitialData = async () => {
     setLoading(true);
@@ -138,6 +141,7 @@ export const ClientSettingsPage: React.FC = () => {
         username: rPrefs.username || '',
         token: rPrefs.token || ''
       });
+      setHasConnectToken(Boolean((rPrefs as any).raConnectToken));
     }
 
     if (userId && sysData.length > 0) {
@@ -261,6 +265,26 @@ export const ClientSettingsPage: React.FC = () => {
       message: res.message || (res.success ? 'Successfully connected to RetroAchievements!' : 'Invalid username or token')
     });
     setVerifyingRa(false);
+  };
+
+  const handleGenerateConnectToken = async () => {
+    const userId = injectionService.getCurrentUserId();
+    if (!userId || !raPrefs.username || !raPassword) {
+      setRaVerifyStatus({ success: false, message: 'Enter both your RA username and password to generate a Connect Token.' });
+      return;
+    }
+    setGeneratingToken(true);
+    setRaVerifyStatus(null);
+    const res = await injectionService.loginRetroAchievementsConnectToken(userId, raPrefs.username, raPassword);
+    if (res.success) {
+      setHasConnectToken(true);
+      setRaPassword('');
+    }
+    setRaVerifyStatus({
+      success: res.success,
+      message: res.message || (res.success ? 'Connect Token generated!' : 'Failed to generate Connect Token')
+    });
+    setGeneratingToken(false);
   };
 
   const handleResetGlobal = async () => {
@@ -657,6 +681,44 @@ export const ClientSettingsPage: React.FC = () => {
                         onChange={e => setRaPrefs({ ...raPrefs, token: e.target.value })}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#16161a] border border-white/15 text-xs text-white focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white/25 transition-colors"
                       />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#16161a]/70 border border-white/10 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-white">In-Game Unlock Connect Token</p>
+                        <p className="text-[11px] text-neutral-400">
+                          RetroAchievements requires a Connect Token (exchanged once from your password; password is never stored) to fetch game achievement logic and award unlocks.
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 border ${
+                          hasConnectToken
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        }`}
+                      >
+                        {hasConnectToken ? 'Token Active' : 'Not Generated'}
+                      </span>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        type="password"
+                        placeholder="RetroAchievements account password (not saved)"
+                        value={raPassword}
+                        onChange={e => setRaPassword(e.target.value)}
+                        className="flex-1 px-3.5 py-2 rounded-xl bg-[#111115] border border-white/15 text-xs text-white focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white/25 transition-colors"
+                      />
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        isLoading={generatingToken}
+                        onPress={handleGenerateConnectToken}
+                        className="text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/30 cursor-pointer shrink-0"
+                      >
+                        {hasConnectToken ? 'Refresh Connect Token' : 'Generate Connect Token'}
+                      </Button>
                     </div>
                   </div>
 

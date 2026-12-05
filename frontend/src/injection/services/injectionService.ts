@@ -378,6 +378,26 @@ export const injectionService = {
     }
   },
 
+  loginRetroAchievementsConnectToken: async (
+    userId: string,
+    username: string,
+    password: string
+  ): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/login/${userId}`);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: injectionService.getAuthHeaders(),
+        body: JSON.stringify({ username, password })
+      });
+      if (!res.ok) return { success: false, message: 'Failed to generate Connect Token' };
+      const data = await res.json();
+      return { success: !!data.success, message: data.message };
+    } catch {
+      return { success: false, message: 'Network error contacting RetroAchievements' };
+    }
+  },
+
   launchEmulator: (itemId: string, slot?: number, core?: string): void => {
     // Gracefully dismiss open action sheets/dialogs without corrupting Jellyfin's dialog promises
     try {

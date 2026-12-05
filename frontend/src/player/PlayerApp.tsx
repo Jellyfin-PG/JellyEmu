@@ -11,6 +11,8 @@ import { InGameInputMapModal } from './components/InGameInputMapModal';
 import { InGameNetplayModal } from './components/InGameNetplayModal';
 import { InGameCoreOptionsModal } from './components/InGameCoreOptionsModal';
 import { InGameDiscSelectModal } from './components/InGameDiscSelectModal';
+import { InGameAchievementsModal } from './components/InGameAchievementsModal';
+import { RetroAchievementsService } from './services/retroAchievementsService';
 import { PlayerNotification } from './components/PlayerNotification';
 import { PlayerPerformanceOverlay } from './components/PlayerPerformanceOverlay';
 import { PlayerBridge } from './services/playerBridge';
@@ -122,6 +124,14 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
   const netplayDisclosure = useDisclosure();
   const coreOptsDisclosure = useDisclosure();
   const discSelectDisclosure = useDisclosure();
+  const achievementsDisclosure = useDisclosure();
+  const [hasAchievements, setHasAchievements] = useState(false);
+
+  useEffect(() => {
+    return RetroAchievementsService.subscribe((s) => {
+      setHasAchievements(s.hasAchievements);
+    });
+  }, []);
 
   // Track if any modal is open to keep HUD visible
   const anyModalOpen =
@@ -131,7 +141,8 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
     inputMapDisclosure.isOpen ||
     netplayDisclosure.isOpen ||
     coreOptsDisclosure.isOpen ||
-    discSelectDisclosure.isOpen;
+    discSelectDisclosure.isOpen ||
+    achievementsDisclosure.isOpen;
 
   useEffect(() => {
     setHasOpenModal(anyModalOpen);
@@ -411,11 +422,13 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
           supportsCheats={supportsCheats}
           supportsSaveStates={supportsSaveStates}
           supportsSram={supportsSram}
+          hasAchievements={hasAchievements}
           itemId={initialData.itemId}
           gameName={initialData.gameName}
           onOpenSaves={savesDisclosure.onOpen}
           onOpenSettings={settingsDisclosure.onOpen}
           onOpenCheats={cheatsDisclosure.onOpen}
+          onOpenAchievements={achievementsDisclosure.onOpen}
           onOpenInputMap={() => {
             setInputMapTab('p0');
             inputMapDisclosure.onOpen();
@@ -435,6 +448,14 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             supportsSram={supportsSram ?? true}
             isOpen={savesDisclosure.isOpen}
             onOpenChange={savesDisclosure.onOpenChange}
+          />
+        )}
+
+        {/* RetroAchievements Modal */}
+        {hasAchievements && achievementsDisclosure.isOpen && (
+          <InGameAchievementsModal
+            isOpen={achievementsDisclosure.isOpen}
+            onOpenChange={achievementsDisclosure.onOpenChange}
           />
         )}
 
