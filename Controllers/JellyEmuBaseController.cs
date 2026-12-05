@@ -489,8 +489,7 @@ namespace JellyEmu.Controllers
                 return true;
 
             return !string.IsNullOrEmpty(item.Path)
-                && (Directory.Exists(item.Path)
-                    || RomExtensions.IsRomPath(item.Path)
+                && (RomExtensions.IsRomPath(item.Path)
                     || RomExtensions.IsPico8Path(item.Path));
         }
 
