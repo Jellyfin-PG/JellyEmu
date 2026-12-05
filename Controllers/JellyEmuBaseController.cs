@@ -465,17 +465,33 @@ namespace JellyEmu.Controllers
         }
 
         /// <summary>
-        /// True when the item is a JellyEmu ROM (a "JellyEmu"-tagged Book) that the user may see
-        /// under their library access and parental settings.
+        /// True when the item is an accessible JellyEmu ROM (either "JellyEmu"-tagged or a valid ROM file/directory)
+        /// that the user may see under their library access and parental settings.
         /// </summary>
         [NonAction]
         public static bool IsAccessibleRom(MediaBrowser.Controller.Entities.BaseItem? item, Jellyfin.Database.Implementations.Entities.User? user)
         {
-            return item is MediaBrowser.Controller.Entities.Book
-                && user != null
-                && item.Tags != null
-                && item.Tags.Contains("JellyEmu", StringComparer.OrdinalIgnoreCase)
-                && item.IsVisible(user);
+            if (item == null || user == null)
+                return false;
+
+            if (item is MediaBrowser.Controller.Entities.CollectionFolder
+                || item is MediaBrowser.Controller.Entities.UserView
+                || item is MediaBrowser.Controller.Entities.Video
+                || item is MediaBrowser.Controller.Entities.Audio.Audio)
+            {
+                return false;
+            }
+
+            if (!item.IsVisible(user))
+                return false;
+
+            if (item.Tags != null && item.Tags.Contains("JellyEmu", StringComparer.OrdinalIgnoreCase))
+                return true;
+
+            return !string.IsNullOrEmpty(item.Path)
+                && (Directory.Exists(item.Path)
+                    || RomExtensions.IsRomPath(item.Path)
+                    || RomExtensions.IsPico8Path(item.Path));
         }
 
         /// <summary>Returns the authenticated Jellyfin user id, or Guid.Empty.</summary>
