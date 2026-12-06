@@ -29,6 +29,10 @@
   <a href="https://groups.google.com/u/1/g/jellyemu">
     <img src="https://img.shields.io/badge/Google%20Groups-Join%20Community-4285F4?logo=google&logoColor=white" alt="Google Groups" />
   </a>
+
+  <a href="https://www.patreon.com/cw/JellyEmu">
+    <img src="https://img.shields.io/badge/Patreon-Support%20JellyEmu-FF424D?logo=patreon&logoColor=white" alt="Patreon" />
+  </a>
 </p>
 
 ---
