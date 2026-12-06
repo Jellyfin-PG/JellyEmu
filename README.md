@@ -101,7 +101,7 @@ Setup JellyEmu and Library
 </a>
 
 <br>
-Configure RetroArch emulation
+See a list of supported systems
 </td>
 
 <td align="center" width="25%">
