@@ -27,18 +27,30 @@ namespace JellyEmu.Controllers
             IHttpClientFactory httpClientFactory)
             : base(libraryManager, appPaths, logger, ejsManager, sessionService, httpClientFactory) { }
 
-        [HttpGet("/jellyemu/play/{itemId}")]
-        public async Task<IActionResult> Play(string itemId, [FromQuery] string? userId, [FromQuery] int? slot, [FromQuery] string? core)
-        {
-            if (!IsValidId(itemId) || (!string.IsNullOrEmpty(userId) && !IsValidId(userId)))
-                return BadRequest("Invalid item or user ID.");
-
-            var item = LibraryManager.GetItemById(itemId);
-            if (item == null) return NotFound();
-
-            var resolvedCore = ResolveCore(item, userId, core);
-            return await PlayRetroKit(item, userId, slot, resolvedCore);
-        }
+        [HttpGet("/jellyemu/play/{itemId}")]
+
+        public async Task<IActionResult> Play(string itemId, [FromQuery] string? userId, [FromQuery] int? slot, [FromQuery] string? core)
+
+        {
+
+            if (!IsValidId(itemId) || (!string.IsNullOrEmpty(userId) && !IsValidId(userId)))
+
+                return BadRequest("Invalid item or user ID.");
+
+
+
+            var item = LibraryManager.GetItemById(itemId);
+
+            if (item == null) return NotFound();
+
+
+
+            var resolvedCore = ResolveCore(item, userId, core);
+
+            return await PlayRetroKit(item, userId, slot, resolvedCore);
+
+        }
+
 
         private async Task<IActionResult> PlayRetroKit(MediaBrowser.Controller.Entities.BaseItem item, string? userId, int? slot, string? resolvedCore)
         {
@@ -184,6 +196,7 @@ namespace JellyEmu.Controllers
                 virtual_gamepad = JsEnc(effectivePrefs.VirtualGamepad),
                 virtual_gamepad_lefty = JsEnc(effectivePrefs.VirtualGamepadLefty),
                 screenshots_to_library = !string.IsNullOrWhiteSpace(Plugin.Instance?.Configuration.ScreenshotsFolder),
+                clips_to_library = !string.IsNullOrWhiteSpace(Plugin.Instance?.Configuration.ClipsFolder),
                 ui_language = JsEnc(uiLanguage),
                 version = JsEnc(JellyEmuVersion.Value)
             });

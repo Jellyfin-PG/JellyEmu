@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Modal,
   ModalContent,
@@ -46,38 +46,40 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
   const stateFileInputRef = useRef<HTMLInputElement>(null);
   const sramFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch slot status and screenshots on open
+  const fetchSlotData = useCallback(async () => {
+    if (!itemId || !userId) return;
+    const updated = await Promise.all(
+      [1, 2, 3, 4, 5].map(async (slot) => {
+        const hasSave = await PlayerBridge.checkSlotSave(itemId, userId, slot);
+        let screenshotUrl: string | undefined;
+        if (hasSave) {
+          screenshotUrl = (await PlayerBridge.getSlotScreenshot(itemId, userId, slot)) || undefined;
+        }
+        return { slot, hasSave, screenshotUrl };
+      })
+    );
+    setSlots(updated);
+  }, [itemId, userId]);
+
+  // Fetch slot status and screenshots on open or when saves update
   useEffect(() => {
     if (!isOpen || !itemId || !userId) return;
+    void fetchSlotData();
 
-    const fetchSlotData = async () => {
-      const updated = await Promise.all(
-        [1, 2, 3, 4, 5].map(async (slot) => {
-          const hasSave = await PlayerBridge.checkSlotSave(itemId, userId, slot);
-          let screenshotUrl: string | undefined;
-          if (hasSave) {
-            screenshotUrl = (await PlayerBridge.getSlotScreenshot(itemId, userId, slot)) || undefined;
-          }
-          return { slot, hasSave, screenshotUrl };
-        })
-      );
-      setSlots(updated);
+    const onSavesUpdated = () => {
+      void fetchSlotData();
     };
-
-    fetchSlotData();
-  }, [isOpen, itemId, userId]);
+    window.addEventListener('jellyemu:saves-updated', onSavesUpdated);
+    return () => window.removeEventListener('jellyemu:saves-updated', onSavesUpdated);
+  }, [isOpen, itemId, userId, fetchSlotData]);
 
   const handleSaveState = async (slot: number) => {
     setSavingSlot(slot);
     setStatusMessage('');
     const success = await PlayerBridge.saveState(itemId, userId, slot);
     if (success) {
+      await fetchSlotData();
       setStatusMessage(`Slot ${slot} saved successfully`);
-      // Update screenshot and status
-      const screenshotUrl = (await PlayerBridge.getSlotScreenshot(itemId, userId, slot)) || undefined;
-      setSlots((prev) =>
-        prev.map((s) => (s.slot === slot ? { ...s, hasSave: true, screenshotUrl } : s))
-      );
     } else {
       setStatusMessage(`Failed to save Slot ${slot}`);
     }
@@ -169,7 +171,7 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
                 }}
               >
                 <Tab key="states" title="Save States" isDisabled={!supportsSaveStates} />
-                <Tab key="sram" title="SRAM (Battery)" isDisabled={!supportsSram} />
+                <Tab key="sram" title="SRAM" isDisabled={!supportsSram} />
               </Tabs>
 
               {statusMessage && (

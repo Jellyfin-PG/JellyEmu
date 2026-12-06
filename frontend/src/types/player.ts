@@ -36,6 +36,7 @@ export interface PlayerInitialData {
   biosUrl?: string;
   dataBaseUrl?: string;
   screenshotsToLibrary?: boolean;
+  clipsToLibrary?: boolean;
   version?: string;
 }
 

@@ -11,6 +11,7 @@ import {
   Volume2,
   VolumeX,
   Camera,
+  Video,
   Maximize2,
   Minimize2,
   LogOut,
@@ -101,6 +102,8 @@ export const PlayerNotification: React.FC<PlayerNotificationProps> = ({ topBarVi
         return <Volume2 className={iconClass} />;
       case 'screenshot':
         return <Camera className={iconClass} />;
+      case 'video':
+        return <Video className={iconClass} />;
       case 'fullscreen':
         return <Maximize2 className={iconClass} />;
       case 'exitfullscreen':

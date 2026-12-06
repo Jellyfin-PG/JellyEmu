@@ -18,6 +18,7 @@ export interface PluginConfiguration {
   MarketplaceFeedUrl?: string;
   GamesLibraryPath?: string;
   ScreenshotsFolder?: string;
+  ClipsFolder?: string;
   UseLoomInjector?: boolean;
   VantageEnabled?: boolean;
   ExcludeUnsupportedPlatforms?: boolean;

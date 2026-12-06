@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -40,7 +41,13 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [openUpwards, setOpenUpwards] = useState(Boolean(dropUp));
+  const [menuPos, setMenuPos] = useState<{ left: number; width: number; top?: number; bottom?: number }>({
+    left: 0,
+    width: 0
+  });
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   // Normalize options list
   const normalizedOptions: SelectOption[] = [];
@@ -90,23 +97,48 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     }
   }
 
+  const updatePosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const shouldOpenUp = dropUp !== undefined ? Boolean(dropUp) : spaceBelow < 220 && rect.top > 180;
+    setOpenUpwards(shouldOpenUp);
+    setMenuPos({
+      left: rect.left,
+      width: rect.width,
+      top: shouldOpenUp ? undefined : rect.bottom + 6,
+      bottom: shouldOpenUp ? window.innerHeight - rect.top + 6 : undefined
+    });
+  }, [dropUp]);
+
   // Close on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
 
     if (isOpen) {
+      updatePosition();
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('touchstart', handleClickOutside);
+      window.addEventListener('scroll', updatePosition, true);
+      window.addEventListener('resize', updatePosition);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePosition]);
 
   // Handle escape key
   useEffect(() => {
@@ -121,14 +153,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   const toggleDropdown = () => {
     if (disabled) return;
-    if (!isOpen && containerRef.current) {
-      if (dropUp !== undefined) {
-        setOpenUpwards(dropUp);
-      } else {
-        const rect = containerRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - rect.bottom;
-        setOpenUpwards(spaceBelow < 220 && rect.top > 180);
-      }
+    if (!isOpen) {
+      updatePosition();
     }
     setIsOpen(!isOpen);
   };
@@ -152,6 +178,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
       {/* Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
         onClick={toggleDropdown}
         disabled={disabled}
@@ -179,69 +206,76 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         />
       </button>
 
-      {/* Dropdown Menu Popup (100% Solid Opaque Background) */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: openUpwards ? 4 : -4, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: openUpwards ? 4 : -4, scale: 0.99 }}
-            transition={{ duration: 0.12, ease: 'easeOut' }}
-            className={`absolute left-0 right-0 z-50 rounded-xl bg-[#141418] border border-white/15 shadow-2xl overflow-hidden max-h-64 overflow-y-auto py-1.5 ${
-              openUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-            }`}
-            style={{
-              backgroundColor: '#141418',
-              boxShadow: '0 20px 40px -8px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.12)'
-            }}
-            role="listbox"
-          >
-            {normalizedOptions.length === 0 ? (
-              <div className="px-3.5 py-2.5 text-xs text-neutral-400 text-center">
-                No options available
-              </div>
-            ) : (
-              normalizedOptions.map(opt => {
-                const isSelected = selectedOption ? opt.value === selectedOption.value : opt.value === rawStr;
-                return (
-                  <button
-                    key={opt.value || '__empty__'}
-                    type="button"
-                    onClick={() => handleSelect(opt.value)}
-                    className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-left transition-colors cursor-pointer group ${
-                      isSelected
-                        ? 'bg-white/10 text-white font-bold border-l-3 border-white pl-3'
-                        : 'text-neutral-300 hover:bg-white/10 hover:text-white'
-                    }`}
-                    role="option"
-                    aria-selected={isSelected}
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
-                      {opt.icon && (
-                        <span className="shrink-0 text-neutral-400 group-hover:text-white transition-colors">
-                          {opt.icon}
-                        </span>
-                      )}
-                      <div className="truncate">
-                        <span className="block truncate text-white">{opt.label}</span>
-                        {opt.description && (
-                          <span className="block text-[10px] text-neutral-400 font-normal truncate mt-0.5">
-                            {opt.description}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+      {/* Dropdown Menu Popup (Portaled to body so parent Cards never clip it) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isOpen && (
+              <motion.div
+                ref={menuRef}
+                initial={{ opacity: 0, y: openUpwards ? 4 : -4, scale: 0.99 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: openUpwards ? 4 : -4, scale: 0.99 }}
+                transition={{ duration: 0.12, ease: 'easeOut' }}
+                className="fixed z-[99999] rounded-xl bg-[#141418] border border-white/15 shadow-2xl overflow-hidden max-h-64 overflow-y-auto py-1.5"
+                style={{
+                  left: menuPos.left,
+                  width: menuPos.width,
+                  top: menuPos.top,
+                  bottom: menuPos.bottom,
+                  backgroundColor: '#141418',
+                  boxShadow: '0 20px 40px -8px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.12)'
+                }}
+                role="listbox"
+              >
+                {normalizedOptions.length === 0 ? (
+                  <div className="px-3.5 py-2.5 text-xs text-neutral-400 text-center">
+                    No options available
+                  </div>
+                ) : (
+                  normalizedOptions.map(opt => {
+                    const isSelected = selectedOption ? opt.value === selectedOption.value : opt.value === rawStr;
+                    return (
+                      <button
+                        key={opt.value || '__empty__'}
+                        type="button"
+                        onClick={() => handleSelect(opt.value)}
+                        className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-left transition-colors cursor-pointer group ${
+                          isSelected
+                            ? 'bg-white/10 text-white font-bold border-l-3 border-white pl-3'
+                            : 'text-neutral-300 hover:bg-white/10 hover:text-white'
+                        }`}
+                        role="option"
+                        aria-selected={isSelected}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
+                          {opt.icon && (
+                            <span className="shrink-0 text-neutral-400 group-hover:text-white transition-colors">
+                              {opt.icon}
+                            </span>
+                          )}
+                          <div className="truncate">
+                            <span className="block truncate text-white">{opt.label}</span>
+                            {opt.description && (
+                              <span className="block text-[10px] text-neutral-400 font-normal truncate mt-0.5">
+                                {opt.description}
+                              </span>
+                            )}
+                          </div>
+                        </div>
 
-                    {isSelected && (
-                      <Check className="w-4 h-4 text-white shrink-0 ml-2" />
-                    )}
-                  </button>
-                );
-              })
+                        {isSelected && (
+                          <Check className="w-4 h-4 text-white shrink-0 ml-2" />
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </motion.div>
             )}
-          </motion.div>
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 };

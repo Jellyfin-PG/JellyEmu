@@ -191,6 +191,12 @@ namespace JellyEmu
         public string ScreenshotsFolder { get; set; } = string.Empty;
 
         /// <summary>
+        /// Folder path where recorded gameplay clips are saved, e.g. a Jellyfin video library.
+        /// When empty, clips download in the browser instead.
+        /// </summary>
+        public string ClipsFolder { get; set; } = string.Empty;
+
+        /// <summary>
         /// Whether to use the Loom plugin for UI injection instead of standard file transformation.
         /// </summary>
         public bool UseLoomInjector { get; set; } = false;
