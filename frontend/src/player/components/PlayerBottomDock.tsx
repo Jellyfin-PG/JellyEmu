@@ -31,7 +31,8 @@ import {
   Minimize2,
   ChevronDown,
   ChevronUp,
-  Trophy
+  Trophy,
+  MoreHorizontal
 } from 'lucide-react';
 import { PlayerBridge } from '../services/playerBridge';
 import { CLIP_QUALITY_CONFIG, ClipQualityPreset } from '../services/clipRecorder';
@@ -71,7 +72,7 @@ interface PlayerBottomDockProps {
 }
 
 export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
-  visible,
+  visible: _visible,
   isMinimized,
   onToggleMinimize,
   volume,
@@ -104,6 +105,7 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
   onOpenDiscSelect
 }) => {
   const [recordOpen, setRecordOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isSavingClip, setIsSavingClip] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -153,9 +155,7 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
               e.preventDefault();
             }
           }}
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out pointer-events-auto ${
-            visible ? 'opacity-100' : 'opacity-55 hover:opacity-100'
-          }`}
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out pointer-events-auto opacity-75 hover:opacity-100"
         >
           <Button
             isIconOnly
@@ -187,13 +187,259 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
             });
           }
         }}
-        className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
-          visible && !isMinimized
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out max-w-[calc(100vw-1rem)] ${
+          !isMinimized
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-16 opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-black/90 backdrop-blur-md border border-white/10 shadow-2xl text-white">
+        {/* Mobile Portrait Compact Primary Pill + More Grid */}
+        <div className="flex sm:hidden items-center gap-1.5 p-1.5 rounded-2xl bg-black/90 backdrop-blur-md border border-white/10 shadow-2xl text-white">
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            aria-label={isPaused ? 'Resume' : 'Pause'}
+            onPress={onTogglePause}
+            className="w-9 h-9 min-w-9 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl"
+          >
+            {isPaused ? <Play className="w-4 h-4 text-emerald-400" /> : <Pause className="w-4 h-4" />}
+          </Button>
+
+          {(supportsSaveStates || supportsSram || (!isPlay && !isPico8)) && (
+            <Button
+              isIconOnly
+              size="sm"
+              variant="light"
+              aria-label="Saves & States"
+              onPress={onOpenSaves}
+              className="w-9 h-9 min-w-9 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl"
+            >
+              <Save className="w-4 h-4" />
+            </Button>
+          )}
+
+          <Popover placement="top" offset={12}>
+            <PopoverTrigger>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="light"
+                aria-label="Audio Volume"
+                className="w-9 h-9 min-w-9 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl"
+              >
+                {isMuted || volume === 0 ? (
+                  <VolumeX className="w-4 h-4 text-neutral-500" />
+                ) : (
+                  <Volume2 className="w-4 h-4" />
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="bg-neutral-900 border border-white/10 p-3 rounded-xl shadow-2xl text-white min-w-[240px]">
+              <VolumeMixerPopoverContent
+                volume={volume}
+                isMuted={isMuted}
+                onVolumeChange={onVolumeChange}
+                onToggleMute={onToggleMute}
+              />
+            </PopoverContent>
+          </Popover>
+
+          {/* More Grid Drawer */}
+          <Popover
+            isOpen={moreOpen}
+            onOpenChange={setMoreOpen}
+            placement="top"
+            offset={14}
+            classNames={{
+              content: 'bg-black/95 border border-white/15 backdrop-blur-2xl rounded-2xl p-3 shadow-2xl w-[min(calc(100vw-1.5rem),320px)]'
+            }}
+          >
+            <PopoverTrigger>
+              <Button
+                isIconOnly
+                size="sm"
+                variant={moreOpen || isRecording ? 'flat' : 'light'}
+                aria-label="More Controls"
+                className={`w-9 h-9 min-w-9 rounded-xl relative ${
+                  isRecording
+                    ? 'bg-red-500/20 text-red-400 border border-red-500/40'
+                    : 'text-neutral-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <MoreHorizontal className="w-4 h-4" />
+                {isRecording && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <div className="w-full space-y-3" data-player-dock="true">
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => { setMoreOpen(false); PlayerBridge.restart(); }}
+                    className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Restart</span>
+                  </button>
+
+                  {!isPlay && !isPico8 && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onToggleSlowMotion(); }}
+                      className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-[10px] font-medium cursor-pointer ${
+                        isSlowMotion ? 'bg-white text-black border-white' : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-neutral-200'
+                      }`}
+                    >
+                      <Rewind className="w-4 h-4" />
+                      <span>Slow Mo</span>
+                    </button>
+                  )}
+
+                  {!isPlay && !isPico8 && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onToggleFastForward(); }}
+                      className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-[10px] font-medium cursor-pointer ${
+                        isFastForward ? 'bg-white text-black border-white' : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-neutral-200'
+                      }`}
+                    >
+                      <FastForward className="w-4 h-4" />
+                      <span>Fast Fwd</span>
+                    </button>
+                  )}
+
+                  {(supportsCheats ?? (!isPlay && !isPico8)) && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onOpenCheats(); }}
+                      className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>Cheats</span>
+                    </button>
+                  )}
+
+                  {!isPlay && !isPico8 && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onOpenInputMap(); }}
+                      className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                    >
+                      <Gamepad2 className="w-4 h-4" />
+                      <span>Controls</span>
+                    </button>
+                  )}
+
+                  {!isPlay && !isPico8 && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onOpenNetplay(); }}
+                      className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                    >
+                      <Globe className="w-4 h-4" />
+                      <span>Netplay</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => { setMoreOpen(false); void PlayerBridge.takeScreenshot(itemId, gameName); }}
+                    className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>Screenshot</span>
+                  </button>
+
+                  {PlayerBridge.isClipRecordingSupported() && (
+                    <button
+                      type="button"
+                      disabled={isSavingClip}
+                      onClick={() => { void handleToggleRecord(); }}
+                      className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-[10px] font-medium cursor-pointer ${
+                        isRecording
+                          ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                          : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-neutral-200'
+                      }`}
+                    >
+                      <Video className="w-4 h-4" />
+                      <span>{isSavingClip ? 'Saving...' : isRecording ? `Stop ${formatDuration(recordSeconds)}` : 'Record Clip'}</span>
+                    </button>
+                  )}
+
+                  {hasAchievements && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onOpenAchievements(); }}
+                      className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                    >
+                      <Trophy className="w-4 h-4" />
+                      <span>Trophies</span>
+                    </button>
+                  )}
+
+                  {!isPlay && !isPico8 && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onOpenCoreOpts(); }}
+                      className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                    >
+                      <Sliders className="w-4 h-4" />
+                      <span>Core Opts</span>
+                    </button>
+                  )}
+
+                  {isM3u && (
+                    <button
+                      type="button"
+                      onClick={() => { setMoreOpen(false); onOpenDiscSelect(); }}
+                      className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                    >
+                      <Disc className="w-4 h-4" />
+                      <span>Swap Disc</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => { setMoreOpen(false); PlayerBridge.toggleFullscreen(); }}
+                    className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-neutral-200 text-[10px] font-medium cursor-pointer"
+                  >
+                    {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                    <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
+                  </button>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            aria-label="Settings"
+            onPress={onOpenSettings}
+            className="w-9 h-9 min-w-9 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl"
+          >
+            <Settings className="w-4 h-4" />
+          </Button>
+
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            aria-label="Minimize Controls"
+            onPress={onToggleMinimize}
+            className="w-9 h-9 min-w-9 text-neutral-400 hover:text-white hover:bg-white/10 rounded-xl"
+          >
+            <ChevronDown className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {/* Desktop Full Dock */}
+        <div className="hidden sm:flex items-center gap-1.5 p-1.5 rounded-2xl bg-black/90 backdrop-blur-md border border-white/10 shadow-2xl text-white">
           {/* Play / Pause Toggle */}
           <Tooltip content={isPaused ? 'Resume' : 'Pause'} placement="top">
             <Button

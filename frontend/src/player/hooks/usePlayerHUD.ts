@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { PlayerBridge } from '../services/playerBridge';
 
-export function usePlayerHUD(autoHideMs: number = 3000) {
+export function usePlayerHUD(_autoHideMs: number = 3000) {
   const [visible, setVisible] = useState<boolean>(true);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
   const [volume, setVolumeState] = useState<number>(100);
@@ -147,37 +147,10 @@ export function usePlayerHUD(autoHideMs: number = 3000) {
     };
   }, [fpsMode]);
 
-  // Auto-hide HUD on inactivity unless a modal is open or dock is minimized
+  // Keep HUD visible (auto-hide disabled; users can minimize the dock manually)
   useEffect(() => {
-    if (hasOpenModal) {
-      setVisible(true);
-      return;
-    }
-
-    let timer: any;
-    const onActivity = () => {
-      setVisible(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (!hasOpenModal) {
-          setVisible(false);
-        }
-      }, autoHideMs);
-    };
-
-    window.addEventListener('mousemove', onActivity, { passive: true });
-    window.addEventListener('touchstart', onActivity, { passive: true });
-    window.addEventListener('keydown', onActivity, { passive: true });
-
-    onActivity();
-
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('mousemove', onActivity);
-      window.removeEventListener('touchstart', onActivity);
-      window.removeEventListener('keydown', onActivity);
-    };
-  }, [autoHideMs, hasOpenModal]);
+    setVisible(true);
+  }, [hasOpenModal]);
 
   // Fullscreen change listener
   useEffect(() => {
