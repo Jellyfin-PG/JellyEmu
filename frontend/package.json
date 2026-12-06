@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@grimmdev/retrokit": "^0.5.0",
-    "@heroui/react": "2.6.14",
+    "@heroui/react": "3.2.8",
     "@heroui/theme": "2.4.26",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",
@@ -27,8 +27,8 @@
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.7.1",
     "postcss": "^8.5.34",
-    "tailwindcss": "^3.4.17",
-    "typescript": "~5.7.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
     "vite": "^8.4.1"
   }
 }
