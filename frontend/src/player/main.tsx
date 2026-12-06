@@ -67,6 +67,7 @@ export function initPlayer() {
       customBindings: rawPlayerData.customBindings || rawConfig.customBindings || (window as any)._jeBindings || null,
       availableCores: (window as any).EJS_availableCores || [],
       screenshotsToLibrary: rawPlayerData.screenshotsToLibrary ?? rawConfig.screenshotsToLibrary ?? false,
+      clipsToLibrary: rawPlayerData.clipsToLibrary ?? rawConfig.clipsToLibrary ?? false,
       version: rawPlayerData.version || rawConfig.version
     };
 

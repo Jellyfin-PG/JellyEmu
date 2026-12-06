@@ -246,10 +246,56 @@ namespace JellyEmu.Tests
         [Theory]
         [InlineData("Nintendo Switch", false)]
         [InlineData("Nintendo Switch 2", false)]
-        [InlineData("Flash", false)]
-        public void IsEjsSupported_SwitchAndFlash_ShouldReturnFalse(string platformTag, bool expected)
+        [InlineData("Flash", true)]
+        public void IsEjsSupported_SwitchAndFlash_ShouldReturnExpected(string platformTag, bool expected)
         {
             Assert.Equal(expected, PlatformResolver.IsEjsSupported(platformTag));
+        }
+
+        [Theory]
+        [InlineData("Nintendo Switch", true)]
+        [InlineData("GameCube", true)]
+        [InlineData("Windows", true)]
+        [InlineData("Flash", false)]
+        [InlineData("SNES", false)]
+        [InlineData("Unknown", false)]
+        public void IsUnsupportedPlatform_ReturnsExpected(string platformTag, bool expected)
+        {
+            Assert.Equal(expected, PlatformResolver.IsUnsupportedPlatform(platformTag));
+        }
+
+        [Theory]
+        [InlineData(true, null)]
+        [InlineData(false, "Nintendo Switch")]
+        public void RomResolver_ExcludeUnsupportedPlatforms_FiltersWhenEnabled(bool exclude, string? expectedTag)
+        {
+            var resolver = new RomResolver(new PlatformResolver(NullLogger<PlatformResolver>.Instance), () => exclude);
+            var tempDir = Path.Combine(Path.GetTempPath(), $"je_test_{Guid.NewGuid():N}", "Switch");
+            Directory.CreateDirectory(tempDir);
+            var romPath = Path.Combine(tempDir, "TestGame.nsp");
+            File.WriteAllText(romPath, string.Empty);
+
+            try
+            {
+                var args = new MediaBrowser.Controller.Library.ItemResolveArgs(null!, null!)
+                {
+                    FileInfo = new MediaBrowser.Model.IO.FileSystemMetadata { FullName = romPath, IsDirectory = false }
+                };
+                var item = resolver.ResolvePath(args);
+                if (expectedTag == null)
+                {
+                    Assert.Null(item);
+                }
+                else
+                {
+                    Assert.NotNull(item);
+                    Assert.Contains(expectedTag, item!.Tags);
+                }
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(tempDir)!, true);
+            }
         }
     }
 }

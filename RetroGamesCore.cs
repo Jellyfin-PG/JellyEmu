@@ -25,10 +25,17 @@ namespace JellyEmu
         };
 
         private readonly PlatformResolver _platformResolver;
+        private readonly Func<bool> _excludeUnsupportedPlatforms;
 
         public RomResolver(PlatformResolver platformResolver)
+            : this(platformResolver, () => Plugin.Instance?.Configuration.ExcludeUnsupportedPlatforms ?? false)
+        {
+        }
+
+        internal RomResolver(PlatformResolver platformResolver, Func<bool> excludeUnsupportedPlatforms)
         {
             _platformResolver = platformResolver;
+            _excludeUnsupportedPlatforms = excludeUnsupportedPlatforms;
         }
 
         public ResolverPriority Priority => ResolverPriority.First;
@@ -69,6 +76,8 @@ namespace JellyEmu
                         var cuePath     = cueFiles[0];
                         var binPath     = CueParser.GetFirstBinPath(cueFiles[0]);
                         var consoleTag  = _platformResolver.Resolve(cuePath);
+                        if (_excludeUnsupportedPlatforms() && PlatformResolver.IsUnsupportedPlatform(consoleTag))
+                            return null;
                         var regionTag   = PlatformResolver.ResolveRegions(cuePath).FirstOrDefault();
                         
                         var displayName = PlatformResolver.CleanDisplayName(
@@ -99,6 +108,8 @@ namespace JellyEmu
                     if (!string.IsNullOrEmpty(dirName) && !PlatformResolver.Aliases.ContainsKey(dirName) && !PlatformResolver.LibraryOnlyAliases.ContainsKey(dirName))
                     {
                         var consoleTag = _platformResolver.Resolve(trimmedPath);
+                        if (_excludeUnsupportedPlatforms() && PlatformResolver.IsUnsupportedPlatform(consoleTag))
+                            return null;
                         if (consoleTag != "Unknown" && RomExtensions.DirectoryContainsRomFiles(args.Path))
                         {
                             var regionTag = PlatformResolver.ResolveRegions(trimmedPath).FirstOrDefault();
@@ -163,6 +174,9 @@ namespace JellyEmu
                         consoleTag = _platformResolver.Resolve(refs[0]);
                     }
                 }
+
+                if (_excludeUnsupportedPlatforms() && PlatformResolver.IsUnsupportedPlatform(consoleTag))
+                    return null;
 
                 var regionTag   = PlatformResolver.ResolveRegions(args.Path).FirstOrDefault();
                 var displayName = PlatformResolver.CleanDisplayName(

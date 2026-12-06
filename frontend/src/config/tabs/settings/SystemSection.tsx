@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardBody, Input, Switch, Button, Tooltip } from '@heroui/react';
-import { Folder, Camera, MonitorPlay, Layers, Cpu, Edit3, ListFilter, RefreshCw } from 'lucide-react';
+import { Folder, Camera, Video, MonitorPlay, Layers, Cpu, Edit3, ListFilter, RefreshCw } from 'lucide-react';
 import { PluginConfiguration } from '../../../types/config';
 import { jellyfinApi } from '../../../shared/apiClient';
 import { CustomSelect } from '../../../shared/CustomSelect';
@@ -31,6 +31,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
   const [loadingFolders, setLoadingFolders] = useState<boolean>(true);
   const [customGamesPathMode, setCustomGamesPathMode] = useState<boolean>(false);
   const [customScreenshotsMode, setCustomScreenshotsMode] = useState<boolean>(false);
+  const [customClipsMode, setCustomClipsMode] = useState<boolean>(false);
 
   const fetchFolders = async () => {
     setLoadingFolders(true);
@@ -106,6 +107,20 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
   const currentScreenshotsPath = config.ScreenshotsFolder || '';
   const screenshotsPathMatches =
     currentScreenshotsPath === '' || screenshotOptions.some((s) => s.path === currentScreenshotsPath);
+
+  const clipOptions = libraryFolders.map((f) => {
+    const sep = f.path.includes('\\') ? '\\' : '/';
+    const mappedPath = `${f.path}${sep}JellyEmuClips`;
+    return {
+      name: f.name,
+      path: mappedPath,
+      display: `${f.name} (${mappedPath})`
+    };
+  });
+
+  const currentClipsPath = config.ClipsFolder || '';
+  const clipsPathMatches =
+    currentClipsPath === '' || clipOptions.some((c) => c.path === currentClipsPath);
 
   return (
     <div className="space-y-6">
@@ -252,6 +267,62 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                 </p>
               )}
             </div>
+
+            {/* Gameplay Clips Folder Dropdown / Input */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">Gameplay Clips Destination</label>
+                <button
+                  type="button"
+                  onClick={() => setCustomClipsMode(!customClipsMode)}
+                  className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium"
+                >
+                  {customClipsMode ? (
+                    <>
+                      <ListFilter className="w-3 h-3" /> Select from libraries
+                    </>
+                  ) : (
+                    <>
+                      <Edit3 className="w-3 h-3" /> Custom text path
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {!customClipsMode && (clipOptions.length > 0 || currentClipsPath) ? (
+                <CustomSelect
+                  value={currentClipsPath}
+                  onChange={(val) => onUpdate('ClipsFolder', val)}
+                  placeholder="-- Download in browser (Default) --"
+                  options={[
+                    { value: '', label: '-- Download in browser (Default) --' },
+                    ...clipOptions.map((opt) => ({
+                      value: opt.path,
+                      label: opt.display
+                    })),
+                    ...(currentClipsPath && !clipsPathMatches
+                      ? [{ value: currentClipsPath, label: `Current: ${currentClipsPath}` }]
+                      : [])
+                  ]}
+                  size="sm"
+                />
+              ) : (
+                <Input
+                  size="sm"
+                  placeholder="e.g. D:\Jellyfin\Clips"
+                  value={config.ClipsFolder || ''}
+                  onValueChange={(val) => onUpdate('ClipsFolder', val)}
+                  description="When empty, recorded gameplay clips download directly in browser."
+                  startContent={<Video className="w-4 h-4 text-slate-400" />}
+                  variant="bordered"
+                />
+              )}
+              {!customClipsMode && (
+                <p className="text-[11px] text-slate-400">
+                  When empty or default, recorded gameplay clips are downloaded through browser.
+                </p>
+              )}
+            </div>
           </CardBody>
         </Card>
 
@@ -315,6 +386,25 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                   isSelected={!!config.UseLoomInjector}
                   onValueChange={(val) => onUpdate('UseLoomInjector', val)}
                   aria-label="Toggle Loom injector mode"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/5">
+                <div className="flex items-center gap-2">
+                  <ListFilter className="w-4 h-4 text-warning" />
+                  <div>
+                    <span className="text-xs font-semibold text-white">Exclude Unsupported Platforms</span>
+                    <p className="text-[11px] text-slate-400">
+                      Skip systems without online emulation support (e.g. Switch, GameCube, Wii, PS3, Xbox, Windows) during library scans. Re-scan your library after changing.
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  size="sm"
+                  color="warning"
+                  isSelected={!!config.ExcludeUnsupportedPlatforms}
+                  onValueChange={(val) => onUpdate('ExcludeUnsupportedPlatforms', val)}
+                  aria-label="Toggle exclude unsupported platforms"
                 />
               </div>
             </div>

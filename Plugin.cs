@@ -191,6 +191,12 @@ namespace JellyEmu
         public string ScreenshotsFolder { get; set; } = string.Empty;
 
         /// <summary>
+        /// Folder path where recorded gameplay clips are saved, e.g. a Jellyfin video library.
+        /// When empty, clips download in the browser instead.
+        /// </summary>
+        public string ClipsFolder { get; set; } = string.Empty;
+
+        /// <summary>
         /// Whether to use the Loom plugin for UI injection instead of standard file transformation.
         /// </summary>
         public bool UseLoomInjector { get; set; } = false;
@@ -199,6 +205,11 @@ namespace JellyEmu
         /// Whether the "Open in Vantage" button is shown in the UI.
         /// </summary>
         public bool VantageEnabled { get; set; } = true;
+
+        /// <summary>
+        /// Whether to exclude platforms without browser/online emulation support from library scans.
+        /// </summary>
+        public bool ExcludeUnsupportedPlatforms { get; set; } = false;
 
         /// <summary>
         /// EmulatorJS CDN distribution channel: "stable", "latest", or "nightly".

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Button,
   Popover,
@@ -20,6 +20,9 @@ import {
   Gamepad2,
   Globe,
   Camera,
+  Video,
+  Circle,
+  Square,
   Settings,
   Sliders,
   SlidersHorizontal,
@@ -31,6 +34,7 @@ import {
   Trophy
 } from 'lucide-react';
 import { PlayerBridge } from '../services/playerBridge';
+import { CLIP_QUALITY_CONFIG, ClipQualityPreset } from '../services/clipRecorder';
 
 interface PlayerBottomDockProps {
   visible: boolean;
@@ -99,6 +103,45 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
   onOpenCoreOpts,
   onOpenDiscSelect
 }) => {
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isSavingClip, setIsSavingClip] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [clipQuality, setClipQuality] = useState<ClipQualityPreset>('balanced');
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const id = window.setInterval(() => {
+      setRecordSeconds(Math.floor(PlayerBridge.getClipElapsedMs() / 1000));
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [isRecording]);
+
+  const formatDuration = (secs: number) => {
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  };
+
+  const handleToggleRecord = async () => {
+    if (isSavingClip) return;
+    if (!isRecording) {
+      const res = await PlayerBridge.startClipRecording(itemId, clipQuality);
+      if (res.ok) {
+        setRecordSeconds(0);
+        setIsRecording(true);
+      }
+    } else {
+      setIsRecording(false);
+      setIsSavingClip(true);
+      await PlayerBridge.stopClipRecording(itemId, gameName);
+      setIsSavingClip(false);
+      setRecordSeconds(0);
+    }
+  };
+
+  const clipsToLibrary = Boolean(PlayerBridge.getConfig()?.clipsToLibrary);
+
   return (
     <>
       {/* Minimized 1-Button Restore Dock */}
@@ -323,6 +366,103 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
               <Camera className="w-4 h-4" />
             </Button>
           </Tooltip>
+
+          {/* Record Gameplay Clip */}
+          {PlayerBridge.isClipRecordingSupported() && (
+            <Popover
+              isOpen={recordOpen}
+              onOpenChange={setRecordOpen}
+              placement="top"
+              offset={14}
+              classNames={{
+                content: 'bg-black/95 border border-white/15 backdrop-blur-2xl rounded-2xl p-3.5 shadow-2xl w-64'
+              }}
+            >
+              <PopoverTrigger>
+                <div>
+                  <Tooltip content={isRecording ? `Recording (${formatDuration(recordSeconds)})` : 'Record Gameplay Clip'} placement="top">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant={isRecording ? 'flat' : 'light'}
+                      onPress={() => setRecordOpen((prev) => !prev)}
+                      className={`w-9 h-9 min-w-9 rounded-xl relative ${
+                        isRecording
+                          ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/40'
+                          : 'text-neutral-300 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <Video className="w-4 h-4" />
+                      {isRecording && (
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                      )}
+                    </Button>
+                  </Tooltip>
+                </div>
+              </PopoverTrigger>
+              <PopoverContent>
+                <div className="w-full space-y-3" data-player-dock="true">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${isRecording ? 'bg-red-500 animate-pulse' : 'bg-neutral-500'}`} />
+                      <span className="text-xs font-semibold text-white">Gameplay Clip</span>
+                    </div>
+                    <span className="text-xs font-mono text-neutral-300 tabular-nums">
+                      {formatDuration(recordSeconds)}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-neutral-400 leading-snug">
+                    {clipsToLibrary
+                      ? 'Clips stream to your Jellyfin library while you play.'
+                      : 'No clips library set; stopping downloads the clip in your browser.'}
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['compact', 'balanced', 'high'] as ClipQualityPreset[]).map((preset) => {
+                      const active = clipQuality === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={isRecording || isSavingClip}
+                          onClick={() => setClipQuality(preset)}
+                          title={CLIP_QUALITY_CONFIG[preset].hint}
+                          className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer border ${
+                            active
+                              ? 'bg-white/15 text-white border-white/30'
+                              : 'bg-white/[0.03] text-neutral-400 border-white/10 hover:text-white'
+                          } ${(isRecording || isSavingClip) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        >
+                          {CLIP_QUALITY_CONFIG[preset].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="text-[10px] text-neutral-500 text-center">
+                    {CLIP_QUALITY_CONFIG[clipQuality].hint}
+                  </div>
+
+                  <Button
+                    size="sm"
+                    fullWidth
+                    isLoading={isSavingClip}
+                    color={isRecording ? 'danger' : 'primary'}
+                    variant="solid"
+                    startContent={
+                      !isSavingClip ? (
+                        isRecording ? <Square className="w-3.5 h-3.5 fill-current" /> : <Circle className="w-3.5 h-3.5 fill-current" />
+                      ) : null
+                    }
+                    onPress={handleToggleRecord}
+                    className="font-semibold text-xs cursor-pointer"
+                  >
+                    {isSavingClip ? 'Saving Clip...' : isRecording ? 'Stop Recording' : 'Start Recording'}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
 
           {/* RetroAchievements (Shown whenever the game has RetroAchievements, even on non-Libretro cores) */}
           {hasAchievements && (
