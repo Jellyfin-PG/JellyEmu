@@ -96,8 +96,8 @@ Setup JellyEmu and Library
 
 <td align="center" width="25%">
 
-<a href="https://github.com/Jellyfin-PG/JellyEmu/wiki/RetroArch">
-<b>RetroArch</b>
+<a href="https://github.com/Jellyfin-PG/JellyEmu/wiki/Supported-Platforms">
+<b>Supported Systems</b>
 </a>
 
 <br>
