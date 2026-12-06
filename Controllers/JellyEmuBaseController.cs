@@ -322,6 +322,11 @@ namespace JellyEmu.Controllers
                     {
                         new("play", "Play! (WASM)", true)
                     }
+                },
+                { "Flash", new List<CoreOption>
+                    {
+                        new("ruffle", "Ruffle", false)
+                    }
                 }
             };
 
@@ -372,6 +377,8 @@ namespace JellyEmu.Controllers
                 { "MAME 2003",        "mame2003_plus" },
                 { "DOS",              "dosbox_pure"   },
                 { "PICO-8",           "pico8"         },
+                { "Flash",            "ruffle"        },
+                { "Adobe Flash",      "ruffle"        },
             };
 
         /// <summary>
@@ -417,6 +424,8 @@ namespace JellyEmu.Controllers
                 { "p8", "pico8" },
                 // PS2
                 { "elf", "play" },
+                // Flash
+                { "swf", "ruffle" }, { "spl", "ruffle" },
             };
 
         /// <summary>

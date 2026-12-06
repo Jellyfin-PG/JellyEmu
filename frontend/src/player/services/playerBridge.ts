@@ -159,7 +159,7 @@ export class PlayerBridge {
       const loader = document.getElementById('je-loader');
       if (loader) loader.classList.add('je-dismiss');
 
-      const isLibretroCore = !['play', 'pico8'].includes((core || '').toLowerCase());
+      const isLibretroCore = !['play', 'pico8', 'ruffle', 'love'].includes((core || '').toLowerCase());
       RetroAchievementsService.initializeForGame({
         itemId: config.itemId,
         userId: config.userId,
