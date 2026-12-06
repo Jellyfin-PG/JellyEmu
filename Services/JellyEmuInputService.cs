@@ -221,7 +221,15 @@ namespace JellyEmu.Services
                         { 12, new() { Kb1 = 9,  Kb2 = 0, Gp1 = "LEFT_BOTTOM_SHOULDER", Gp2 = "" } },
                         { 13, new() { Kb1 = 82, Kb2 = 0, Gp1 = "RIGHT_BOTTOM_SHOULDER", Gp2 = "" } },
                         { 14, new() { Kb1 = 0,  Kb2 = 0, Gp1 = "LEFT_STICK", Gp2 = "" } },
-                        { 15, new() { Kb1 = 0,  Kb2 = 0, Gp1 = "RIGHT_STICK", Gp2 = "" } }
+                        { 15, new() { Kb1 = 0,  Kb2 = 0, Gp1 = "RIGHT_STICK", Gp2 = "" } },
+                        { 16, new() { Kb1 = 76, Kb2 = 0, Gp1 = "LEFT_STICK_X:+1", Gp2 = "" } },
+                        { 17, new() { Kb1 = 74, Kb2 = 0, Gp1 = "LEFT_STICK_X:-1", Gp2 = "" } },
+                        { 18, new() { Kb1 = 75, Kb2 = 0, Gp1 = "LEFT_STICK_Y:+1", Gp2 = "" } },
+                        { 19, new() { Kb1 = 73, Kb2 = 0, Gp1 = "LEFT_STICK_Y:-1", Gp2 = "" } },
+                        { 20, new() { Kb1 = 71, Kb2 = 0, Gp1 = "RIGHT_STICK_X:+1", Gp2 = "" } },
+                        { 21, new() { Kb1 = 70, Kb2 = 0, Gp1 = "RIGHT_STICK_X:-1", Gp2 = "" } },
+                        { 22, new() { Kb1 = 66, Kb2 = 0, Gp1 = "RIGHT_STICK_Y:+1", Gp2 = "" } },
+                        { 23, new() { Kb1 = 84, Kb2 = 0, Gp1 = "RIGHT_STICK_Y:-1", Gp2 = "" } }
                     }
                 },
                 {
@@ -242,7 +250,15 @@ namespace JellyEmu.Services
                         { 12, new() { Kb1 = 9,  Kb2 = 0, Gp1 = "LEFT_BOTTOM_SHOULDER", Gp2 = "" } },
                         { 13, new() { Kb1 = 82, Kb2 = 0, Gp1 = "RIGHT_BOTTOM_SHOULDER", Gp2 = "" } },
                         { 14, new() { Kb1 = 0,  Kb2 = 0, Gp1 = "LEFT_STICK", Gp2 = "" } },
-                        { 15, new() { Kb1 = 0,  Kb2 = 0, Gp1 = "RIGHT_STICK", Gp2 = "" } }
+                        { 15, new() { Kb1 = 0,  Kb2 = 0, Gp1 = "RIGHT_STICK", Gp2 = "" } },
+                        { 16, new() { Kb1 = 76, Kb2 = 0, Gp1 = "LEFT_STICK_X:+1", Gp2 = "" } },
+                        { 17, new() { Kb1 = 74, Kb2 = 0, Gp1 = "LEFT_STICK_X:-1", Gp2 = "" } },
+                        { 18, new() { Kb1 = 75, Kb2 = 0, Gp1 = "LEFT_STICK_Y:+1", Gp2 = "" } },
+                        { 19, new() { Kb1 = 73, Kb2 = 0, Gp1 = "LEFT_STICK_Y:-1", Gp2 = "" } },
+                        { 20, new() { Kb1 = 71, Kb2 = 0, Gp1 = "RIGHT_STICK_X:+1", Gp2 = "" } },
+                        { 21, new() { Kb1 = 70, Kb2 = 0, Gp1 = "RIGHT_STICK_X:-1", Gp2 = "" } },
+                        { 22, new() { Kb1 = 66, Kb2 = 0, Gp1 = "RIGHT_STICK_Y:+1", Gp2 = "" } },
+                        { 23, new() { Kb1 = 84, Kb2 = 0, Gp1 = "RIGHT_STICK_Y:-1", Gp2 = "" } }
                     }
                 },
                 {

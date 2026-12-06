@@ -42,12 +42,17 @@ export function isDiscTag(tag: string): boolean {
   return /^Dis[ck]\s+[1-9IVX]/i.test(tag);
 }
 
-// Queue for batching card metadata
+// Queue for batching card metadata + in-memory cache across SPA navigations
+const _cardMetaCache = new Map<string, CardMeta | null>();
 const _metaQueue: Array<{ cardId: string; resolve: (meta: CardMeta | null) => void }> = [];
 let _batchActive = 0;
 let _batchScheduled = false;
 
 function queueGetItem(cardId: string, resolve: (meta: CardMeta | null) => void) {
+  if (_cardMetaCache.has(cardId)) {
+    resolve(_cardMetaCache.get(cardId) ?? null);
+    return;
+  }
   _metaQueue.push({ cardId, resolve });
   if (!_batchScheduled) {
     _batchScheduled = true;
@@ -65,7 +70,9 @@ async function drainBatchQueue() {
     const metaMap = await injectionService.getCardMetaBatch(ids);
 
     batch.forEach(b => {
-      b.resolve(metaMap[b.cardId] || null);
+      const meta = metaMap[b.cardId] || null;
+      _cardMetaCache.set(b.cardId, meta);
+      b.resolve(meta);
     });
 
     _batchActive--;
@@ -106,8 +113,14 @@ function enqueueCardForProcessing(card: HTMLElement) {
   }
 }
 
+function isExcludedCard(card: HTMLElement): boolean {
+  if (!card.getAttribute('data-id') && card.getAttribute('data-type') !== 'CollectionFolder') return true;
+  if (card.hasAttribute('data-imagetype')) return true;
+  return Boolean(card.closest('.dialogContainer, .dialog, .formDialog, [role="dialog"]'));
+}
+
 function scheduleCardProcess(card: HTMLElement | null) {
-  if (!card || card.getAttribute('data-jellyemu-checked') === '1') return;
+  if (!card || card.getAttribute('data-jellyemu-checked') === '1' || isExcludedCard(card)) return;
   if (_cardIntersectionObserver) {
     _cardIntersectionObserver.observe(card);
   } else {
@@ -180,9 +193,21 @@ function applyGameCardTreatment(card: HTMLElement) {
             imgCtr.appendChild(badgeWrap);
           }
 
+          // Top-left RetroAchievements icon badge (when RetroAchievements provider ID is present)
+          const pids = meta?.providerIds || {};
+          if (pids.RetroAchievements || pids.retroachievements) {
+            const raBadge = document.createElement('div');
+            raBadge.className = 'jellyemu-card-ra-badge';
+            raBadge.title = 'RetroAchievements Supported';
+            raBadge.style.cssText = 'position:absolute;top:4px;left:4px;z-index:2;pointer-events:none;' +
+              'display:inline-flex;align-items:center;justify-content:center;' +
+              'background:#111111;border:1px solid #fbbf24;border-radius:3px;padding:2px 4px;color:#fbbf24;opacity:1;';
+            raBadge.innerHTML = '<span class="material-icons" aria-hidden="true" style="font-size:11px;line-height:1;">emoji_events</span>';
+            imgCtr.appendChild(raBadge);
+          }
+
           // Top-right community rating badge
           const rating = meta?.communityRating;
-          const pids = meta?.providerIds || {};
           if (typeof rating === 'number' && rating > 0 && (pids.IGDB || pids.Romm || pids.RAWG || pids.ScreenScraper || pids.screenscraper)) {
             const ratingBadge = document.createElement('div');
             ratingBadge.className = 'jellyemu-card-rating-badge';
@@ -221,7 +246,7 @@ function applyGameCardTreatment(card: HTMLElement) {
 }
 
 function processCard(card: HTMLElement) {
-  if (card.getAttribute('data-jellyemu-checked') === '1') return;
+  if (card.getAttribute('data-jellyemu-checked') === '1' || isExcludedCard(card)) return;
 
   const cardType = card.getAttribute('data-type');
   const cardText = card.querySelector('.cardText')?.textContent || '';
@@ -292,13 +317,22 @@ export const domObserver = {
       }
     };
 
+    let checkRafId: number | null = null;
+    const scheduleCheckPage = () => {
+      if (checkRafId !== null) return;
+      checkRafId = requestAnimationFrame(() => {
+        checkRafId = null;
+        checkPage();
+      });
+    };
+
     checkPage();
     document.addEventListener('viewshow', checkPage);
     document.addEventListener('pageshow', checkPage);
     window.addEventListener('popstate', checkPage);
     window.addEventListener('hashchange', checkPage);
 
-    const observer = new MutationObserver(() => checkPage());
+    const observer = new MutationObserver(() => scheduleCheckPage());
     observer.observe(document.body, {
       childList: true,
       subtree: true,
@@ -341,7 +375,12 @@ export const domObserver = {
             el.tagName === 'SECTION'
           ) {
             el.querySelectorAll('.card').forEach(c => scheduleCardProcess(c as HTMLElement));
-          } else if (!el.classList?.contains('jellyemu-card-badge-wrap') && !el.classList?.contains('jellyemu-card-rating-badge')) {
+          } else if (
+            !el.classList?.contains('jellyemu-card-badge-wrap') &&
+            !el.classList?.contains('jellyemu-card-rating-badge') &&
+            !el.classList?.contains('jellyemu-card-ra-badge') &&
+            !el.classList?.contains('jellyemu-card-play')
+          ) {
             const parentCard = el.closest?.('.card') as HTMLElement;
             if (parentCard) scheduleCardProcess(parentCard);
           }

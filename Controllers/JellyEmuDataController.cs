@@ -24,12 +24,16 @@ namespace JellyEmu.Controllers
             "cores", "play", "pico8", "love", "ruffle", "assets", "shaders"
         };
 
-        private static readonly Dictionary<string, string> UpstreamCdns = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<string, string[]> UpstreamCdns = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["cores"] = "https://web.libretro.com/",
-            ["play"] = "https://playjs.purei.org/",
-            ["love"] = "https://cdn.jsdelivr.net/gh/2dengine/love.js@main/11.5/",
-            ["ruffle"] = "https://unpkg.com/@ruffle-rs/ruffle/"
+            ["cores"] = new[]
+            {
+                "https://github.com/Jellyfin-PG/RetroKit/releases/download/cores-latest/",
+                "https://web.libretro.com/"
+            },
+            ["play"] = new[] { "https://playjs.purei.org/" },
+            ["love"] = new[] { "https://cdn.jsdelivr.net/gh/2dengine/love.js@main/11.5/" },
+            ["ruffle"] = new[] { "https://unpkg.com/@ruffle-rs/ruffle/" }
         };
 
         public JellyEmuDataController(
@@ -76,11 +80,13 @@ namespace JellyEmu.Controllers
         /// {DataPath}/jellyemu-data/{category}/{filename}, and streamed to the client.
         /// </summary>
         [HttpGet("/jellyemu/data/{category}/{**filename}")]
+        [HttpGet("/jellyemu/data-v{version:int:min(2)}/{category}/{**filename}")]
         [HttpHead("/jellyemu/data/{category}/{**filename}")]
+        [HttpHead("/jellyemu/data-v{version:int:min(2)}/{category}/{**filename}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetDataAsset(string category, string filename)
+        public async Task<IActionResult> GetDataAsset(string category, string filename, [FromRoute] int? version = null)
         {
             if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(filename) || !AllowedCategories.Contains(category))
             {
@@ -88,13 +94,33 @@ namespace JellyEmu.Controllers
             }
 
             var cleanCategory = category.ToLowerInvariant();
+            var diskCategory = cleanCategory;
+            if (cleanCategory == "cores")
+            {
+                if (version.HasValue && version.Value >= 2)
+                {
+                    diskCategory = $"cores-v{version.Value}";
+                }
+                else
+                {
+                    var reqPath = Request?.Path.Value ?? string.Empty;
+                    var versionMatch = System.Text.RegularExpressions.Regex.Match(
+                        reqPath,
+                        @"^/jellyemu/data-v(\d+)/",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (versionMatch.Success && int.TryParse(versionMatch.Groups[1].Value, out var parsedVersion) && parsedVersion >= 2)
+                    {
+                        diskCategory = $"cores-v{parsedVersion}";
+                    }
+                }
+            }
             var normalizedFilename = filename.Replace('\\', '/').TrimStart('/');
             if (normalizedFilename.Contains("..", StringComparison.Ordinal))
             {
                 return BadRequest("Invalid path.");
             }
 
-            var categoryRoot = Path.GetFullPath(Path.Combine(DataRoot, cleanCategory));
+            var categoryRoot = Path.GetFullPath(Path.Combine(DataRoot, diskCategory));
             var localPath = Path.GetFullPath(Path.Combine(categoryRoot, normalizedFilename));
 
             if (!localPath.StartsWith(categoryRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -136,30 +162,33 @@ namespace JellyEmu.Controllers
                 }
             }
 
-            // 3. Fetch from upstream CDN and cache locally into jellyemu-data
-            if (UpstreamCdns.TryGetValue(cleanCategory, out var cdnBase))
+            // 3. Fetch from upstream CDN(s) and cache locally into jellyemu-data
+            if (UpstreamCdns.TryGetValue(cleanCategory, out var cdnBases))
             {
-                var upstreamUrl = cdnBase + normalizedFilename;
-                try
+                foreach (var cdnBase in cdnBases)
                 {
-                    var client = HttpClientFactory.CreateClient("JellyEmuData");
-                    client.Timeout = TimeSpan.FromMinutes(3);
-
-                    using var resp = await client.GetAsync(upstreamUrl, HttpCompletionOption.ResponseHeadersRead);
-                    if (resp.IsSuccessStatusCode)
+                    var upstreamUrl = cdnBase + normalizedFilename;
+                    try
                     {
-                        var bytes = await resp.Content.ReadAsByteArrayAsync();
-                        Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
-                        await System.IO.File.WriteAllBytesAsync(localPath, bytes);
-                        Logger.LogInformation("[JellyEmu] Cached RetroKit asset: {Category}/{Filename} ({Bytes} bytes)",
-                            cleanCategory, SanitizeForLog(normalizedFilename), bytes.Length);
+                        var client = HttpClientFactory.CreateClient("JellyEmuData");
+                        client.Timeout = TimeSpan.FromMinutes(3);
 
-                        return ServeBytes(bytes, normalizedFilename);
+                        using var resp = await client.GetAsync(upstreamUrl, HttpCompletionOption.ResponseHeadersRead);
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            var bytes = await resp.Content.ReadAsByteArrayAsync();
+                            Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
+                            await System.IO.File.WriteAllBytesAsync(localPath, bytes);
+                            Logger.LogInformation("[JellyEmu] Cached RetroKit asset: {Category}/{Filename} ({Bytes} bytes) from {Source}",
+                                cleanCategory, SanitizeForLog(normalizedFilename), bytes.Length, cdnBase);
+
+                            return ServeBytes(bytes, normalizedFilename);
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogWarning(ex, "[JellyEmu] Failed to fetch upstream asset from {Url}", upstreamUrl);
+                    catch (Exception ex)
+                    {
+                        Logger.LogWarning(ex, "[JellyEmu] Failed to fetch upstream asset from {Url}", upstreamUrl);
+                    }
                 }
             }
 
@@ -168,9 +197,11 @@ namespace JellyEmu.Controllers
 
         private IActionResult ServeLocalFile(string filePath)
         {
+            ApplyCrossOriginIsolationHeaders();
             Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
             Response.Headers["Access-Control-Allow-Origin"] = "*";
-            Response.Headers["Cache-Control"] = "public, max-age=86400";
+            Response.Headers["Cache-Control"] = "private, max-age=300";
+            Response.Headers["CDN-Cache-Control"] = "no-store";
 
             var contentType = GetMimeType(filePath);
             if (HttpMethods.IsHead(Request.Method))
@@ -186,9 +217,11 @@ namespace JellyEmu.Controllers
 
         private IActionResult ServeBytes(byte[] bytes, string filename)
         {
+            ApplyCrossOriginIsolationHeaders();
             Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
             Response.Headers["Access-Control-Allow-Origin"] = "*";
-            Response.Headers["Cache-Control"] = "public, max-age=86400";
+            Response.Headers["Cache-Control"] = "private, max-age=300";
+            Response.Headers["CDN-Cache-Control"] = "no-store";
 
             var contentType = GetMimeType(filename);
             if (HttpMethods.IsHead(Request.Method))

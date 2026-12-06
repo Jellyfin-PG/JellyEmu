@@ -35,9 +35,11 @@ export interface PlayerAchievementsState {
 
 type MemSize =
   | 'bit0' | 'bit1' | 'bit2' | 'bit3' | 'bit4' | 'bit5' | 'bit6' | 'bit7'
-  | 'low4' | 'high4'
+  | 'low4' | 'high4' | 'bitcount'
   | 'u8' | 'u16' | 'u24' | 'u32'
   | 'u16be' | 'u32be'
+  | 'f32' | 'f32be' | 'f64'
+  | 'recall'
   | 'const';
 
 interface ParsedOperand {
@@ -62,6 +64,9 @@ interface CompiledAchievement {
 
 function parseOperand(raw: string): ParsedOperand {
   let s = raw.trim();
+  if (s === '{recall}') {
+    return { kind: 'mem', size: 'recall', value: 0 };
+  }
   let kind: ParsedOperand['kind'] = 'mem';
 
   if (s.startsWith('d') || s.startsWith('D')) {
@@ -73,6 +78,16 @@ function parseOperand(raw: string): ParsedOperand {
   } else if (s.startsWith('b') || s.startsWith('B')) {
     kind = 'bcd';
     s = s.slice(1);
+  }
+
+  // Float memory references: fF<hex> (32-bit LE), fH<hex> (32-bit BE), fM<hex> (64-bit LE)
+  if ((s.startsWith('f') || s.startsWith('F')) && s.length >= 2) {
+    const fType = s[1].toUpperCase();
+    if (fType === 'F' || fType === 'H' || fType === 'M') {
+      const addr = parseInt(s.slice(2).trim(), 16) || 0;
+      const size: MemSize = fType === 'F' ? 'f32' : fType === 'H' ? 'f32be' : 'f64';
+      return { kind, size, value: addr };
+    }
   }
 
   if (s.startsWith('0x') || s.startsWith('0X')) {
@@ -89,6 +104,7 @@ function parseOperand(raw: string): ParsedOperand {
       T: 'bit7',
       K: 'low4',
       U: 'high4',
+      G: 'bitcount',
       H: 'u8',
       ' ': 'u16',
       W: 'u24',
@@ -111,7 +127,7 @@ function parseOperand(raw: string): ParsedOperand {
     return { kind: 'const', size: 'const', value: parseInt(s.slice(1), 10) || 0 };
   }
   if (s.startsWith('f') || s.startsWith('F')) {
-    return { kind: 'const', size: 'const', value: Math.trunc(parseFloat(s.slice(1)) || 0) };
+    return { kind: 'const', size: 'const', value: parseFloat(s.slice(1)) || 0 };
   }
   return { kind: 'const', size: 'const', value: parseInt(s, 10) || 0 };
 }
@@ -176,7 +192,7 @@ function parseCondition(token: string): ParsedCondition | null {
 
 function compileMemAddr(id: number, memAddr: string): CompiledAchievement | null {
   if (!memAddr || !memAddr.trim()) return null;
-  const rawGroups = memAddr.split('S');
+  const rawGroups = memAddr.split(/(?<!0[xX])S/);
   const groups: ParsedCondition[][] = [];
   for (const g of rawGroups) {
     const conds: ParsedCondition[] = [];
@@ -206,12 +222,30 @@ function readFromBuffer(buf: Uint8Array, addr: number, size: MemSize): number {
     case 'bit7': return (b0 >> 7) & 1;
     case 'low4': return b0 & 0x0f;
     case 'high4': return (b0 >> 4) & 0x0f;
+    case 'bitcount': {
+      let v = b0;
+      v = v - ((v >> 1) & 0x55);
+      v = (v & 0x33) + ((v >> 2) & 0x33);
+      return ((v + (v >> 4)) & 0x0f);
+    }
     case 'u8': return b0;
     case 'u16': return b0 | (b1 << 8);
     case 'u24': return b0 | (b1 << 8) | (b2 << 16);
     case 'u32': return (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)) >>> 0;
     case 'u16be': return (b0 << 8) | b1;
     case 'u32be': return ((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
+    case 'f32': {
+      if (addr + 4 > buf.length) return 0;
+      return new DataView(buf.buffer, buf.byteOffset + addr, 4).getFloat32(0, true);
+    }
+    case 'f32be': {
+      if (addr + 4 > buf.length) return 0;
+      return new DataView(buf.buffer, buf.byteOffset + addr, 4).getFloat32(0, false);
+    }
+    case 'f64': {
+      if (addr + 8 > buf.length) return 0;
+      return new DataView(buf.buffer, buf.byteOffset + addr, 8).getFloat64(0, true);
+    }
     default: return 0;
   }
 }
@@ -260,12 +294,17 @@ export class RcheevosEvaluator {
   private unlockedIds = new Set<number>();
   private prevRam: Uint8Array | null = null;
   private priorRam: Uint8Array | null = null;
+  private watchedOffsets: Uint32Array = new Uint32Array(0);
+  private hasIndirect = false;
 
   public load(items: PlayerAchievementItem[]): void {
     this.compiled.clear();
     this.unlockedIds.clear();
     this.prevRam = null;
     this.priorRam = null;
+    this.hasIndirect = false;
+
+    const offsets = new Set<number>();
 
     for (const item of items) {
       if (item.unlocked) {
@@ -274,9 +313,23 @@ export class RcheevosEvaluator {
       }
       if (item.memAddr) {
         const c = compileMemAddr(item.id, item.memAddr);
-        if (c) this.compiled.set(item.id, c);
+        if (c) {
+          this.compiled.set(item.id, c);
+          for (const g of c.groups) {
+            for (const cond of g) {
+              if (cond.flag === 'I') this.hasIndirect = true;
+              for (const op of [cond.lhs, cond.rhs]) {
+                if (op && (op.kind === 'delta' || op.kind === 'prior')) {
+                  for (let b = 0; b < 4; b++) offsets.add((op.value + b) >>> 0);
+                }
+              }
+            }
+          }
+        }
       }
     }
+
+    this.watchedOffsets = Uint32Array.from(offsets);
   }
 
   public markUnlocked(id: number): void {
@@ -324,24 +377,62 @@ export class RcheevosEvaluator {
       }
     }
 
-    // Update Delta (prevRam) and Prior (priorRam)
-    for (let i = 0; i < ram.length; i++) {
-      if (ram[i] !== this.prevRam[i]) {
-        this.priorRam![i] = this.prevRam[i];
-        this.prevRam[i] = ram[i];
+    // Update Delta (prevRam) and Prior (priorRam) — scan only watched offsets unless indirect addressing is used
+    if (this.hasIndirect) {
+      if (ram.length >= 0x100000 && (ram.byteOffset & 3) === 0 && (ram.length & 3) === 0) {
+        const words = ram.length >>> 2;
+        const ram32 = new Uint32Array(ram.buffer, ram.byteOffset, words);
+        const prev32 = new Uint32Array(this.prevRam.buffer, this.prevRam.byteOffset, words);
+        const prior = this.priorRam!;
+        const prev = this.prevRam;
+        for (let w = 0; w < words; w++) {
+          if (ram32[w] !== prev32[w]) {
+            const base = w << 2;
+            for (let b = 0; b < 4; b++) {
+              const i = base + b;
+              if (ram[i] !== prev[i]) {
+                prior[i] = prev[i];
+                prev[i] = ram[i];
+              }
+            }
+          }
+        }
+      } else {
+        for (let i = 0; i < ram.length; i++) {
+          if (ram[i] !== this.prevRam[i]) {
+            this.priorRam![i] = this.prevRam[i];
+            this.prevRam[i] = ram[i];
+          }
+        }
+      }
+    } else {
+      for (let k = 0; k < this.watchedOffsets.length; k++) {
+        const i = this.watchedOffsets[k];
+        if (i < ram.length && ram[i] !== this.prevRam[i]) {
+          this.priorRam![i] = this.prevRam[i];
+          this.prevRam[i] = ram[i];
+        }
       }
     }
   }
 
-  private evalOperand(op: ParsedOperand, ram: Uint8Array, indirectOffset: number): number {
+  private evalOperand(op: ParsedOperand, ram: Uint8Array, indirectOffset: number, recallValue = 0): number {
     if (op.kind === 'const') return op.value;
-    const addr = (op.value + indirectOffset) >>> 0;
+    if (op.size === 'recall') return recallValue;
+    let addr = (op.value + indirectOffset) >>> 0;
     const buf =
       op.kind === 'delta'
         ? this.prevRam!
         : op.kind === 'prior'
           ? this.priorRam!
           : ram;
+    // PSP (32 MB RAM at 0x08000000..0x09FFFFFF): translate virtual/mirrored pointers into 0..0x01FFFFFF buffer offsets
+    if (buf.length === 0x02000000 && addr >= buf.length) {
+      const masked = addr & 0x1fffffff;
+      if (masked >= 0x08000000 && masked < 0x0a000000) {
+        addr = masked - 0x08000000;
+      }
+    }
     const raw = readFromBuffer(buf, addr, op.size);
     return op.kind === 'bcd' ? fromBcd(raw) : raw;
   }
@@ -357,6 +448,7 @@ export class RcheevosEvaluator {
     let reset = false;
     let addSourceAcc = 0;
     let indirectOffset = 0;
+    let recallValue = 0;
     let chainActive = false;
     let chainResult = true;
     let chainOp: 'N' | 'O' = 'N';
@@ -365,15 +457,54 @@ export class RcheevosEvaluator {
 
     const results: boolean[] = [];
 
-    // First pass check for PauseIf
-    for (const c of group) {
-      if (c.flag === 'P') {
-        const lhs = this.evalOperand(c.lhs, ram, 0);
-        const rhs = c.rhs ? this.evalOperand(c.rhs, ram, 0) : 0;
-        if (compareValues(lhs, c.op, rhs)) {
-          paused = true;
-          break;
+    // First pass check for PauseIf (preserving AddAddress / AddSource / SubSource / Remember / AndNext / OrNext chains)
+    {
+      let pAdd = 0;
+      let pInd = 0;
+      let pRec = 0;
+      let pChainActive = false;
+      let pChainRes = true;
+      let pChainOp: 'N' | 'O' = 'N';
+      for (const c of group) {
+        const lhs = this.evalOperand(c.lhs, ram, pInd, pRec) + pAdd;
+        const rhs = c.rhs ? this.evalOperand(c.rhs, ram, pInd, pRec) : 0;
+        pAdd = 0;
+        pInd = 0;
+        if (c.flag === 'I') {
+          pInd = c.rhs ? combineArithmetic(lhs, c.op, rhs) : lhs;
+          continue;
         }
+        if (c.flag === 'A') {
+          pAdd = c.rhs ? combineArithmetic(lhs, c.op, rhs) : lhs;
+          continue;
+        }
+        if (c.flag === 'B') {
+          pAdd = -(c.rhs ? combineArithmetic(lhs, c.op, rhs) : lhs);
+          continue;
+        }
+        if (c.flag === 'K') {
+          pRec = c.rhs ? combineArithmetic(lhs, c.op, rhs) : lhs;
+          continue;
+        }
+        if (c.flag === 'N' || c.flag === 'O') {
+          const cond = c.op ? compareValues(lhs, c.op, rhs) : lhs !== 0;
+          const comb: boolean = pChainActive ? (pChainOp === 'N' ? pChainRes && cond : pChainRes || cond) : cond;
+          pChainActive = true;
+          pChainRes = comb;
+          pChainOp = c.flag;
+          continue;
+        }
+        if (c.flag === 'P') {
+          const cond = c.op ? compareValues(lhs, c.op, rhs) : lhs !== 0;
+          const comb: boolean = pChainActive ? (pChainOp === 'N' ? pChainRes && cond : pChainRes || cond) : cond;
+          pChainActive = false;
+          if (comb) {
+            paused = true;
+            break;
+          }
+          continue;
+        }
+        pChainActive = false;
       }
     }
     if (paused) return { passed: false, reset: false };
@@ -386,8 +517,8 @@ export class RcheevosEvaluator {
         resetNext = false;
       }
 
-      const lhsVal = this.evalOperand(c.lhs, ram, indirectOffset) + addSourceAcc;
-      const rhsVal = c.rhs ? this.evalOperand(c.rhs, ram, indirectOffset) : 0;
+      const lhsVal = this.evalOperand(c.lhs, ram, indirectOffset, recallValue) + addSourceAcc;
+      const rhsVal = c.rhs ? this.evalOperand(c.rhs, ram, indirectOffset, recallValue) : 0;
       addSourceAcc = 0;
       indirectOffset = 0;
 
@@ -401,6 +532,10 @@ export class RcheevosEvaluator {
       }
       if (c.flag === 'B') {
         addSourceAcc = -(c.rhs ? combineArithmetic(lhsVal, c.op, rhsVal) : lhsVal);
+        continue;
+      }
+      if (c.flag === 'K') {
+        recallValue = c.rhs ? combineArithmetic(lhsVal, c.op, rhsVal) : lhsVal;
         continue;
       }
 
@@ -471,6 +606,7 @@ export class RcheevosEvaluator {
 
 export class RetroAchievementsService {
   private static evaluator = new RcheevosEvaluator();
+  private static gbFlatBuf = new Uint8Array(0x10000);
   private static rafId: number | null = null;
   private static lastTickMs = 0;
   private static activeState: PlayerAchievementsState = {
@@ -595,9 +731,11 @@ export class RetroAchievementsService {
         this.emitState();
 
         const withMem = items.filter((i) => !i.unlocked && i.memAddr).length;
-        console.info(
-          `[RetroAchievements] Loaded gameId=${data.gameId}, total=${items.length}, lockedWithMemAddr=${withMem}, isLibretro=${params.isLibretroCore}, hasConnectToken=${Boolean(params.connectToken)}`
-        );
+        if (this.isDebugEnabled()) {
+          console.info(
+            `[RetroAchievements] Loaded gameId=${data.gameId}, total=${items.length}, lockedWithMemAddr=${withMem}, isLibretro=${params.isLibretroCore}, hasConnectToken=${Boolean(params.connectToken)}`
+          );
+        }
 
         if (params.isLibretroCore && params.emu && withMem > 0) {
           this.startLoop(params);
@@ -691,30 +829,65 @@ export class RetroAchievementsService {
     // Prefer Libretro RETRO_MEMORY_SYSTEM_RAM (id = 2) over adapter.rawReadMemory (which uses id = 0 SAVE_RAM)
     const mod = adapter._module;
     let ram: Uint8Array | null = null;
-    if (mod && typeof mod._retro_get_memory_data === 'function' && typeof mod._retro_get_memory_size === 'function' && mod.HEAPU8) {
+    // 1. EmulatorJS v1.22+ built-in runtime method: Module.EmulatorJSGetMemoryData('RETRO_MEMORY_SYSTEM_RAM')
+    if (mod && typeof mod.EmulatorJSGetMemoryData === 'function') {
       try {
-        const wramSize = mod._retro_get_memory_size(2);
-        const wramPtr = wramSize > 0 ? mod._retro_get_memory_data(2) : 0;
-        if (wramPtr && wramSize > 0) {
-          const wram = new Uint8Array(mod.HEAPU8.buffer, wramPtr, wramSize).slice();
+        const wram: Uint8Array | undefined = mod.EmulatorJSGetMemoryData('RETRO_MEMORY_SYSTEM_RAM');
+        if (wram && wram.length > 0) {
           const c = (core || '').toLowerCase();
           const isGb = ['gambatte', 'sameboy', 'tgbdual', 'gearboy'].some((k) => c.includes(k));
-          // GB/GBC MemAddr maps WRAM at 0xC000-0xDFFF in a 64KB address space
           if (isGb && wram.length <= 0x8000) {
-            const flat = new Uint8Array(0x10000);
-            const copyLen = Math.min(wram.length, 0x2000);
-            flat.set(wram.subarray(0, copyLen), 0xc000);
-            // Echo RAM 0xE000-0xFDFF mirrors 0xC000-0xDDFF
+            const flat = this.gbFlatBuf;
+            flat.set(wram.subarray(0, Math.min(wram.length, 0x2000)), 0xc000);
             flat.set(wram.subarray(0, Math.min(wram.length, 0x1e00)), 0xe000);
-            const sramSize = mod._retro_get_memory_size(0);
-            const sramPtr = sramSize > 0 ? mod._retro_get_memory_data(0) : 0;
-            if (sramPtr && sramSize > 0) {
-              const sram = new Uint8Array(mod.HEAPU8.buffer, sramPtr, Math.min(sramSize, 0x2000));
-              flat.set(sram, 0xa000);
+            const sram: Uint8Array | undefined = mod.EmulatorJSGetMemoryData('RETRO_MEMORY_SAVE_RAM');
+            if (sram && sram.length > 0) {
+              flat.set(sram.subarray(0, Math.min(sram.length, 0x2000)), 0xa000);
             }
             ram = flat;
           } else {
             ram = wram;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Direct _retro_get_memory_data or cwrap('retro_get_memory_data') — zero-copy HEAPU8.subarray
+    if (!ram && mod && mod.HEAPU8) {
+      try {
+        const getMemData =
+          typeof mod._retro_get_memory_data === 'function'
+            ? mod._retro_get_memory_data
+            : typeof mod.cwrap === 'function'
+              ? mod.cwrap('retro_get_memory_data', 'number', ['number'])
+              : null;
+        const getMemSize =
+          typeof mod._retro_get_memory_size === 'function'
+            ? mod._retro_get_memory_size
+            : typeof mod.cwrap === 'function'
+              ? mod.cwrap('retro_get_memory_size', 'number', ['number'])
+              : null;
+        if (getMemData && getMemSize) {
+          const wramSize = getMemSize(2);
+          const wramPtr = wramSize > 0 ? getMemData(2) : 0;
+          if (wramPtr && wramSize > 0) {
+            const wram = mod.HEAPU8.subarray(wramPtr, wramPtr + wramSize) as Uint8Array;
+            const c = (core || '').toLowerCase();
+            const isGb = ['gambatte', 'sameboy', 'tgbdual', 'gearboy'].some((k) => c.includes(k));
+            if (isGb && wram.length <= 0x8000) {
+              const flat = this.gbFlatBuf;
+              flat.set(wram.subarray(0, Math.min(wram.length, 0x2000)), 0xc000);
+              flat.set(wram.subarray(0, Math.min(wram.length, 0x1e00)), 0xe000);
+              const sramSize = getMemSize(0);
+              const sramPtr = sramSize > 0 ? getMemData(0) : 0;
+              if (sramPtr && sramSize > 0) {
+                const sram = mod.HEAPU8.subarray(sramPtr, sramPtr + Math.min(sramSize, 0x2000)) as Uint8Array;
+                flat.set(sram, 0xa000);
+              }
+              ram = flat;
+            } else {
+              ram = wram;
+            }
           }
         }
       } catch (_) {}
@@ -726,6 +899,20 @@ export class RetroAchievementsService {
     }
 
     return ram;
+  }
+
+  private static lastRamLen = 0;
+  private static ramInitialized = false;
+
+  private static isDebugEnabled(): boolean {
+    try {
+      if (typeof window === 'undefined') return false;
+      if ((window as any).JellyEmuDebug === true) return true;
+      if (localStorage.getItem('jellyemu_debug') === '1') return true;
+      return new URLSearchParams(window.location.search).get('debug') === '1';
+    } catch {
+      return false;
+    }
   }
 
   private static startLoop(params: {
@@ -740,31 +927,54 @@ export class RetroAchievementsService {
     let loggedDiag = false;
     const tick = (now: number) => {
       this.rafId = requestAnimationFrame(tick);
-      if (now - this.lastTickMs < 16) return;
+      const minIntervalMs = this.lastRamLen >= 0x100000 ? 100 : 16;
+      if (now - this.lastTickMs < minIntervalMs) return;
       this.lastTickMs = now;
 
       const emu = params.emu as any;
       const paused = typeof emu?.isPaused === 'function' ? emu.isPaused() : Boolean(emu?.isPaused);
       if (!emu || paused) return;
       const ram = this.readSystemRam(emu, params.core);
+      if (ram) this.lastRamLen = ram.length;
       if (!loggedDiag) {
         loggedDiag = true;
-        const adapter = emu?._adapter;
-        const mod = adapter?._module;
-        console.info('[RetroAchievements] Evaluator tick active:', {
-          core: params.core,
-          hasAdapter: Boolean(adapter),
-          hasModule: Boolean(mod),
-          hasRetroGetMem: typeof mod?._retro_get_memory_data === 'function',
-          wram2Size: typeof mod?._retro_get_memory_size === 'function' ? mod._retro_get_memory_size(2) : null,
-          ramLength: ram?.length ?? 0
-        });
+        if (this.isDebugEnabled()) {
+          const adapter = emu?._adapter;
+          const mod = adapter?._module;
+          console.info(
+            '[RetroAchievements] Evaluator tick active (v2): ' +
+              JSON.stringify({
+                core: params.core,
+                adapterName: adapter?.constructor?.name,
+                hasAdapter: Boolean(adapter),
+                hasModule: Boolean(mod),
+                modKeys: mod ? Object.keys(mod).slice(0, 25) : [],
+                hasRetroGetMem: typeof mod?._retro_get_memory_data === 'function',
+                hasEjsGetMemData: typeof mod?.EmulatorJSGetMemoryData === 'function',
+                hasCwrap: typeof mod?.cwrap === 'function',
+                ramLength: ram?.length ?? 0
+              })
+          );
+        }
       }
       if (!ram) return;
+      // Do not evaluate achievements against uninitialized / all-zero RAM
+      if (!this.ramInitialized) {
+        for (let i = 0; i < ram.length; i++) {
+          if (ram[i] !== 0) {
+            this.ramInitialized = true;
+            break;
+          }
+        }
+        if (!this.ramInitialized) return;
+      }
 
       this.evaluator.step(
         ram,
         (unlockedId) => {
+          if (this.isDebugEnabled()) {
+            console.info(`[RetroAchievements] Triggered natural unlock for achievement ${unlockedId}!`);
+          }
           this.unlockAchievement({
             achievementId: unlockedId,
             itemId: params.itemId,
@@ -780,7 +990,7 @@ export class RetroAchievementsService {
         },
         (achId, current, max) => {
           const item = this.activeState.achievements.find((a) => a.id === achId);
-          if (item) {
+          if (item && (item.progress?.current !== current || item.progress?.max !== max)) {
             item.progress = { current, max };
             this.emitState();
           }
@@ -792,6 +1002,8 @@ export class RetroAchievementsService {
   }
 
   public static stopLoop(): void {
+    this.lastRamLen = 0;
+    this.ramInitialized = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;

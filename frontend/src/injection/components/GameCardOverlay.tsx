@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gamepad2, Star, AlertTriangle, Globe } from 'lucide-react';
+import { Gamepad2, Star, AlertTriangle, Globe, Trophy } from 'lucide-react';
 import { injectionService } from '../services/injectionService';
 import { CardMeta } from '../../types/injection';
 import { getConsoleColor, getRegionColorClasses } from '../../shared/colors';
@@ -37,6 +37,7 @@ export const GameCardOverlay: React.FC<GameCardOverlayProps> = ({
 
   const rating = meta?.communityRating;
   const pids = meta?.providerIds || {};
+  const hasRetroAchievements = Boolean(pids.RetroAchievements || pids.retroachievements);
   const hasRating = typeof rating === 'number' && rating > 0 && (pids.IGDB || pids.Romm || pids.RAWG || pids.ScreenScraper || pids.screenscraper);
   const ratingSource = pids.IGDB ? 'IGDB' : pids.Romm ? 'RoMM' : pids.RAWG ? 'RAWG' : pids.ScreenScraper ? 'ScreenScraper' : 'Rating';
 
@@ -48,6 +49,19 @@ export const GameCardOverlay: React.FC<GameCardOverlayProps> = ({
 
   return (
     <div className="je-card-overlay-root absolute inset-0 pointer-events-none z-10 select-none overflow-hidden rounded-[inherit]">
+      {/* Top-Left RetroAchievements Icon Badge */}
+      {hasRetroAchievements && (
+        <div className="absolute top-1.5 left-1.5 pointer-events-none">
+          <span
+            title="RetroAchievements Supported"
+            aria-label="RetroAchievements Supported"
+            className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#111111] border border-amber-400 text-amber-400 shadow"
+          >
+            <Trophy className="w-2.5 h-2.5" />
+          </span>
+        </div>
+      )}
+
       {/* Top-Right Community / IGDB Rating Badge */}
       {hasRating && (
         <div className="absolute top-1.5 right-1.5 pointer-events-none">

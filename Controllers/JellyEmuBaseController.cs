@@ -310,7 +310,7 @@ namespace JellyEmu.Controllers
                 },
                 { "Virtual Boy", new List<CoreOption>
                     {
-                        new("beetle_vb", "Beetle VB", true)
+                        new("mednafen_vb", "Beetle VB", true)
                     }
                 },
                 { "PICO-8", new List<CoreOption>

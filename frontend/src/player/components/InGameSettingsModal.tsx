@@ -72,7 +72,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
   const [screenSize, setScreenSize] = useState<string>(config.scale || 'fit');
   const [rotation, setRotation] = useState<string>(String(config.videoRotation || '0'));
   const [fpsOverlay, setFpsOverlay] = useState<string>(config.showFps || '0');
-  const [isMuted, setIsMuted] = useState<boolean>(config.mute === '1' || String(config.mute) === 'true');
   const [ffRate, setFfRate] = useState<string>(config.ffrate || '3');
   const [smRate, setSmRate] = useState<string>(config.smrate || '3');
   const [autosave, setAutosave] = useState<boolean>(true);
@@ -86,7 +85,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
     if (live.scale) setScreenSize(live.scale);
     if (live.videoRotation !== undefined) setRotation(String(live.videoRotation));
     if (live.showFps !== undefined) setFpsOverlay(String(live.showFps));
-    setIsMuted(live.mute === '1' || String(live.mute) === 'true');
     if (live.ffrate) setFfRate(String(live.ffrate));
     if (live.smrate) setSmRate(String(live.smrate));
   }, [isOpen, config]);
@@ -130,7 +128,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
         scale: screenSize,
         videoRotation: rotation,
         showFps: fpsOverlay,
-        mute: isMuted ? '1' : '0',
         ffrate: ffRate,
         smrate: smRate,
         autosave: autosave ? '1' : '0',
@@ -144,7 +141,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
         liveCfg.scale = screenSize;
         liveCfg.videoRotation = rotation;
         liveCfg.showFps = fpsOverlay;
-        liveCfg.mute = isMuted ? '1' : '0';
         liveCfg.ffrate = ffRate;
         liveCfg.smrate = smRate;
       }
@@ -156,7 +152,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
       PlayerBridge.applyFpsOverlay(fpsOverlay);
       PlayerBridge.applyFastForwardRate(ffRate);
       PlayerBridge.applySlowMotionRate(smRate);
-      PlayerBridge.toggleMute(isMuted);
 
       setStatusMessage('Global settings saved & applied live');
       setTimeout(() => setStatusMessage(''), 3000);
@@ -410,20 +405,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                           size="sm"
                         />
                       </div>
-
-                      {/* Audio Mute */}
-                      <div className="flex items-center justify-between p-3 rounded-xl bg-black/30 border border-white/10 self-end h-[38px]">
-                        <span className="text-xs font-medium text-white">Default Audio Mute</span>
-                        <Switch
-                          size="sm"
-                          isSelected={isMuted}
-                          onValueChange={setIsMuted}
-                          classNames={{
-                            wrapper: 'bg-white/20 group-data-[selected=true]:bg-white',
-                            thumb: 'bg-black'
-                          }}
-                        />
-                      </div>
                     </div>
                   </div>
 
@@ -522,7 +503,6 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                         setScreenSize('fit');
                         setRotation('0');
                         setFpsOverlay('0');
-                        setIsMuted(false);
                         setFfRate('3');
                         setSmRate('3');
                         setAutosave(true);
