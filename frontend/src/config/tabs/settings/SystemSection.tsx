@@ -317,6 +317,25 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                   aria-label="Toggle Loom injector mode"
                 />
               </div>
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/5">
+                <div className="flex items-center gap-2">
+                  <ListFilter className="w-4 h-4 text-warning" />
+                  <div>
+                    <span className="text-xs font-semibold text-white">Exclude Unsupported Platforms</span>
+                    <p className="text-[11px] text-slate-400">
+                      Skip systems without online emulation support (e.g. Switch, GameCube, Wii, PS3, Xbox, Windows) during library scans. Re-scan your library after changing.
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  size="sm"
+                  color="warning"
+                  isSelected={!!config.ExcludeUnsupportedPlatforms}
+                  onValueChange={(val) => onUpdate('ExcludeUnsupportedPlatforms', val)}
+                  aria-label="Toggle exclude unsupported platforms"
+                />
+              </div>
             </div>
           </CardBody>
         </Card>

@@ -20,6 +20,7 @@ export interface PluginConfiguration {
   ScreenshotsFolder?: string;
   UseLoomInjector?: boolean;
   VantageEnabled?: boolean;
+  ExcludeUnsupportedPlatforms?: boolean;
   EjsChannel?: 'stable' | 'latest' | 'nightly';
   BiosPath?: string;
   BiosAssignmentsJson?: string;

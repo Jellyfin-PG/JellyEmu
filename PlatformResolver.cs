@@ -142,6 +142,8 @@ namespace JellyEmu
                 { "3ds", "Nintendo 3DS" }, { "nintendo 3ds", "Nintendo 3DS" }, { "nintendo3ds", "Nintendo 3DS" },
                 // Pico 8
                 { "pico-8", "PICO-8" }, { "pico8", "PICO-8" }, { "pico 8", "PICO-8" }, { "pico", "PICO-8" },
+                // Flash
+                { "flash", "Flash" }, { "adobe flash", "Flash" }, { "macromedia flash", "Flash" }, { "swf", "Flash" },
             };
 
         private static readonly Dictionary<string, string> UnambiguousExtensions =
@@ -158,6 +160,7 @@ namespace JellyEmu
                 { ".pce", "TurboGrafx-16" }, { ".col", "ColecoVision" }, { ".cv", "ColecoVision" },
                 { ".ngp", "NeoGeo Pocket" }, { ".ngc", "NeoGeo Pocket" }, { ".cso", "PSP" }, { ".p8", "PICO-8" },
                 { ".3ds", "Nintendo 3DS" }, { ".cci", "Nintendo 3DS" }, { ".cia", "Nintendo 3DS" },
+                { ".swf", "Flash" }, { ".spl", "Flash" },
             };
 
         public static readonly Dictionary<string, string> LibraryOnlyAliases =
@@ -177,8 +180,6 @@ namespace JellyEmu
                 { "switch 2", "Nintendo Switch 2" }, { "switch2", "Nintendo Switch 2" },
                 { "nintendo switch 2", "Nintendo Switch 2" }, { "nintendo switch2", "Nintendo Switch 2" },
                 { "nx2", "Nintendo Switch 2" }, { "ns2", "Nintendo Switch 2" },
-                // Flash
-                { "flash", "Flash" }, { "adobe flash", "Flash" }, { "macromedia flash", "Flash" }, { "swf", "Flash" },
                 { "psvita", "PlayStation Vita" }, { "ps vita", "PlayStation Vita" }, { "playstation vita", "PlayStation Vita" }, { "play station vita", "PlayStation Vita" },
                 { "windows", "Windows" }, { "win", "Windows" },
                 { "linux", "Linux" },
@@ -194,17 +195,22 @@ namespace JellyEmu
                 { ".xiso", "Xbox" }, { ".vpk", "PlayStation Vita" },
                 { ".nsp", "Nintendo Switch" }, { ".xci", "Nintendo Switch" }, { ".nsz", "Nintendo Switch" }, { ".xcz", "Nintendo Switch" },
                 { ".nup", "Nintendo Switch 2" },
-                { ".swf", "Flash" }, { ".spl", "Flash" },
                 { ".exe", "Windows" }, { ".msi", "Windows" },
                 { ".appimage", "Linux" }, { ".deb", "Linux" }, { ".flatpak", "Linux" }, { ".snap", "Linux" }, { ".sh", "Linux" }, { ".x86_64", "Linux" }, { ".x86", "Linux" },
                 { ".app", "MacOS" }, { ".dmg", "MacOS" }, { ".pkg", "MacOS" },
                 { ".apk", "Android" }, { ".xapk", "Android" },
             };
 
+        public static bool IsUnsupportedPlatform(string? tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return false;
+            return LibraryOnlyAliases.Values.Contains(tag, StringComparer.OrdinalIgnoreCase);
+        }
+
         public static bool IsEjsSupported(string? tag)
         {
             if (string.IsNullOrEmpty(tag) || tag == "Unknown") return false;
-            return !LibraryOnlyAliases.Values.Contains(tag, StringComparer.OrdinalIgnoreCase);
+            return !IsUnsupportedPlatform(tag);
         }
 
         private readonly ILogger<PlatformResolver> _logger;

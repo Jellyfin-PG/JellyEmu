@@ -201,6 +201,11 @@ namespace JellyEmu
         public bool VantageEnabled { get; set; } = true;
 
         /// <summary>
+        /// Whether to exclude platforms without browser/online emulation support from library scans.
+        /// </summary>
+        public bool ExcludeUnsupportedPlatforms { get; set; } = false;
+
+        /// <summary>
         /// EmulatorJS CDN distribution channel: "stable", "latest", or "nightly".
         /// </summary>
         public string EjsChannel { get; set; } = "stable";
