@@ -33,6 +33,10 @@
   <a href="https://www.patreon.com/cw/JellyEmu">
     <img src="https://img.shields.io/badge/Patreon-Support%20JellyEmu-FF424D?logo=patreon&logoColor=white" alt="Patreon" />
   </a>
+
+  <a href="https://discord.gg/r3nTJdn7Vd">
+    <img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white" alt="Discord" />
+  </a>
 </p>
 
 ---
