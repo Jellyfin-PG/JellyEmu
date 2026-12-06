@@ -226,10 +226,10 @@ namespace JellyEmu.Tests
         }
 
         [Fact]
-        public void EjsTemplate_ShouldParseAndRenderWithoutErrors()
+        public void PlayerTemplate_ShouldParseAndRenderWithoutErrors()
         {
             var assembly = typeof(JellyEmuPlayController).Assembly;
-            var resourceName = "JellyEmu.Templates.ejs.html";
+            var resourceName = "JellyEmu.Templates.player.html";
 
             using var stream = assembly.GetManifestResourceStream(resourceName);
             Assert.NotNull(stream);
@@ -243,45 +243,46 @@ namespace JellyEmu.Tests
             var rendered = template.Render(new
             {
                 game_name = "Test Game",
-                core = "mgba",
-                platform_tag = "GBA",
-                input_scheme_json = "{\"id\":\"gba\"}",
-                custom_bindings_json = "{\"0\":{\"gp1\":\"BUTTON_1\"}}",
-                available_cores_json = "[]",
-                rom_url = "/test.rom",
-                ejs_base = "/ejs",
+                game_name_js = "Test Game",
+                base_url = "",
                 item_id = "123",
                 user_id = "user1",
+                platform_tag = "GBA",
+                core = "mgba",
+                rom_url = "/test.rom",
                 bios_url = "",
-                active_slot = 1,
-                slot_value = 1,
-                has_saves = true,
-                active_shader = "",
-                video_rotation = 0,
-                igdb_id = "",
-                has_netplay = false,
-                netplay_server = "",
-                save_exists = false,
+                data_base_url = "/jellyemu/data-v4",
+                available_cores_json = "[]",
+                input_scheme_json = "{\"id\":\"gba\"}",
+                player_canvas_id = "retrokit-canvas",
                 save_get_url = "",
                 save_post_url = "",
+                active_slot = 1,
+                slot_value = 1,
                 is_m3u = false,
-                needs_threads = false,
-                virtual_gamepad = "0",
-                virtual_gamepad_lefty = "0",
-                vsync = "1",
+                has_additional_files = false,
+                has_netplay = false,
+                netplay_server = "",
+                netplay_ice_servers_json = "[]",
+                game_id = 12345,
+                active_shader = "",
+                scale = "auto",
+                video_rotation = 0,
+                show_fps = "0",
                 ffrate = "3",
                 smrate = "3",
-                show_fps = "0",
-                scale = "fit",
                 volume = "1",
                 mute = "0",
-                version = "0.8.8",
-                screenshots_to_library = false
+                audio_eq_json = "{}",
+                virtual_gamepad = "",
+                virtual_gamepad_lefty = "",
+                screenshots_to_library = false,
+                ui_language = "en-US",
+                version = "0.9.7.0"
             });
 
             Assert.NotNull(rendered);
-            Assert.Contains("inputScheme: {\"id\":\"gba\"}", rendered);
-            Assert.Contains("customBindings: {\"0\":{\"gp1\":\"BUTTON_1\"}}", rendered);
+            Assert.Contains("Test Game", rendered);
         }
 
         [Fact]

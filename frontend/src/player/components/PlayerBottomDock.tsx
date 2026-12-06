@@ -101,7 +101,7 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
 }) => {
   return (
     <>
-      {/* Minimized Expand FAB */}
+      {/* Minimized 1-Button Restore Dock */}
       {isMinimized && (
         <div
           data-player-dock="true"
@@ -110,10 +110,8 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
               e.preventDefault();
             }
           }}
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out ${
-            visible
-              ? 'translate-y-0 opacity-100 pointer-events-auto'
-              : 'translate-y-16 opacity-0 pointer-events-none'
+          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 ease-in-out pointer-events-auto ${
+            visible ? 'opacity-100' : 'opacity-55 hover:opacity-100'
           }`}
         >
           <Button
@@ -121,7 +119,8 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
             size="sm"
             onPress={onToggleMinimize}
             title="Expand Controls"
-            className="w-10 h-10 rounded-full bg-black/90 hover:bg-neutral-900 border border-white/20 text-white shadow-xl backdrop-blur-md transition-all"
+            aria-label="Expand Controls"
+            className="w-10 h-10 rounded-full bg-black/90 hover:bg-neutral-900 border border-white/25 text-white shadow-2xl backdrop-blur-xl transition-all cursor-pointer"
           >
             <ChevronUp className="w-5 h-5" />
           </Button>

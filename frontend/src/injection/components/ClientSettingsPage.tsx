@@ -483,20 +483,6 @@ export const ClientSettingsPage: React.FC = () => {
                       />
 
                       <CustomSelect
-                        label="Default Audio Volume"
-                        value={globalPrefs.volume !== undefined && globalPrefs.volume !== '' ? globalPrefs.volume : DEFAULT_GLOBAL_PREFS.volume}
-                        onChange={val => setGlobalPrefs(p => ({ ...p, volume: val }))}
-                        options={options.volume || []}
-                      />
-
-                      <CustomSelect
-                        label="Default Audio Mute"
-                        value={globalPrefs.mute !== undefined && globalPrefs.mute !== '' ? globalPrefs.mute : DEFAULT_GLOBAL_PREFS.mute}
-                        onChange={val => setGlobalPrefs(p => ({ ...p, mute: val }))}
-                        options={options.mute || []}
-                      />
-
-                      <CustomSelect
                         label="Performance Overlay (FPS)"
                         value={globalPrefs.showFps !== undefined && globalPrefs.showFps !== '' ? globalPrefs.showFps : DEFAULT_GLOBAL_PREFS.showFps}
                         onChange={val => setGlobalPrefs(p => ({ ...p, showFps: val }))}

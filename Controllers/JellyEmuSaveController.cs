@@ -48,17 +48,47 @@ namespace JellyEmu.Controllers
             if (!VerifyUser(userId)) return Forbid();
 
             var targetSlot = slot ?? slotRoute;
+            var lastModified = FindSaveLastModified(userId, itemId, targetSlot);
+            if (lastModified.HasValue)
+            {
+                Response.Headers["last-modified"] = lastModified.Value.ToString("R");
+                return Ok();
+            }
+
+            return NotFound();
+        }
+
+        /// <summary>
+        /// Checks whether a save state exists without returning 404 for empty slots.
+        /// Path: GET /jellyemu/save/exists/{itemId}/{userId}
+        /// Path: GET /jellyemu/save/exists/{itemId}/{userId}/{slot}
+        /// </summary>
+        [HttpGet("/jellyemu/save/exists/{itemId}/{userId}")]
+        [HttpGet("/jellyemu/save/exists/{itemId}/{userId}/{slotRoute:int}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public IActionResult GetSaveExists(string itemId, string userId, [FromQuery] int? slot, [FromRoute] int? slotRoute = null)
+        {
+            if (!IsValidId(itemId) || !IsValidId(userId))
+                return BadRequest("Invalid item or user ID.");
+            if (!VerifyUser(userId)) return Forbid();
+
+            var targetSlot = slot ?? slotRoute;
+            var lastModified = FindSaveLastModified(userId, itemId, targetSlot);
+            return Ok(new
+            {
+                exists = lastModified.HasValue,
+                lastModified = lastModified?.ToString("O")
+            });
+        }
+
+        private DateTime? FindSaveLastModified(string userId, string itemId, int? targetSlot)
+        {
             if (targetSlot.HasValue)
             {
                 var path = GetSavePath(userId, itemId, Math.Max(1, targetSlot.Value));
-                if (System.IO.File.Exists(path))
-                {
-                    var lastModified = System.IO.File.GetLastWriteTimeUtc(path);
-                    Response.Headers["last-modified"] = lastModified.ToString("R");
-                    return Ok();
-                }
-
-                return NotFound();
+                return System.IO.File.Exists(path) ? System.IO.File.GetLastWriteTimeUtc(path) : null;
             }
 
             var userDir = GetSafeUserSavesDir(userId);
@@ -72,15 +102,11 @@ namespace JellyEmu.Controllers
                 {
                     var stateFile = GetSafeSaveFilePath(userId, itemId, slotNumber, "state");
                     if (System.IO.File.Exists(stateFile))
-                    {
-                        var lastModified = System.IO.File.GetLastWriteTimeUtc(stateFile);
-                        Response.Headers["last-modified"] = lastModified.ToString("R");
-                        return Ok();
-                    }
+                        return System.IO.File.GetLastWriteTimeUtc(stateFile);
                 }
             }
 
-            return NotFound();
+            return null;
         }
 
         /// <summary>
@@ -174,8 +200,17 @@ namespace JellyEmu.Controllers
                     SanitizeForLog(itemId), SanitizeForLog(userId), slotNum, writtenFile.Length);
                 System.IO.File.Move(tempPath, path, overwrite: true);
 
-                // Evict cache entries
-                CacheService.Evict(JellyEmuCacheKeys.Save(itemId, userId, slotNum));
+                // Warm cache for fast subsequent loads when under binary cache limit, otherwise evict
+                var saveCacheKey = JellyEmuCacheKeys.Save(itemId, userId, slotNum);
+                if (CacheService.ShouldCacheBinary(writtenFile.Length))
+                {
+                    var cachedBytes = await System.IO.File.ReadAllBytesAsync(path, HttpContext.RequestAborted).ConfigureAwait(false);
+                    CacheService.Set(saveCacheKey, cachedBytes, slidingExpiration: TimeSpan.FromMinutes(60));
+                }
+                else
+                {
+                    CacheService.Evict(saveCacheKey);
+                }
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(itemId, userId));
                 CacheService.Evict(JellyEmuCacheKeys.UserSaves(userId));
             }

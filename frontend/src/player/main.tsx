@@ -7,7 +7,7 @@ import '../index.css';
 
 initSafeWakeLock();
 
-console.log('[JellyEmu] Modern React + HeroUI Player Overlay Active');
+console.log('[JellyEmu] Injection Active');
 
 export function initPlayer() {
   const container = document.getElementById('jellyemu-player-root');
