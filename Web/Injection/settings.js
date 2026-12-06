@@ -47,6 +47,15 @@
     let _activeTab = "global";
     let _selectedSystem = "";
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function showToast(msg) {
         if (JE && typeof JE.toast === 'function') {
             JE.toast(msg);
@@ -391,7 +400,10 @@
                     <div class="je-input-container" style="margin-bottom:2em;">
                         <label class="je-input-label">Select System / Platform</label>
                         <select id="je-select-system" class="je-select">
-                            ${_knownSystems.map(sys => `<option value="${sys}" ${sys === _selectedSystem ? 'selected' : ''}>${sys}</option>`).join('')}
+                            ${_knownSystems.map(sys => {
+                                const safeSys = escapeHtml(sys);
+                                return `<option value="${safeSys}" ${sys === _selectedSystem ? 'selected' : ''}>${safeSys}</option>`;
+                            }).join('')}
                         </select>
                     </div>
 
@@ -400,7 +412,9 @@
 
             const sysSelect = container.querySelector('#je-select-system');
             sysSelect.addEventListener('change', () => {
-                _selectedSystem = sysSelect.value;
+                if (_knownSystems.includes(sysSelect.value)) {
+                    _selectedSystem = sysSelect.value;
+                }
                 loadSystemSettings(container);
             });
 
@@ -411,7 +425,10 @@
             const formContainer = container.querySelector('#je-system-form-container');
             if (!formContainer) return;
 
-            formContainer.innerHTML = `<div class="je-empty-state">Loading ${_selectedSystem} settings...</div>`;
+            const loadingEl = document.createElement('div');
+            loadingEl.className = 'je-empty-state';
+            loadingEl.textContent = `Loading ${_selectedSystem} settings...`;
+            formContainer.replaceChildren(loadingEl);
 
             JE.fetch(`/jellyemu/prefs/${userId}?scope=system&targetId=${encodeURIComponent(_selectedSystem)}`, {
                 headers: { 'Authorization': `MediaBrowser Token="${token}"` }
@@ -421,10 +438,11 @@
                 const sp = (data && data.preferences) || {};
                 const hasCustomCore = !!sp.core;
                 const availableCores = _systemCoreMap[_selectedSystem] || [];
+                const safeSystem = escapeHtml(_selectedSystem);
 
                 formContainer.innerHTML = `
                     <div style="display:flex;align-items:center;margin-bottom:1.5em;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:0.8em;">
-                        <span style="font-weight:500;font-size:1.1em;color:#fff;">${_selectedSystem} Configuration</span>
+                        <span style="font-weight:500;font-size:1.1em;color:#fff;">${safeSystem} Configuration</span>
                         <span class="je-badge ${hasCustomCore ? 'je-badge-active' : 'je-badge-inherit'}">
                             ${hasCustomCore ? 'Custom Core Selected' : 'Default Core'}
                         </span>
@@ -435,25 +453,25 @@
                         <div class="je-input-container" style="grid-column: 1 / -1;">
                             <label class="je-input-label" style="color:var(--accent, #00a4dc);font-weight:600;">Emulation Core</label>
                             <select id="je-sys-core" class="je-select">
-                                ${availableCores.map((c, index) => `<option value="${c.id}" ${(sp.core ? c.id === sp.core : index === 0) ? 'selected' : ''}>${c.name || c.id}${index === 0 ? ' (Default)' : ''}</option>`).join('')}
+                                ${availableCores.map((c, index) => `<option value="${escapeHtml(c.id)}" ${(sp.core ? c.id === sp.core : index === 0) ? 'selected' : ''}>${escapeHtml(c.name || c.id)}${index === 0 ? ' (Default)' : ''}</option>`).join('')}
                             </select>
-                            <div class="je-field-desc">Select the Libretro core used to emulate ${_selectedSystem} games. All display, control, and performance options are managed globally.</div>
+                            <div class="je-field-desc">Select the Libretro core used to emulate ${safeSystem} games. All display, control, and performance options are managed globally.</div>
                         </div>` : availableCores.length === 1 ? `
                         <div class="je-input-container" style="grid-column: 1 / -1;">
                             <label class="je-input-label" style="color:var(--accent, #00a4dc);font-weight:600;">Emulation Core</label>
                             <select id="je-sys-core" class="je-select" disabled>
-                                <option value="${availableCores[0].id}" selected>${availableCores[0].name || availableCores[0].id} (Default)</option>
+                                <option value="${escapeHtml(availableCores[0].id)}" selected>${escapeHtml(availableCores[0].name || availableCores[0].id)} (Default)</option>
                             </select>
-                            <div class="je-field-desc">Default Libretro core for ${_selectedSystem}. All display, control, and performance options are managed globally.</div>
+                            <div class="je-field-desc">Default Libretro core for ${safeSystem}. All display, control, and performance options are managed globally.</div>
                         </div>` : `
-                        <div style="color:rgba(255,255,255,0.6);padding:1em 0;">No alternative cores available for ${_selectedSystem}. All other preferences follow your Global Settings.</div>
+                        <div style="color:rgba(255,255,255,0.6);padding:1em 0;">No alternative cores available for ${safeSystem}. All other preferences follow your Global Settings.</div>
                         `}
                     </div>
 
                     <div class="je-actions" style="margin-top:24px">
                         <button id="je-save-sys" class="je-btn je-btn-primary">
                             <span class="material-icons" style="font-size:18px">save</span>
-                            Save ${_selectedSystem} Settings
+                            Save ${safeSystem} Settings
                         </button>
                         ${hasCustomCore ? `
                         <button id="je-clear-sys" class="je-btn je-btn-danger" style="margin-left:12px">

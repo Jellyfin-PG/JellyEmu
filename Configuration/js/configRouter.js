@@ -1,6 +1,6 @@
 (function () {
     var pluginId = "9bab105e-9af0-4e25-a87d-876713b60962";
-    var jeLoadedTabs = {};
+    var jeLoadedTabs = new Map();
     var activeSystemFilter = '';
     var activeLetterFilter = '';
 
@@ -34,24 +34,26 @@
         var page = document.querySelector('#JellyEmuConfigPage');
         if (!page) return;
 
+        var safeTabId = Object.prototype.hasOwnProperty.call(tabTemplateMap, tabId) ? tabId : 'statistics';
+
         var navButtons = page.querySelectorAll('.je-tab-btn');
         navButtons.forEach(function (btn) {
-            btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+            btn.classList.toggle('active', btn.getAttribute('data-tab') === safeTabId);
         });
 
         var container = page.querySelector('#je-tab-container');
         if (!container) return;
 
-        var templateName = tabTemplateMap[tabId] || 'StatisticsTab';
+        var templateName = tabTemplateMap[safeTabId];
 
         function renderTab(html) {
             container.innerHTML = html;
-            updateUrlTab(tabId);
-            initTabModule(tabId, page);
+            updateUrlTab(safeTabId);
+            initTabModule(safeTabId, page);
         }
 
-        if (jeLoadedTabs[tabId]) {
-            renderTab(jeLoadedTabs[tabId]);
+        if (jeLoadedTabs.has(safeTabId)) {
+            renderTab(jeLoadedTabs.get(safeTabId));
         } else {
             var fetchPromise = (window.JellyEmu && typeof window.JellyEmu.fetch === 'function')
                 ? window.JellyEmu.fetch('jellyemu/config/partial/' + templateName)
@@ -62,7 +64,7 @@
             fetchPromise
             .then(function(r) { return r.text(); })
             .then(function(html) {
-                jeLoadedTabs[tabId] = html;
+                jeLoadedTabs.set(safeTabId, html);
                 renderTab(html);
             })
             .catch(function(err) {
