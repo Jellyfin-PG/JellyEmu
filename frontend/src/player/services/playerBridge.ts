@@ -134,7 +134,8 @@ export class PlayerBridge {
       assetBaseUrl,
       assetPaths,
       fetchHeaders: this.getAuthHeaders(),
-      debug: this.isDebugEnabled()
+      debug: this.isDebugEnabled(),
+      useWorker: true
     });
     if (this.emu.achievements) {
       (this.emu.achievements as any)._defaultApi = this.getUrl('/jellyemu/retroachievements/dorequest.php');

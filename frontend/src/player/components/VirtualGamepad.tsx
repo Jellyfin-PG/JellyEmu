@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Circle, Square, Triangle, X } from 'lucide-react';
 import type { InputButtonDefinition } from '../../types/player';
 import { PlayerBridge } from '../services/playerBridge';
 import { VirtualStick } from './VirtualStick';
 
-const directions: Record<number, [string, string]> = {
-  4: ['↑', 'col-start-2 row-start-1'],
-  5: ['↓', 'col-start-2 row-start-3'],
-  6: ['←', 'col-start-1 row-start-2'],
-  7: ['→', 'col-start-3 row-start-2'],
+const directions: Record<number, [ReactNode, string]> = {
+  4: [<ArrowUp key="up" className="size-5" aria-hidden="true" />, 'col-start-2 row-start-1'],
+  5: [<ArrowDown key="down" className="size-5" aria-hidden="true" />, 'col-start-2 row-start-3'],
+  6: [<ArrowLeft key="left" className="size-5" aria-hidden="true" />, 'col-start-1 row-start-2'],
+  7: [<ArrowRight key="right" className="size-5" aria-hidden="true" />, 'col-start-3 row-start-2'],
 };
 
 type Layout = {
@@ -31,7 +32,10 @@ const layouts: Partial<Record<string, Layout>> = {
   gb: { faces: twoButtons, center: [startSelect], angled: true },
   gba: { faces: twoButtons, center: [startSelect], shoulders, angled: true },
   snes: { faces: diamond, center: [startSelect], shoulders },
+  nds: { faces: diamond, center: [startSelect], shoulders },
   psx: { faces: diamond, center: [startSelect], shoulders: [[10, 12, 14], [11, 13, 15]], sticks: ['left', 'right'] },
+  ps2: { faces: diamond, center: [startSelect], shoulders: [[10, 12, 14], [11, 13, 15]], sticks: ['left', 'right'] },
+  psp: { faces: diamond, center: [startSelect], shoulders, sticks: ['left'] },
   n64: { faces: [[1, 0]], center: [[12, 3]], shoulders, sticks: ['left'], cPad: true },
   segaSaturn: { faces: [[9, 10, 11], [1, 0, 8]], center: [[3]], shoulders: [[12], [13]] }
 };
@@ -44,11 +48,18 @@ const arcadeThreshold = 0.35;
 const shortLandscapeFaces = 'landscape:[@media(max-height:331px)]:flex-col';
 
 const cDirections = [
-  [23, '↑', 'col-start-2 row-start-1'],
-  [21, '←', 'col-start-1 row-start-2'],
-  [20, '→', 'col-start-3 row-start-2'],
-  [22, '↓', 'col-start-2 row-start-3']
+  [23, <ArrowUp key="c-up" className="size-5" aria-hidden="true" />, 'col-start-2 row-start-1'],
+  [21, <ArrowLeft key="c-left" className="size-5" aria-hidden="true" />, 'col-start-1 row-start-2'],
+  [20, <ArrowRight key="c-right" className="size-5" aria-hidden="true" />, 'col-start-3 row-start-2'],
+  [22, <ArrowDown key="c-down" className="size-5" aria-hidden="true" />, 'col-start-2 row-start-3']
 ] as const;
+
+const symbolIcons: Record<string, ReactNode> = {
+  '△': <Triangle className="size-4" strokeWidth={2.25} aria-hidden="true" />,
+  '□': <Square className="size-4" strokeWidth={2.25} aria-hidden="true" />,
+  '⨯': <X className="size-4" strokeWidth={2.25} aria-hidden="true" />,
+  '○': <Circle className="size-4" strokeWidth={2.25} aria-hidden="true" />
+};
 
 const stickDirectionIds = {
   left: [16, 17, 18, 19],
@@ -80,7 +91,10 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
   arcadePreferenceKey?: string;
 }) {
   const active = useRef(new Map<number, number>());
-  const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
+  const buttonRefs = useRef(new Map<number, HTMLButtonElement>());
+  const setPressedAttr = useCallback((id: number, isPressed: boolean) => {
+    buttonRefs.current.get(id)?.setAttribute('data-pressed', isPressed ? 'true' : 'false');
+  }, []);
 
   const isArcade = schemeId === 'arcade';
   const [arcadePreset, setArcadePreset] = useState(() => {
@@ -111,9 +125,11 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
   }, []);
   const changeArcadePreset = (preset: string) => {
     // Changing the visible button bank can unmount a held button.
-    for (const id of new Set(active.current.values())) PlayerBridge.sendVirtualInput(id, false, new Set());
+    for (const id of new Set(active.current.values())) {
+      setPressedAttr(id, false);
+      PlayerBridge.sendVirtualInput(id, false, new Set());
+    }
     active.current.clear();
-    setPressed(new Set());
     setArcadePreset(preset);
     if (arcadePreferenceKey) {
       try {
@@ -128,8 +144,10 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
     const releaseAll = () => {
       const held = new Set(active.current.values());
       active.current.clear();
-      for (const id of held) PlayerBridge.sendVirtualInput(id, false, new Set());
-      if (held.size > 0) setPressed(new Set());
+      for (const id of held) {
+        setPressedAttr(id, false);
+        PlayerBridge.sendVirtualInput(id, false, new Set());
+      }
     };
     const onVisibilityChange = () => {
       if (document.hidden) releaseAll();
@@ -141,7 +159,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
       document.removeEventListener('visibilitychange', onVisibilityChange);
       releaseAll();
     };
-  }, []);
+  }, [setPressedAttr]);
 
   const press = (event: PointerEvent<HTMLButtonElement>, id: number) => {
     if (event.button !== 0 || active.current.has(event.pointerId)) return;
@@ -151,7 +169,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
     active.current.set(event.pointerId, id);
     if (!held.has(id)) {
       held.add(id);
-      setPressed(held);
+      setPressedAttr(id, true);
       PlayerBridge.sendVirtualInput(id, true, held);
     }
   };
@@ -162,56 +180,99 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
     active.current.delete(event.pointerId);
     const held = new Set(active.current.values());
     if (!held.has(id)) {
-      setPressed(held);
+      setPressedAttr(id, false);
       PlayerBridge.sendVirtualInput(id, false, held);
     }
   };
 
-  const renderButton = (button: InputButtonDefinition, style: string, text?: string, scroll = false) => {
+  const formatVirtualLabel = (label: string): ReactNode => {
+    const symbolMatch = label.match(/^([△□⨯○])\s+/u);
+    if (symbolMatch) return symbolIcons[symbolMatch[1]];
+    return label
+      .replace(/^INSERT COIN$/, 'COIN')
+      .replace(/^MICROPHONE$/, 'MIC')
+      .replace(/^LEFT BUTTON$/, 'L')
+      .replace(/^RIGHT BUTTON$/, 'R')
+      .replace(/^LEFT DIFFICULTY/, 'L DIFF')
+      .replace(/^RIGHT DIFFICULTY/, 'R DIFF')
+      .replace(/^FIRE \(BOTTOM\)$/, 'FIRE')
+      .replace(/^FIRE 2 \(TOP\)$/, 'FIRE 2')
+      .replace(/^OPTION\b/, 'OPT');
+  };
+
+  const renderButton = (button: InputButtonDefinition, style: string, content?: ReactNode, scroll = false) => {
     const direction = directions[button.id];
     return (
       <button
         key={button.id}
+        ref={(el) => {
+          if (el) buttonRefs.current.set(button.id, el);
+          else buttonRefs.current.delete(button.id);
+        }}
         type="button"
         aria-label={button.label}
         tabIndex={-1}
+        onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => press(event, button.id)}
         onPointerUp={release}
         onPointerCancel={release}
         onLostPointerCapture={release}
-        data-pressed={pressed.has(button.id)}
-        className={`pointer-events-auto min-h-11 min-w-11 font-semibold text-white
+        data-pressed="false"
+        className={`pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-white
+          transition-transform duration-75 will-change-transform data-[pressed=true]:scale-95
           ${scroll ? 'touch-pan-y' : 'touch-none'} ${style} ${direction?.[1] ?? ''}`}
       >
-        {direction?.[0] ?? text ?? button.label}
+        {direction?.[0] ?? content ?? formatVirtualLabel(button.label)}
       </button>
     );
   };
 
-  const dpad = buttons.filter((button) => button.id in directions);
-  const actions = buttons.filter((button) => button.id >= 0 && button.id < 24 && !(button.id in directions));
-  const arcadeButtons = arcadeButtonIds.slice(0, Number(arcadePreset));
-  const arcadeLayout: Layout | undefined = isArcade && arcadePreset !== 'full'
-    ? {
-        faces: [arcadeButtons.slice(0, 3), arcadeButtons.slice(3, 6), arcadeButtons.slice(6)].filter((row) => row.length),
-        center: [startSelect]
-      }
-    : undefined;
-  const layout = arcadeLayout ?? (schemeId ? layouts[schemeId] : undefined);
-  const actionsById = new Map(actions.map((button) => [button.id, button]));
+  const {
+    dpad,
+    arcadeLayout,
+    layout,
+    actionsById,
+    centerRows,
+    sticks,
+    otherButtons
+  } = useMemo(() => {
+    const dpadList = buttons.filter((button) => button.id in directions);
+    const actionsList = buttons.filter((button) => button.id >= 0 && button.id < 24 && !(button.id in directions));
+    const presetButtons = arcadeButtonIds.slice(0, Number(arcadePreset));
+    const computedArcadeLayout: Layout | undefined = isArcade && arcadePreset !== 'full'
+      ? {
+          faces: [presetButtons.slice(0, 3), presetButtons.slice(3, 6), presetButtons.slice(6)].filter((row) => row.length),
+          center: [startSelect]
+        }
+      : undefined;
+    const activeLayout = computedArcadeLayout ?? (schemeId ? layouts[schemeId] : undefined);
+    const byId = new Map(actionsList.map((button) => [button.id, button]));
+    const find = (ids: readonly number[]) => ids.flatMap((id) => byId.get(id) ?? []);
+    const centerIds = isArcade ? [startSelect] : activeLayout?.center ?? [];
+    const computedCenterRows = centerIds.map(find).filter((row) => row.length > 0);
+    const activeSticks = activeLayout?.sticks?.filter((side) => stickDirectionIds[side].every((id) => byId.has(id))) ?? [];
+    const arrangedIds = new Set([
+      ...(activeLayout?.faces.flat() ?? []),
+      ...centerIds.flat(),
+      ...(computedArcadeLayout ? actionsList.map((button) => button.id) : []),
+      ...(activeLayout?.shoulders?.flat() ?? []),
+      ...activeSticks.flatMap((side) => stickDirectionIds[side]),
+      ...(activeLayout?.cPad ? cDirections.map(([id]) => id) : [])
+    ]);
+    return {
+      dpad: dpadList,
+      arcadeButtons: presetButtons,
+      arcadeLayout: computedArcadeLayout,
+      layout: activeLayout,
+      actionsById: byId,
+      centerRows: computedCenterRows,
+      sticks: activeSticks,
+      otherButtons: actionsList.filter((button) => !arrangedIds.has(button.id))
+    };
+  }, [buttons, isArcade, arcadePreset, schemeId]);
+
   const findButtons = (ids: readonly number[]) => ids.flatMap((id) => actionsById.get(id) ?? []);
-  const centerIds = isArcade ? [startSelect] : layout?.center ?? [];
-  const centerRows = centerIds.map(findButtons).filter((row) => row.length > 0);
-  const sticks = layout?.sticks?.filter((side) => stickDirectionIds[side].every((id) => actionsById.has(id))) ?? [];
-  const arrangedIds = new Set([
-    ...(layout?.faces.flat() ?? []),
-    ...centerIds.flat(),
-    ...(arcadeLayout ? actions.map((button) => button.id) : []),
-    ...(layout?.shoulders?.flat() ?? []),
-    ...sticks.flatMap((side) => stickDirectionIds[side]),
-    ...(layout?.cPad ? cDirections.map(([id]) => id) : [])
-  ]);
-  const otherButtons = actions.filter((button) => !arrangedIds.has(button.id));
+  const singleLeftStick = sticks.length === 1 && sticks[0] === 'left';
   const selectDisc = schemeId === 'psx' ? onOpenDiscSelect : undefined;
   const hasCenter = isArcade || centerRows.length > 0 || sticks.length > 0 || Boolean(selectDisc);
   const coloredFaces = schemeId === 'nes' || schemeId === 'gb' || schemeId === 'gba';
@@ -229,17 +290,26 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
     <div
       role="group"
       aria-label="Virtual gamepad"
-      className="fixed bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))] left-[max(0.5rem,env(safe-area-inset-left))]
-        right-[max(0.5rem,env(safe-area-inset-right))] z-30 grid grid-cols-2 items-end gap-x-2 gap-y-1
-        min-[540px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+      className="pointer-events-none select-none fixed bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))]
+        left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-30 mx-auto grid
+        max-w-5xl grid-cols-2 items-end gap-x-2 gap-y-1 min-[540px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
       <div className={`${sideClass} ${lefty ? 'col-start-2 justify-self-end min-[540px]:col-start-3' : 'col-start-1 justify-self-start'}`}>
         {layout?.shoulders && renderShoulders(layout.shoulders[0])}
         {arcadeLayout && <VirtualStick side="left" label="Arcade joystick" onMove={moveArcadeJoystick} />}
-        {!arcadeLayout && dpad.length > 0 && (
-          <div className="relative isolate grid grid-cols-3 grid-rows-3">
-            <PadSurface color="bg-zinc-900" />
-            {dpad.map((button) => renderButton(button, `rounded-md ${directionStyle}`))}
+        {!arcadeLayout && (dpad.length > 0 || singleLeftStick) && (
+          <div className={`flex items-end gap-2 ${lefty ? 'flex-row-reverse' : ''}`}>
+            {dpad.length > 0 && (
+              <div className="relative isolate grid grid-cols-3 grid-rows-3">
+                <PadSurface color="bg-zinc-900" />
+                {dpad.map((button) => renderButton(button, `rounded-md ${directionStyle}`))}
+              </div>
+            )}
+            {singleLeftStick && (
+              <div className="hidden min-[540px]:block">
+                <VirtualStick side="left" />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -249,7 +319,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
           min-[540px]:col-span-1 min-[540px]:col-start-2 min-[540px]:row-start-1"
         >
           {sticks.length > 0 && (
-            <div className={`flex gap-2 ${lefty ? 'flex-row-reverse' : ''}`}>
+            <div className={`flex gap-2 ${lefty ? 'flex-row-reverse' : ''} ${singleLeftStick ? 'min-[540px]:hidden' : ''}`}>
               {sticks.map((side) => <VirtualStick key={side} side={side} />)}
             </div>
           )}
@@ -320,8 +390,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
                 if (!button) return [];
                 const style = coloredFaces ? handheldFaceStyle : defaultFaceStyle;
                 const position = layout.angled && index === 0 ? 'mt-3' : '';
-                const label = schemeId === 'psx' ? button.label.split(' ')[0]
-                  : arcadeLayout ? String(arcadeButtonIds.indexOf(button.id) + 1) : undefined;
+                const label = arcadeLayout ? String(arcadeButtonIds.indexOf(button.id) + 1) : undefined;
                 const face = arcadeLayout ? { ...button, label: `Button ${label}` } : button;
                 return renderButton(face, `${style} ${position}`, label);
               })}
@@ -331,14 +400,17 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
         {otherButtons.length > 0 && (
           <div className={`grid w-36 max-w-full grid-cols-3 gap-1 min-[540px]:w-44
             ${isArcade ? 'pointer-events-auto max-h-[max(7rem,calc(100dvh-14rem))] overflow-y-auto' : ''}`}>
-            {otherButtons.map((button) => renderButton(
-              button,
-              button.label.length === 1
-                ? `${defaultFaceStyle} justify-self-center`
-                : `${pillStyle} break-words px-1`,
-              undefined,
-              isArcade
-            ))}
+            {otherButtons.map((button) => {
+              const shortLabel = formatVirtualLabel(button.label);
+              return renderButton(
+                button,
+                typeof shortLabel !== 'string' || shortLabel.length === 1
+                  ? `${defaultFaceStyle} justify-self-center`
+                  : `${pillStyle} break-words px-1`,
+                shortLabel,
+                isArcade
+              );
+            })}
           </div>
         )}
       </div>

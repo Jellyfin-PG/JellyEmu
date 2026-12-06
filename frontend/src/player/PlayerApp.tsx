@@ -193,6 +193,27 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
     initialData.systemName?.toLowerCase().includes('pico')
   );
 
+  // Auto-pause active gameplay while a modal is open (unless already paused, Play!, or Netplay)
+  const modalPausedRef = useRef(false);
+  useEffect(() => {
+    if (isNetplayActive && modalPausedRef.current) {
+      modalPausedRef.current = false;
+      if (!isPaused) PlayerBridge.resume();
+      return;
+    }
+    if (anyModalOpen) {
+      if (engineReady && !isPlay && !isNetplayActive && !isPaused && !modalPausedRef.current) {
+        PlayerBridge.pause();
+        modalPausedRef.current = true;
+      }
+    } else if (modalPausedRef.current) {
+      modalPausedRef.current = false;
+      if (!isPaused && !isNetplayActive) {
+        PlayerBridge.resume();
+      }
+    }
+  }, [anyModalOpen, engineReady, isNetplayActive, isPaused, isPlay]);
+
   // Global hotkey listener for in-game shortcuts (registered once in capture phase so it stays ahead of RetroKit InputManager)
   const hotkeyCtxRef = useRef({
     isPlay,
