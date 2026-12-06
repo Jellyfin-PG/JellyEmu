@@ -76,12 +76,13 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       size="2xl"
+      placement="center"
       scrollBehavior="inside"
       backdrop="blur"
       classNames={{
-        base: 'bg-[#121216] border border-white/15 text-white',
-        header: 'border-b border-white/10 pb-3',
-        body: 'py-4'
+        base: 'bg-[#121216] border border-white/15 text-white rounded-2xl w-[calc(100vw-1rem)] sm:w-full max-w-2xl mx-2 sm:mx-auto max-h-[85dvh]',
+        header: 'border-b border-white/10 px-4 py-3 sm:px-6 sm:py-4',
+        body: 'p-4 sm:p-6'
       }}
     >
       <ModalContent>

@@ -935,9 +935,9 @@ export const InGameInputMapModal: React.FC<InGameInputMapModalProps> = ({
       placement="center"
       scrollBehavior="inside"
       classNames={{
-        base: 'bg-[#121216] border border-white/10 text-white shadow-2xl rounded-2xl max-w-3xl max-h-[90vh]',
-        header: 'border-b border-white/10 px-6 py-4 flex items-center justify-between',
-        body: 'p-6 flex flex-col gap-4',
+        base: 'bg-[#121216] border border-white/10 text-white shadow-2xl rounded-2xl w-[calc(100vw-1rem)] sm:w-full max-w-3xl mx-2 sm:mx-auto max-h-[88dvh]',
+        header: 'border-b border-white/10 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between',
+        body: 'p-4 sm:p-6 flex flex-col gap-4',
         closeButton: 'text-neutral-400 hover:text-white hover:bg-white/10 p-1.5 rounded-lg'
       }}
     >
