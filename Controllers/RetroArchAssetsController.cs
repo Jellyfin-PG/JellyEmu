@@ -290,30 +290,43 @@ namespace JellyEmu.Controllers
                 ? relative
                 : relative[..Math.Max(0, relative.Length - listing.Length)].TrimEnd('/');
 
-            var fullPath = Path.GetFullPath(Path.Combine(biosRoot, target.Replace('/', Path.DirectorySeparatorChar)));
-
-            // The path must be the BIOS root itself or live under it.
-            if (!string.Equals(fullPath, biosRoot, StringComparison.Ordinal) &&
-                !fullPath.StartsWith(biosRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            {
-                Logger.LogWarning("[JellyEmu/RetroArch] Rejected BIOS path traversal attempt: {Path}", path);
+            if (!Directory.Exists(biosRoot))
                 return NotFound();
+
+            var segments = string.IsNullOrEmpty(target)
+                ? Array.Empty<string>()
+                : target.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+            foreach (var seg in segments)
+            {
+                if (seg == "." || seg == ".." || seg.IndexOfAny(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }) >= 0)
+                {
+                    Logger.LogWarning("[JellyEmu/RetroArch] Rejected BIOS path traversal attempt: {Path}", path);
+                    return NotFound();
+                }
             }
 
             if (listing != null)
             {
-                if (!Directory.Exists(fullPath))
-                    return NotFound();
+                var currentDir = biosRoot;
+                foreach (var seg in segments)
+                {
+                    var nextDir = Directory.GetDirectories(currentDir)
+                        .FirstOrDefault(d => string.Equals(Path.GetFileName(d), seg, StringComparison.Ordinal));
+                    if (nextDir == null)
+                        return NotFound();
+                    currentDir = nextDir;
+                }
 
                 if (listing == ".index-dirs")
                 {
-                    var dirs = Directory.GetDirectories(fullPath)
+                    var dirs = Directory.GetDirectories(currentDir)
                         .Select(d => Path.GetFileName(d)!)
                         .OrderBy(d => d, StringComparer.OrdinalIgnoreCase);
                     return IndexResult(dirs);
                 }
 
-                var files = Directory.GetFiles(fullPath)
+                var files = Directory.GetFiles(currentDir)
                     .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase);
 
                 if (listing == ".index")
@@ -324,12 +337,28 @@ namespace JellyEmu.Controllers
                 return IndexResult(files.Select(f => $"{EntryDate(new[] { f })} 0 {Path.GetFileName(f)}"));
             }
 
-            if (!System.IO.File.Exists(fullPath))
+            if (segments.Length == 0)
+                return NotFound();
+
+            var parentDir = biosRoot;
+            for (var i = 0; i < segments.Length - 1; i++)
+            {
+                var nextDir = Directory.GetDirectories(parentDir)
+                    .FirstOrDefault(d => string.Equals(Path.GetFileName(d), segments[i], StringComparison.Ordinal));
+                if (nextDir == null)
+                    return NotFound();
+                parentDir = nextDir;
+            }
+
+            var fileName = segments[^1];
+            var resolvedFile = Directory.GetFiles(parentDir)
+                .FirstOrDefault(f => string.Equals(Path.GetFileName(f), fileName, StringComparison.Ordinal));
+            if (resolvedFile == null)
                 return NotFound();
 
             Logger.LogInformation("[JellyEmu/RetroArch] Serving BIOS file {Path}", relative);
-            var stream = System.IO.File.OpenRead(fullPath);
-            Response.Headers["Content-Disposition"] = $"attachment; filename=\"{Path.GetFileName(fullPath)}\"";
+            var stream = System.IO.File.OpenRead(resolvedFile);
+            Response.Headers["Content-Disposition"] = $"attachment; filename=\"{Path.GetFileName(resolvedFile)}\"";
             return File(stream, "application/octet-stream", enableRangeProcessing: true);
         }
 
