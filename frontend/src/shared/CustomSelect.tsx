@@ -41,6 +41,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [openUpwards, setOpenUpwards] = useState(Boolean(dropUp));
+  const [portalTarget, setPortalTarget] = useState<Element | null>(null);
   const [menuPos, setMenuPos] = useState<{ left: number; width: number; top?: number; bottom?: number }>({
     left: 0,
     width: 0
@@ -99,17 +100,32 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   const updatePosition = useCallback(() => {
     const el = triggerRef.current;
-    if (!el) return;
+    if (!el || typeof document === 'undefined') return;
+    const dialog = el.closest('[role="dialog"]');
+    const host = dialog || document.body;
+    setPortalTarget(host);
+
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
     const shouldOpenUp = dropUp !== undefined ? Boolean(dropUp) : spaceBelow < 220 && rect.top > 180;
     setOpenUpwards(shouldOpenUp);
-    setMenuPos({
-      left: rect.left,
-      width: rect.width,
-      top: shouldOpenUp ? undefined : rect.bottom + 6,
-      bottom: shouldOpenUp ? window.innerHeight - rect.top + 6 : undefined
-    });
+
+    if (dialog) {
+      const hostRect = dialog.getBoundingClientRect();
+      setMenuPos({
+        left: rect.left - hostRect.left,
+        width: rect.width,
+        top: shouldOpenUp ? undefined : rect.bottom - hostRect.top + 6,
+        bottom: shouldOpenUp ? hostRect.bottom - rect.top + 6 : undefined
+      });
+    } else {
+      setMenuPos({
+        left: rect.left,
+        width: rect.width,
+        top: shouldOpenUp ? undefined : rect.bottom + 6,
+        bottom: shouldOpenUp ? window.innerHeight - rect.top + 6 : undefined
+      });
+    }
   }, [dropUp]);
 
   // Close on outside click
@@ -206,18 +222,22 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         />
       </button>
 
-      {/* Dropdown Menu Popup (Portaled to body so parent Cards never clip it) */}
+      {/* Dropdown Menu Popup (Portaled into dialog or body so parent Cards never clip it and Modals don't dismiss) */}
       {typeof document !== 'undefined' &&
+        (portalTarget || document.body) &&
         createPortal(
           <AnimatePresence>
             {isOpen && (
               <motion.div
                 ref={menuRef}
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
                 initial={{ opacity: 0, y: openUpwards ? 4 : -4, scale: 0.99 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: openUpwards ? 4 : -4, scale: 0.99 }}
                 transition={{ duration: 0.12, ease: 'easeOut' }}
-                className="fixed z-[99999] rounded-xl bg-[#141418] border border-white/15 shadow-2xl overflow-hidden max-h-64 overflow-y-auto py-1.5"
+                className={`${portalTarget && portalTarget !== document.body ? 'absolute' : 'fixed'} z-[99999] rounded-xl bg-[#141418] border border-white/15 shadow-2xl overflow-hidden max-h-64 overflow-y-auto py-1.5`}
                 style={{
                   left: menuPos.left,
                   width: menuPos.width,
@@ -274,7 +294,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               </motion.div>
             )}
           </AnimatePresence>,
-          document.body
+          portalTarget || document.body
         )}
     </div>
   );

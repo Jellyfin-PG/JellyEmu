@@ -159,10 +159,17 @@ namespace JellyEmu.Controllers
             var safeCore = MapLegacyCore(resolvedCore);
             if (string.IsNullOrEmpty(safeCore)) safeCore = "mgba";
 
+            var coverUrl = item.HasImage(ImageType.Primary, 0)
+                ? ToAppUrl($"Items/{itemId}/Images/Primary?maxWidth=480&quality=90")
+                : string.Empty;
+            var mediaFormat = ResolveMediaFormat(platformTag, ext);
+
             var html = template.Render(new
             {
                 game_name = gameName,
                 game_name_js = JsEnc(item.Name),
+                cover_url = JsEnc(coverUrl),
+                media_format = JsEnc(mediaFormat),
                 base_url = JsEnc(GetPathBase()),
                 item_id = JsEnc(itemId),
                 user_id = JsEnc(userId),
@@ -203,6 +210,35 @@ namespace JellyEmu.Controllers
 
             ApplyCrossOriginIsolationHeaders();
             return Content(html, MediaTypeNames.Text.Html);
+        }
+
+        private static string ResolveMediaFormat(string? platformTag, string? ext)
+        {
+            var tag = (platformTag ?? string.Empty).Trim().ToLowerInvariant();
+            var e = (ext ?? string.Empty).Trim().ToLowerInvariant();
+
+            if (tag == "psp" || tag == "playstation portable")
+                return "umd";
+
+            if (tag is "playstation" or "playstation 2" or "ps2" or "sega saturn" or "sega cd" or "3do" or "pc-fx" or "dreamcast" or "gamecube" or "wii")
+                return "disc";
+
+            if ((tag == "turbografx-16" || tag == "pc engine") && (e == ".cue" || e == ".chd" || e == ".iso" || e == ".bin"))
+                return "disc";
+
+            if (tag is "game boy" or "game boy color" or "game boy advance" or "nintendo ds" or "nintendo 3ds" or "game gear" or "atari lynx" or "wonderswan" or "neogeo pocket")
+                return "handheld";
+
+            if (tag is "arcade" or "mame 2003")
+                return "arcade";
+
+            if (tag is "dos" or "commodore amiga" or "commodore 64" or "commodore 128" or "commodore pet" or "commodore plus/4" or "commodore vic-20")
+                return "diskette";
+
+            if (tag is "pico-8" or "flash" or "adobe flash")
+                return "web";
+
+            return "cartridge";
         }
 
         private static string JsEnc(string? value)

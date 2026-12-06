@@ -19,6 +19,8 @@
             itemId: "{{ item_id }}",
             userId: "{{ user_id }}",
             gameName: "{{ game_name_js }}",
+            coverUrl: "{{ cover_url }}",
+            mediaFormat: "{{ media_format }}",
             platformTag: "{{ platform_tag }}",
             systemName: "{{ platform_tag }}",
             core: "{{ core }}",
@@ -63,16 +65,46 @@
 </head>
 <body style="margin: 0; padding: 0; background-color: #000; overflow: hidden; width: 100vw; height: 100vh; position: fixed; inset: 0;">
     <!-- Loading Screen -->
-    <div id="je-loader">
-        <div class="je-loader-anim">
-            <div class="je-pulse-ring"></div>
-            <div class="je-pulse-ring"></div>
-            <div class="je-pulse-ring"></div>
-            <div class="je-spinner"></div>
+    <div id="je-loader" data-media-format="{{ media_format }}">
+        {{~ if cover_url != "" ~}}
+        <div id="je-loader-backdrop" style="background-image: url('{{ cover_url }}');"></div>
+        {{~ end ~}}
+
+        <div class="je-media-stage" data-format="{{ media_format }}">
+            <div class="je-media-shell">
+                {{~ if cover_url != "" ~}}
+                <img class="je-media-art" src="{{ cover_url }}" alt="{{ game_name }}" onerror="this.style.display='none'; var f=this.parentElement.querySelector('.je-media-fallback'); if(f) f.style.display='flex';" />
+                {{~ end ~}}
+                <div class="je-media-fallback"{{~ if cover_url != "" ~}} style="display:none"{{~ end ~}}>
+                    <span>{{ platform_tag }}</span>
+                </div>
+                <div class="je-media-sheen"></div>
+                <div class="je-media-hub"></div>
+            </div>
+            <div class="je-media-pins"></div>
+            <div class="je-media-led"></div>
         </div>
+
         <div id="je-loader-title">{{ game_name }}</div>
         <div id="je-loader-system">{{ platform_tag }}</div>
-        <div id="je-loader-status">Initializing RetroKit Engine…</div>
+        <div id="je-loader-status">Loading…</div>
+        <script>
+            (function() {
+                var fmt = "{{ media_format }}";
+                var el = document.getElementById('je-loader-status');
+                if (!el) return;
+                var msgs = {
+                    disc: 'Inserting disc…',
+                    umd: 'Sliding UMD into drive…',
+                    cartridge: 'Blowing dust off cartridge…',
+                    handheld: 'Snapping game pak into slot…',
+                    arcade: 'Inserting coin…',
+                    diskette: 'Inserting diskette into Drive A:…',
+                    web: 'Loading digital cart…'
+                };
+                el.textContent = msgs[fmt] || 'Initializing engine…';
+            })();
+        </script>
     </div>
 
     <!-- RetroKit Canvas Mount -->

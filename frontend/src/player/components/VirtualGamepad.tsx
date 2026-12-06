@@ -64,8 +64,10 @@ const pillStyle = 'rounded-full border border-white/25 bg-zinc-900/95 px-3 text-
 function PadSurface({ color }: { color: string }) {
   return (
     <>
-      <div aria-hidden="true" className={`absolute inset-y-0 left-1/3 right-1/3 -z-10 rounded-lg ${color}`} />
-      <div aria-hidden="true" className={`absolute inset-x-0 top-1/3 bottom-1/3 -z-10 rounded-lg ${color}`} />
+      <div aria-hidden="true" className={`absolute inset-y-0 left-1/3 right-1/3 -z-20 rounded-lg border border-white/30 shadow-md ${color}`} />
+      <div aria-hidden="true" className={`absolute inset-x-0 top-1/3 bottom-1/3 -z-20 rounded-lg border border-white/30 shadow-md ${color}`} />
+      <div aria-hidden="true" className={`absolute top-[1px] bottom-[1px] left-[calc(33.333%+1px)] right-[calc(33.333%+1px)] -z-10 rounded-[7px] ${color}`} />
+      <div aria-hidden="true" className={`absolute left-[1px] right-[1px] top-[calc(33.333%+1px)] bottom-[calc(33.333%+1px)] -z-10 rounded-[7px] ${color}`} />
     </>
   );
 }

@@ -207,6 +207,264 @@ canvas.ejs_canvas,
     height: 90px;
 }
 
+#je-loader-backdrop {
+    position: absolute;
+    inset: -10%;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.2;
+    filter: blur(48px) saturate(1.4);
+    pointer-events: none;
+    z-index: 0;
+}
+
+#je-loader > *:not(#je-loader-backdrop) {
+    position: relative;
+    z-index: 1;
+}
+
+.je-media-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.je-media-shell {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(145deg, #24242b, #121216);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.je-media-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.je-media-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.75);
+    background: radial-gradient(circle at 30% 30%, rgba(0, 164, 220, 0.35), rgba(18, 18, 24, 0.95));
+}
+
+.je-media-sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.18) 0%, transparent 45%, rgba(255, 255, 255, 0.06) 100%);
+}
+
+.je-media-hub,
+.je-media-pins,
+.je-media-led {
+    display: none;
+}
+
+/* Optical Disc (PS1, PS2, Saturn, Sega CD, 3DO, etc.) */
+.je-media-stage[data-format="disc"] .je-media-shell {
+    width: 152px;
+    height: 152px;
+    border-radius: 50%;
+    animation: je-disc-spin 4.5s linear infinite;
+}
+
+.je-media-stage[data-format="disc"] .je-media-sheen {
+    background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 255, 255, 0.22) 45deg, transparent 90deg, rgba(0, 164, 220, 0.18) 180deg, transparent 240deg, rgba(255, 255, 255, 0.18) 315deg, transparent 360deg);
+}
+
+.je-media-stage[data-format="disc"] .je-media-hub {
+    display: block;
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #0b0b0e 0 38%, rgba(225, 228, 236, 0.85) 40% 62%, rgba(255, 255, 255, 0.22) 64% 100%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.65);
+}
+
+/* UMD (PSP) */
+.je-media-stage[data-format="umd"] {
+    padding: 8px;
+    border-radius: 26px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05));
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.je-media-stage[data-format="umd"] .je-media-shell {
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    animation: je-disc-spin 4s linear infinite;
+}
+
+.je-media-stage[data-format="umd"] .je-media-hub {
+    display: block;
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #0b0b0e 0 42%, rgba(255, 255, 255, 0.8) 44% 100%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+/* Cartridge (NES, SNES, N64, Genesis, Atari, etc.) */
+.je-media-stage[data-format="cartridge"] {
+    animation: je-media-bob 2.4s ease-in-out infinite;
+}
+
+.je-media-stage[data-format="cartridge"] .je-media-shell {
+    width: 134px;
+    height: 148px;
+    border-radius: 14px 14px 6px 6px;
+    padding: 16px 12px 14px;
+    background: linear-gradient(180deg, #2d2f38 0%, #1b1c22 100%);
+}
+
+.je-media-stage[data-format="cartridge"] .je-media-art,
+.je-media-stage[data-format="cartridge"] .je-media-fallback {
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.je-media-stage[data-format="cartridge"] .je-media-pins {
+    display: block;
+    width: 96px;
+    height: 10px;
+    margin-top: -1px;
+    border-radius: 0 0 6px 6px;
+    background: repeating-linear-gradient(90deg, #d4a64a 0 5px, #1c1a14 5px 8px);
+    border: 1px solid rgba(212, 166, 74, 0.45);
+    border-top: none;
+}
+
+/* Handheld Cart / Game Pak (GB, GBC, GBA, DS, 3DS, Lynx, Game Gear) */
+.je-media-stage[data-format="handheld"] {
+    animation: je-media-bob 2.2s ease-in-out infinite;
+}
+
+.je-media-stage[data-format="handheld"] .je-media-shell {
+    width: 128px;
+    height: 128px;
+    border-radius: 14px 24px 10px 10px;
+    padding: 12px;
+    background: linear-gradient(160deg, #2b2d36, #16171c);
+}
+
+.je-media-stage[data-format="handheld"] .je-media-art,
+.je-media-stage[data-format="handheld"] .je-media-fallback {
+    border-radius: 8px;
+}
+
+.je-media-stage[data-format="handheld"] .je-media-led {
+    display: block;
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 10px #34d399;
+    animation: je-led-pulse 1.4s ease-in-out infinite;
+}
+
+/* Arcade Marquee / PCB */
+.je-media-stage[data-format="arcade"] .je-media-shell {
+    width: 184px;
+    height: 118px;
+    border-radius: 12px;
+    padding: 6px;
+    background: linear-gradient(180deg, #1b1d26, #0d0e13);
+    border: 2px solid rgba(0, 164, 220, 0.55);
+    box-shadow: 0 0 28px rgba(0, 164, 220, 0.25), 0 20px 50px rgba(0, 0, 0, 0.8);
+}
+
+.je-media-stage[data-format="arcade"] .je-media-art,
+.je-media-stage[data-format="arcade"] .je-media-fallback {
+    border-radius: 7px;
+}
+
+/* Floppy / Computer Diskette (DOS, Amiga, C64) */
+.je-media-stage[data-format="diskette"] {
+    animation: je-media-bob 2.4s ease-in-out infinite;
+}
+
+.je-media-stage[data-format="diskette"] .je-media-shell {
+    width: 136px;
+    height: 142px;
+    border-radius: 8px 18px 8px 8px;
+    padding: 26px 12px 12px;
+    background: linear-gradient(160deg, #232630, #12141a);
+}
+
+.je-media-stage[data-format="diskette"] .je-media-shell::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 28px;
+    width: 68px;
+    height: 22px;
+    border-radius: 0 0 6px 6px;
+    background: linear-gradient(180deg, #cbd5e1, #94a3b8);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-top: none;
+}
+
+.je-media-stage[data-format="diskette"] .je-media-art,
+.je-media-stage[data-format="diskette"] .je-media-fallback {
+    border-radius: 6px;
+}
+
+/* Digital / Fantasy Cart (PICO-8, Flash) */
+.je-media-stage[data-format="web"] .je-media-shell {
+    width: 140px;
+    height: 140px;
+    border-radius: 18px;
+    padding: 6px;
+    border: 1px solid rgba(168, 85, 247, 0.55);
+    box-shadow: 0 0 30px rgba(168, 85, 247, 0.25), 0 20px 50px rgba(0, 0, 0, 0.8);
+}
+
+.je-media-stage[data-format="web"] .je-media-art,
+.je-media-stage[data-format="web"] .je-media-fallback {
+    border-radius: 12px;
+}
+
+@keyframes je-disc-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes je-media-bob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+}
+
+@keyframes je-led-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
 /* Shared Dock Styles */
 .je-bar {
     position: fixed;
