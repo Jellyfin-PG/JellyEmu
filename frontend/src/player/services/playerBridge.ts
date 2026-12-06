@@ -316,7 +316,19 @@ export class PlayerBridge {
           );
 
           if (dl.ok && dl.buffer) {
-            if (statusEl) statusEl.textContent = 'Booting RetroKit Engine…';
+            if (statusEl) {
+              const fmt = (config as any).mediaFormat || (window as any).__JELLYEMU_PLAYER_DATA__?.mediaFormat || '';
+              const bootMsgs: Record<string, string> = {
+                disc: 'Spinning up optical drive…',
+                umd: 'Reading UMD sectors…',
+                cartridge: 'Reading cartridge ROM banks…',
+                handheld: 'Powering on handheld LCD…',
+                arcade: 'Booting arcade PCB…',
+                diskette: 'Loading diskette into RAM…',
+                web: 'Starting virtual runtime…'
+              };
+              statusEl.textContent = bootMsgs[fmt] || 'Booting RetroKit Engine…';
+            }
             const disp = dl.contentDisposition;
             const dispMatch = disp.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
             const hdrName = dl.romName;
@@ -954,18 +966,30 @@ export class PlayerBridge {
   }
 
   // Saves & States
-  public static async checkSlotSave(itemId: string, userId: string, slot: number): Promise<boolean> {
+  public static async getSlotSaveInfo(
+    itemId: string,
+    userId: string,
+    slot: number
+  ): Promise<{ hasSave: boolean; timestamp?: string }> {
     try {
       const resp = await fetch(this.getUrl(`/jellyemu/save/exists/${itemId}/${userId}?slot=${slot}`), {
         headers: this.getAuthHeaders(),
         cache: 'no-store'
       });
-      if (!resp.ok) return false;
+      if (!resp.ok) return { hasSave: false };
       const data = await resp.json();
-      return Boolean(data?.exists);
+      return {
+        hasSave: Boolean(data?.exists),
+        timestamp: typeof data?.lastModified === 'string' ? data.lastModified : undefined
+      };
     } catch {
-      return false;
+      return { hasSave: false };
     }
+  }
+
+  public static async checkSlotSave(itemId: string, userId: string, slot: number): Promise<boolean> {
+    const info = await this.getSlotSaveInfo(itemId, userId, slot);
+    return info.hasSave;
   }
 
   public static async getSlotScreenshot(itemId: string, userId: string, slot: number): Promise<string | null> {

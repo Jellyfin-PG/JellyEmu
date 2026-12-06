@@ -95,7 +95,7 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-white truncate">
-                    RetroAchievements{state.gameName ? ` — ${state.gameName}` : ''}
+                    {state.gameName || 'Achievements'}
                   </div>
                   <div className="text-[11px] text-neutral-400 flex items-center gap-2">
                     <span>

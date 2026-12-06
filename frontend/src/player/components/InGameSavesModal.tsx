@@ -46,16 +46,54 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
   const stateFileInputRef = useRef<HTMLInputElement>(null);
   const sramFileInputRef = useRef<HTMLInputElement>(null);
 
+  const formatSaveTimestamp = (iso?: string): { label: string; title?: string } => {
+    if (!iso) return { label: 'Saved State Available' };
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return { label: 'Saved State Available' };
+
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const title = date.toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    });
+
+    if (diffMs >= 0 && diffMs < 60_000) return { label: 'Just now', title };
+    if (diffMs >= 0 && diffMs < 3_600_000) {
+      const mins = Math.floor(diffMs / 60_000);
+      return { label: `${mins}m ago`, title };
+    }
+
+    const timeStr = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const dayDiff = Math.round((startOfToday - startOfDate) / 86_400_000);
+
+    if (dayDiff === 0) return { label: `Today, ${timeStr}`, title };
+    if (dayDiff === 1) return { label: `Yesterday, ${timeStr}`, title };
+    if (dayDiff > 1 && dayDiff < 7) {
+      const weekday = date.toLocaleDateString(undefined, { weekday: 'short' });
+      return { label: `${weekday}, ${timeStr}`, title };
+    }
+
+    const dateStr = date.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+    });
+    return { label: `${dateStr} · ${timeStr}`, title };
+  };
+
   const fetchSlotData = useCallback(async () => {
     if (!itemId || !userId) return;
     const updated = await Promise.all(
       [1, 2, 3, 4, 5].map(async (slot) => {
-        const hasSave = await PlayerBridge.checkSlotSave(itemId, userId, slot);
+        const { hasSave, timestamp } = await PlayerBridge.getSlotSaveInfo(itemId, userId, slot);
         let screenshotUrl: string | undefined;
         if (hasSave) {
           screenshotUrl = (await PlayerBridge.getSlotScreenshot(itemId, userId, slot)) || undefined;
         }
-        return { slot, hasSave, screenshotUrl };
+        return { slot, hasSave, timestamp, screenshotUrl };
       })
     );
     setSlots(updated);
@@ -190,12 +228,14 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
 
                   {/* Slot Cards */}
                   <div className="flex flex-col gap-2.5">
-                    {slots.map(({ slot, hasSave, screenshotUrl }) => (
+                    {slots.map(({ slot, hasSave, timestamp, screenshotUrl }) => {
+                      const timeDisplay = hasSave ? formatSaveTimestamp(timestamp) : null;
+                      return (
                       <div
                         key={slot}
-                        className="flex items-center justify-between p-3.5 rounded-xl bg-[#16161a] border border-white/10 hover:border-white/20 transition-all"
+                        className="flex items-center justify-between gap-2 p-3 sm:p-3.5 rounded-xl bg-[#16161a] border border-white/10 hover:border-white/20 transition-all"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           {/* Screenshot Thumbnail */}
                           <div className="w-14 h-10 rounded-lg bg-[#121216] border border-white/10 overflow-hidden flex items-center justify-center flex-shrink-0">
                             {screenshotUrl ? (
@@ -209,23 +249,28 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
                             )}
                           </div>
 
-                          <div className="flex flex-col">
+                          <div className="flex flex-col min-w-0">
                             <span className="text-xs font-semibold text-white">
                               Slot {slot}
                             </span>
-                            <span className="text-[11px] text-neutral-400">
-                              {hasSave ? 'Saved State Available' : 'Empty Slot'}
+                            <span
+                              title={timeDisplay?.title}
+                              className={`text-[11px] truncate ${
+                                hasSave ? 'text-neutral-300' : 'text-neutral-500'
+                              }`}
+                            >
+                              {hasSave ? timeDisplay?.label : 'Empty Slot'}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                           <Button
                             size="sm"
                             variant="flat"
                             isLoading={savingSlot === slot}
                             onPress={() => handleSaveState(slot)}
-                            className="h-7 px-3 text-xs bg-white/10 hover:bg-white/20 text-white border border-white/10 rounded-lg"
+                            className="h-7 px-2.5 sm:px-3 text-xs bg-white/10 hover:bg-white/20 text-white border border-white/10 rounded-lg"
                           >
                             Save
                           </Button>
@@ -235,13 +280,14 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
                             isDisabled={!hasSave}
                             isLoading={loadingSlot === slot}
                             onPress={() => handleLoadState(slot)}
-                            className="h-7 px-3 text-xs bg-white text-black hover:bg-neutral-200 font-medium rounded-lg disabled:opacity-30"
+                            className="h-7 px-2.5 sm:px-3 text-xs bg-white text-black hover:bg-neutral-200 font-medium rounded-lg disabled:opacity-30"
                           >
                             Load
                           </Button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Local Save State Section */}
