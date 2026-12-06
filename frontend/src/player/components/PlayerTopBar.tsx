@@ -40,15 +40,15 @@ export const PlayerTopBar: React.FC<PlayerTopBarProps> = ({
       }`}
     >
       {/* Title & Platform Tag */}
-      <div className="flex items-center gap-2.5 sm:gap-3">
-        <h1 className="text-sm font-semibold text-white tracking-wide truncate max-w-[200px] sm:max-w-md">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2">
+        <h1 className="text-sm font-semibold text-white tracking-wide truncate">
           {title}
         </h1>
         {systemName && (
           <Chip
             size="sm"
             variant="flat"
-            className="bg-white/10 text-neutral-300 text-[10px] font-medium tracking-wider uppercase border border-white/10"
+            className="bg-white/10 text-neutral-300 text-[10px] font-medium tracking-wider uppercase border border-white/10 shrink-0"
           >
             {systemName}
           </Chip>
@@ -56,7 +56,7 @@ export const PlayerTopBar: React.FC<PlayerTopBarProps> = ({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         {/* Netplay Live Pill */}
         {!isPlay && !isPico8 && isNetplayActive && (
           <Button
@@ -79,7 +79,7 @@ export const PlayerTopBar: React.FC<PlayerTopBarProps> = ({
             isDisabled={!isVrSupported}
             title={isVrSupported ? 'Enter VR Mode' : 'VR Not Supported / No Device Detected'}
             onPress={() => PlayerBridge.enterVR()}
-            className={`w-8 h-8 min-w-8 border transition-all ${
+            className={`hidden sm:inline-flex w-8 h-8 min-w-8 border transition-all ${
               isVrSupported
                 ? 'bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border-white/10'
                 : 'bg-white/[0.02] text-neutral-600 border-white/5 opacity-40 cursor-not-allowed'
@@ -98,7 +98,7 @@ export const PlayerTopBar: React.FC<PlayerTopBarProps> = ({
             isDisabled={!isArSupported}
             title={isArSupported ? 'Enter AR Mode' : 'AR Not Supported / No Device Detected'}
             onPress={() => PlayerBridge.enterAR()}
-            className={`w-8 h-8 min-w-8 border transition-all ${
+            className={`hidden sm:inline-flex w-8 h-8 min-w-8 border transition-all ${
               isArSupported
                 ? 'bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border-white/10'
                 : 'bg-white/[0.02] text-neutral-600 border-white/5 opacity-40 cursor-not-allowed'
@@ -113,11 +113,12 @@ export const PlayerTopBar: React.FC<PlayerTopBarProps> = ({
           size="sm"
           variant="flat"
           title="Exit Emulation"
+          aria-label="Exit Emulation"
           onPress={() => PlayerBridge.exit()}
-          className="h-8 px-3 text-xs bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors font-medium"
-          startContent={<ArrowLeft className="w-3.5 h-3.5" />}
+          className="h-8 w-8 sm:w-auto min-w-8 px-0 sm:px-3 text-xs bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors font-medium"
         >
-          Exit
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden sm:inline">Exit</span>
         </Button>
       </div>
     </header>
