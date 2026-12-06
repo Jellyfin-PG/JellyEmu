@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 import { PlayerBridge } from '../services/playerBridge';
-
-const neutral = { x: 0, y: 0 };
 
 export function VirtualStick({ side, label, onMove }: {
   side: 'left' | 'right';
@@ -9,7 +7,13 @@ export function VirtualStick({ side, label, onMove }: {
   onMove?: (x: number, y: number) => void;
 }) {
   const pointer = useRef<number | null>(null);
-  const [position, setPosition] = useState(neutral);
+  const knobRef = useRef<HTMLSpanElement | null>(null);
+
+  const setKnobOffset = useCallback((x: number, y: number) => {
+    if (knobRef.current) {
+      knobRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+  }, []);
 
   const send = useCallback((x: number, y: number) => {
     if (onMove) onMove(x, y);
@@ -21,7 +25,7 @@ export function VirtualStick({ side, label, onMove }: {
       if (pointer.current === null) return;
       pointer.current = null;
       send(0, 0);
-      setPosition(neutral);
+      setKnobOffset(0, 0);
     };
     const onVisibilityChange = () => {
       if (document.hidden) reset();
@@ -33,7 +37,7 @@ export function VirtualStick({ side, label, onMove }: {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reset();
     };
-  }, [send]);
+  }, [send, setKnobOffset]);
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== event.pointerId) return;
@@ -45,14 +49,14 @@ export function VirtualStick({ side, label, onMove }: {
     const scale = distance < 0.12 ? 0 : 1 / Math.max(1, distance);
     send(x * scale, y * scale);
     const travel = bounds.width / 4 - 2;
-    setPosition({ x: x * scale * travel, y: y * scale * travel });
+    setKnobOffset(x * scale * travel, y * scale * travel);
   };
 
   const release = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== pointer.current) return;
     pointer.current = null;
     send(0, 0);
-    setPosition(neutral);
+    setKnobOffset(0, 0);
   };
 
   return (
@@ -74,10 +78,10 @@ export function VirtualStick({ side, label, onMove }: {
       onLostPointerCapture={release}
     >
       <span
+        ref={knobRef}
         aria-hidden="true"
         className="pointer-events-none grid size-9 place-items-center rounded-full border border-white/40
-          bg-zinc-700 text-[10px] font-semibold text-white/80 shadow"
-        style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
+          bg-zinc-700 text-[10px] font-semibold text-white/80 shadow will-change-transform"
       >
         {label ? '↕' : side === 'left' ? 'L' : 'R'}
       </span>
