@@ -202,28 +202,26 @@ export function usePlayerHUD(_autoHideMs: number = 3000) {
   }, [volume]);
 
   const togglePause = useCallback(() => {
-    setIsPaused(prev => {
-      const next = !prev;
-      if (next) {
-        PlayerBridge.pause();
-        PlayerBridge.notify({
-          message: 'Emulation Paused',
-          subtext: 'Press Space to resume',
-          icon: 'pause',
-          variant: 'warning'
-        });
-      } else {
-        PlayerBridge.resume();
-        PlayerBridge.notify({
-          message: 'Emulation Resumed',
-          subtext: 'Gameplay active',
-          icon: 'play',
-          variant: 'success'
-        });
-      }
-      return next;
-    });
-  }, []);
+    const next = !isPaused;
+    setIsPaused(next);
+    if (next) {
+      PlayerBridge.pause();
+      PlayerBridge.notify({
+        message: 'Emulation Paused',
+        subtext: 'Press Space to resume',
+        icon: 'pause',
+        variant: 'warning'
+      });
+    } else {
+      PlayerBridge.resume();
+      PlayerBridge.notify({
+        message: 'Emulation Resumed',
+        subtext: 'Gameplay active',
+        icon: 'play',
+        variant: 'success'
+      });
+    }
+  }, [isPaused]);
 
   const toggleFastForward = useCallback(() => {
     setIsFastForward(prev => {

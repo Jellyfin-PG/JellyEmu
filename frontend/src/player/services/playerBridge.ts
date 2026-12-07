@@ -1,4 +1,5 @@
 import { CoreRegistry, RetroKit, StandardAxis, StandardButton } from '@grimmdev/retrokit';
+import { installGamepadNormalizer } from './gamepadNormalizer';
 import {
   PlayerInitialData,
   CheatItem,
@@ -37,6 +38,7 @@ export class PlayerBridge {
 
   public static init(config: PlayerInitialData) {
     this.config = config;
+    installGamepadNormalizer();
     if (config.activeSlot && config.activeSlot > 0) {
       this._activeSlot = config.activeSlot;
     }
