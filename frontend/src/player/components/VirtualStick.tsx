@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 import { PlayerBridge } from '../services/playerBridge';
-
-const noOtherButtons = new Set<number>();
+import { VirtualButtonSequencer } from '../services/virtualButtonSequencer';
 
 export function VirtualStick({ side, clickId, label: customLabel, onMove }: { side: 'left' | 'right'; clickId?: number; label?: string; onMove?: (x: number, y: number) => void }) {
   const pointer = useRef<number | null>(null);
   const centerTap = useRef(false);
-  const releaseClick = useRef<number | null>(null);
+  const clicks = useRef<VirtualButtonSequencer | null>(null);
+  if (!clicks.current) {
+    clicks.current = new VirtualButtonSequencer((id, pressed, held) => PlayerBridge.sendVirtualInput(id, pressed, held));
+  }
   const knobRef = useRef<HTMLSpanElement | null>(null);
   const clickLabel = side === 'left' ? 'L3' : 'R3';
   const label = customLabel ?? (side === 'left' ? 'Left analog stick' : 'Right analog stick');
@@ -29,11 +31,7 @@ export function VirtualStick({ side, clickId, label: customLabel, onMove }: { si
   useEffect(() => {
     const release = () => {
       reset();
-      if (releaseClick.current !== null && clickId !== undefined) {
-        window.clearTimeout(releaseClick.current);
-        releaseClick.current = null;
-        PlayerBridge.sendVirtualInput(clickId, false, noOtherButtons);
-      }
+      clicks.current?.releaseAll();
     };
     const onVisibilityChange = () => {
       if (document.hidden) release();
@@ -45,7 +43,7 @@ export function VirtualStick({ side, clickId, label: customLabel, onMove }: { si
       document.removeEventListener('visibilitychange', onVisibilityChange);
       release();
     };
-  }, [reset, clickId]);
+  }, [reset]);
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== event.pointerId) return;
@@ -67,13 +65,8 @@ export function VirtualStick({ side, clickId, label: customLabel, onMove }: { si
     const click = event.type === 'pointerup' && centerTap.current;
     reset();
     if (click && clickId !== undefined) {
-      if (releaseClick.current !== null) window.clearTimeout(releaseClick.current);
-      PlayerBridge.sendVirtualInput(clickId, true, noOtherButtons);
-      // The core polls inputs on video frames, so keep a tap active across frames.
-      releaseClick.current = window.setTimeout(() => {
-        PlayerBridge.sendVirtualInput(clickId, false, noOtherButtons);
-        releaseClick.current = null;
-      }, 64);
+      clicks.current?.set(clickId, true);
+      clicks.current?.set(clickId, false);
     }
   };
 
