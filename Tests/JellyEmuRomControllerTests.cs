@@ -26,7 +26,7 @@ namespace JellyEmu.Tests
             var (controller, libraryManagerMock, tempDir) = CreateController();
             try
             {
-                var path = Path.Combine(tempDir, "game.chd");
+                var path = Path.Join(tempDir, "game.chd");
                 await File.WriteAllTextAsync(path, "first");
                 var itemId = Guid.NewGuid();
                 var item = RomItem(path);
