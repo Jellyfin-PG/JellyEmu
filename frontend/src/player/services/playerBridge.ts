@@ -13,6 +13,7 @@ import { RetroAchievementsService, PlayerAchievementItem } from './retroAchievem
 import { ClipRecorder, ClipQualityPreset } from './clipRecorder';
 import { downloadRomWithProgress, mapWithConcurrency } from './romDownloader';
 import { downloadProgress, startStartupProgress } from './loadingProgress';
+import { aggregateProgress, readResponseWithProgress } from './streamProgress';
 
 export class PlayerBridge {
   private static emu: RetroKit | null = null;
@@ -270,6 +271,20 @@ export class PlayerBridge {
         );
       }
     } else {
+      const transfer = document.getElementById('je-loader-transfer');
+      const details = document.getElementById('je-loader-transfer-details');
+      const bar = transfer?.querySelector<HTMLProgressElement>('progress');
+      const started = performance.now();
+      const showProgress = (loaded: number, total: number) => {
+        if (bar) {
+          if (total > 0) { bar.max = total; bar.value = Math.min(loaded, total); }
+          else bar.removeAttribute('value');
+        }
+        if (details) details.textContent = downloadProgress(loaded, total, (performance.now() - started) / 1000);
+      };
+      let report = aggregateProgress([{ key: 'primary', size: 0 }], showProgress);
+      if (transfer) transfer.hidden = false;
+      showProgress(0, 0);
       // Fetch multi-file / folder manifest if applicable
       if (config.hasAdditionalFiles && config.itemId) {
         try {
@@ -279,17 +294,23 @@ export class PlayerBridge {
           });
           if (filesResp.ok) {
             const manifest = await filesResp.json();
-            const fileList: Array<{ name: string; url: string }> = Array.isArray(manifest?.files) ? manifest.files : [];
+            const fileList: Array<{ name: string; url: string; size?: number }> = Array.isArray(manifest?.files) ? manifest.files : [];
             if (manifest?.primaryFile && manifest?.primaryUrl) {
               primaryRomUrl = this.getUrl(manifest.primaryUrl);
               resolvedFileName = manifest.primaryFile;
             }
             const companions = fileList.filter((f) => f.name && f.name !== resolvedFileName && f.url);
             if (companions.length > 0) {
+              const primarySize = fileList.find((file) => file.name === resolvedFileName)?.size ?? 0;
+              report = aggregateProgress([
+                { key: 'primary', size: primarySize },
+                ...companions.map((file) => ({ key: `companion:${file.name}`, size: file.size ?? 0 }))
+              ], showProgress);
               const loaded = await mapWithConcurrency(companions, 4, async (f) => {
                 const r = await fetch(this.getUrl(f.url), { headers: this.getAuthHeaders() });
                 if (!r.ok) return null;
-                return { name: f.name, data: new Uint8Array(await r.arrayBuffer()) };
+                const bytes = await readResponseWithProgress(r, (loaded, total) => report(`companion:${f.name}`, loaded, total));
+                return { name: f.name, data: new Uint8Array(bytes) };
               });
               additionalFiles = loaded.filter((x): x is { name: string; data: Uint8Array } => x !== null);
             }
@@ -302,21 +323,10 @@ export class PlayerBridge {
       if (primaryRomUrl) {
         try {
           const statusEl = document.getElementById('je-loader-status');
-          const transfer = document.getElementById('je-loader-transfer');
-          const details = document.getElementById('je-loader-transfer-details');
-          const bar = transfer?.querySelector<HTMLProgressElement>('progress');
-          const started = performance.now();
-          if (transfer) transfer.hidden = false;
           const dl = await downloadRomWithProgress(
             this.getUrl(primaryRomUrl),
             this.getAuthHeaders(),
-            (loaded, total) => {
-              if (bar) {
-                if (total > 0) { bar.max = total; bar.value = Math.min(loaded, total); }
-                else bar.removeAttribute('value');
-              }
-              if (details) details.textContent = downloadProgress(loaded, total, (performance.now() - started) / 1000);
-            }
+            (loaded, total) => report('primary', loaded, total)
           );
 
           if (dl.ok && dl.buffer) {
