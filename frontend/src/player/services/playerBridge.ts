@@ -1,4 +1,4 @@
-import { RetroKit, StandardAxis, StandardButton } from '@grimmdev/retrokit';
+import { CoreRegistry, RetroKit, StandardAxis, StandardButton } from '@grimmdev/retrokit';
 import {
   PlayerInitialData,
   CheatItem,
@@ -135,7 +135,7 @@ export class PlayerBridge {
       assetPaths,
       fetchHeaders: this.getAuthHeaders(),
       debug: this.isDebugEnabled(),
-      useWorker: true
+      useWorker: !CoreRegistry.getCore(coreLower)?.needsThreads
     });
     if (this.emu.achievements) {
       (this.emu.achievements as any)._defaultApi = this.getUrl('/jellyemu/retroachievements/dorequest.php');
