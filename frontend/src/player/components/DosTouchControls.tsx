@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { InputButtonDefinition } from '../../types/player';
 import { PlayerBridge } from '../services/playerBridge';
 import { VirtualStick } from './VirtualStick';
+import { useGamepadLayout } from '../hooks/useGamepadLayout';
 
 type DosKey = { label: string; key: string; code: string; keyCode: number };
 
@@ -31,7 +32,7 @@ const keyValue = (key: DosKey, shifted: boolean) => shifted && key.key.length ==
   ? shiftedKeys.get(key.key) ?? key.key.toUpperCase() : key.key;
 const quickKeys = [escape, enter, space, ...arrows];
 const mouseMask = [1, 0, 2];
-const overlay = 'pointer-events-none fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))] z-30 mx-auto flex max-w-lg flex-col items-stretch gap-1';
+const overlay = 'je-generic-gamepad pointer-events-none fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-30 mx-auto flex max-w-lg flex-col items-stretch gap-1';
 const control = 'pointer-events-auto min-h-11 min-w-11 rounded-lg border border-white/25 bg-zinc-900 px-3 text-xs font-semibold text-white active:bg-zinc-600';
 
 const canvas = () => document.querySelector<HTMLCanvasElement>('canvas[data-retrokit-canvas]');
@@ -73,6 +74,7 @@ function sendMouse(type: string, button: number, buttons: number, dx = 0, dy = 0
 }
 
 export function DosTouchControls({ buttons, lefty }: { buttons: InputButtonDefinition[]; lefty: boolean }) {
+  const gamepad = useGamepadLayout();
   const [mode, setMode] = useState<'mouse' | 'keyboard' | 'gamepad'>('mouse');
   const [shifted, setShifted] = useState(false);
   const [functionKeys, setFunctionKeys] = useState(false);
@@ -185,7 +187,7 @@ export function DosTouchControls({ buttons, lefty }: { buttons: InputButtonDefin
     );
     const actions = [0, 8, 1, 9, 10, 11].flatMap((id) => buttons.find((button) => button.id === id) ?? []);
     return (
-      <div role="group" aria-label="DOS gamepad" className={overlay}>
+      <div ref={gamepad} role="group" aria-label="DOS gamepad" className={overlay}>
         <div className={`flex items-end justify-between gap-2 ${lefty ? 'flex-row-reverse' : ''}`}>
           <VirtualStick side="left" />
           <div className="grid grid-cols-2 gap-1">
@@ -201,7 +203,7 @@ export function DosTouchControls({ buttons, lefty }: { buttons: InputButtonDefin
   }
 
   return (
-    <div role="group" aria-label="DOS touch controls" className={overlay}>
+    <div ref={gamepad} role="group" aria-label="DOS touch controls" className={overlay}>
       {mode === 'mouse' && (
         <div className={`flex items-stretch gap-2 ${lefty ? 'flex-row-reverse' : ''}`}>
           <div role="group" aria-label="Mouse trackpad"
