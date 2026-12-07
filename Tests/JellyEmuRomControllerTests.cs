@@ -20,6 +20,35 @@ namespace JellyEmu.Tests
 {
     public class JellyEmuRomControllerTests
     {
+        [Fact]
+        public async Task Rom_CacheVersion_ChangesWhenFileChanges()
+        {
+            var (controller, libraryManagerMock, tempDir) = CreateController();
+            try
+            {
+                var path = Path.Combine(tempDir, "game.chd");
+                await File.WriteAllTextAsync(path, "first");
+                var itemId = Guid.NewGuid();
+                var item = RomItem(path);
+                libraryManagerMock.Setup(l => l.GetItemById(itemId)).Returns(item.Object);
+                controller.Request.Method = "HEAD";
+
+                Assert.IsType<OkResult>(await controller.Rom(itemId.ToString("N"), cacheVersion: true));
+                var first = controller.Response.Headers["X-Rom-Version"].ToString();
+                Assert.NotEmpty(first);
+                Assert.Equal("5", controller.Response.Headers["X-Rom-Size"].ToString());
+                Assert.False(controller.Response.Headers.ContainsKey("X-Rom-Hash"));
+
+                await File.WriteAllTextAsync(path, "changed file");
+                Assert.IsType<OkResult>(await controller.Rom(itemId.ToString("N"), cacheVersion: true));
+                Assert.NotEqual(first, controller.Response.Headers["X-Rom-Version"].ToString());
+            }
+            finally
+            {
+                Directory.Delete(tempDir, true);
+            }
+        }
+
         private static (JellyEmuRomController controller, Mock<ILibraryManager> libraryManagerMock, string tempDir) CreateController()
         {
             var tempDir = Path.Combine(Path.GetTempPath(), "je_test_" + Guid.NewGuid().ToString("N"));
@@ -350,6 +379,14 @@ namespace JellyEmu.Tests
                 var fileResult = Assert.IsType<FileStreamResult>(
                     controller.GetRomCompanionFile(itemIdStr, "Disc%201/Track%2001%20%5BRev%20A%5D.bin", TestUser.Id.ToString("N")));
                 fileResult.FileStream.Dispose();
+                controller.Request.Method = "HEAD";
+                Assert.IsType<OkResult>(controller.GetRomCompanionFile(itemIdStr, "Disc%201/Track%2001%20%5BRev%20A%5D.bin", TestUser.Id.ToString("N"), cacheVersion: true));
+                var version = controller.Response.Headers["X-Rom-Version"].ToString();
+                Assert.Equal("2", controller.Response.Headers["X-Rom-Size"].ToString());
+                await File.WriteAllBytesAsync(binPath, new byte[] { 0xAA, 0xBB, 0xCC });
+                Assert.IsType<OkResult>(controller.GetRomCompanionFile(itemIdStr, "Disc%201/Track%2001%20%5BRev%20A%5D.bin", TestUser.Id.ToString("N"), cacheVersion: true));
+                Assert.NotEqual(version, controller.Response.Headers["X-Rom-Version"].ToString());
+                Assert.IsType<NotFoundResult>(controller.GetRomCompanionFile(itemIdStr, "../outside.bin", TestUser.Id.ToString("N"), cacheVersion: true));
             }
             finally
             {
