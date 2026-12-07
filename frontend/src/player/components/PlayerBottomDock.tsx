@@ -31,6 +31,7 @@ import {
   Minimize2,
   ChevronDown,
   ChevronUp,
+  ArrowLeft,
   Trophy,
   MoreHorizontal
 } from 'lucide-react';
@@ -195,6 +196,11 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
       >
         {/* Mobile Portrait Compact Primary Pill + More Grid */}
         <div className="flex sm:hidden items-center gap-1.5 p-1.5 rounded-2xl bg-black/90 backdrop-blur-md border border-white/10 shadow-2xl text-white">
+          <Tooltip content="Back to Jellyfin" placement="top">
+            <Button isIconOnly size="sm" variant="light" aria-label="Back to Jellyfin" onPress={() => PlayerBridge.exit()} className="w-9 h-9 min-w-9 shrink-0 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl">
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+          </Tooltip>
           <Button
             isIconOnly
             size="sm"
@@ -440,6 +446,11 @@ export const PlayerBottomDock: React.FC<PlayerBottomDockProps> = ({
 
         {/* Desktop Full Dock */}
         <div className="hidden sm:flex items-center gap-1.5 p-1.5 rounded-2xl bg-black/90 backdrop-blur-md border border-white/10 shadow-2xl text-white">
+          <Tooltip content="Back to Jellyfin" placement="top">
+            <Button isIconOnly size="sm" variant="light" aria-label="Back to Jellyfin" onPress={() => PlayerBridge.exit()} className="w-9 h-9 min-w-9 shrink-0 text-neutral-300 hover:text-white hover:bg-white/10 rounded-xl">
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+          </Tooltip>
           {/* Play / Pause Toggle */}
           <Tooltip content={isPaused ? 'Resume' : 'Pause'} placement="top">
             <Button

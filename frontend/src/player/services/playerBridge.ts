@@ -722,10 +722,10 @@ export class PlayerBridge {
     }
     if (window.opener) {
       window.close();
-    } else if (window.history.length > 1) {
-      window.history.back();
-    } else {
+    } else if (window.parent !== window) {
       window.parent.postMessage('close-jellyemu', '*');
+    } else {
+      window.location.assign(this.getUrl('/web/#/home'));
     }
   }
 

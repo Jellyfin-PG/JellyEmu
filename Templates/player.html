@@ -66,6 +66,7 @@
 <body style="margin: 0; padding: 0; background-color: #000; overflow: hidden; width: 100vw; height: 100vh; position: fixed; inset: 0;">
     <!-- Loading Screen -->
     <div id="je-loader" data-media-format="{{ media_format }}">
+        <a class="je-loader-back" href="{{ base_url }}/web/#/home" aria-label="Back to Jellyfin" title="Back to Jellyfin"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></a>
         {{~ if cover_url != "" ~}}
         <div id="je-loader-backdrop" style="background-image: url('{{ cover_url }}');"></div>
         {{~ end ~}}
