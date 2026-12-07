@@ -12,6 +12,7 @@ import { romCache } from './romCache';
 import { RetroAchievementsService, PlayerAchievementItem } from './retroAchievementsService';
 import { ClipRecorder, ClipQualityPreset } from './clipRecorder';
 import { downloadRomWithProgress, mapWithConcurrency } from './romDownloader';
+import { downloadProgress, startStartupProgress } from './loadingProgress';
 
 export class PlayerBridge {
   private static emu: RetroKit | null = null;
@@ -301,18 +302,20 @@ export class PlayerBridge {
       if (primaryRomUrl) {
         try {
           const statusEl = document.getElementById('je-loader-status');
-          const fmtMb = (b: number) => `${(b / (1024 * 1024)).toFixed(1)} MB`;
+          const transfer = document.getElementById('je-loader-transfer');
+          const details = document.getElementById('je-loader-transfer-details');
+          const bar = transfer?.querySelector<HTMLProgressElement>('progress');
+          const started = performance.now();
+          if (transfer) transfer.hidden = false;
           const dl = await downloadRomWithProgress(
             this.getUrl(primaryRomUrl),
             this.getAuthHeaders(),
             (loaded, total) => {
-              if (!statusEl) return;
-              if (total > 0) {
-                const pct = Math.min(100, Math.round((loaded / total) * 100));
-                statusEl.textContent = `Downloading ROM… ${pct}% (${fmtMb(loaded)} / ${fmtMb(total)})`;
-              } else if (loaded > 0) {
-                statusEl.textContent = `Downloading ROM… ${fmtMb(loaded)}`;
+              if (bar) {
+                if (total > 0) { bar.max = total; bar.value = Math.min(loaded, total); }
+                else bar.removeAttribute('value');
               }
+              if (details) details.textContent = downloadProgress(loaded, total, (performance.now() - started) / 1000);
             }
           );
 
@@ -422,18 +425,27 @@ export class PlayerBridge {
     }
 
     // Load Game via RetroKit
-    await this.emu.load(romInput, {
-      core: config.core,
-      system: config.platformTag,
-      platformTag: config.platformTag,
-      preserveCanvas: config.inputScheme?.id === 'dos' ? true : undefined,
-      fileName: resolvedFileName,
-      gameId: config.itemId,
-      bios: biosMap,
-      additionalFiles,
-      initialSram,
-      initialStateSlot: slotIndex
-    });
+    const transfer = document.getElementById('je-loader-transfer');
+    if (transfer) transfer.hidden = false;
+    const finishStartup = startStartupProgress(config.core || 'unknown');
+    try {
+      await this.emu.load(romInput, {
+        core: config.core,
+        system: config.platformTag,
+        platformTag: config.platformTag,
+        preserveCanvas: config.inputScheme?.id === 'dos' ? true : undefined,
+        fileName: resolvedFileName,
+        gameId: config.itemId,
+        bios: biosMap,
+        additionalFiles,
+        initialSram,
+        initialStateSlot: slotIndex
+      });
+      finishStartup(true);
+    } catch (error) {
+      finishStartup(false);
+      throw error;
+    }
 
     // Apply Live Preferences
     if (config.activeShader) {

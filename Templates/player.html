@@ -87,7 +87,7 @@
 
         <div id="je-loader-title">{{ game_name }}</div>
         <div id="je-loader-system">{{ platform_tag }}</div>
-        <div id="je-loader-status">Loading…</div>
+        <div id="je-loader-status" role="status">Loading…</div>
         <script>
             (function() {
                 var fmt = "{{ media_format }}";
@@ -105,6 +105,10 @@
                 el.textContent = msgs[fmt] || 'Initializing engine…';
             })();
         </script>
+        <div id="je-loader-transfer" hidden>
+            <progress aria-label="Game data progress" max="1"></progress>
+            <div id="je-loader-transfer-details"></div>
+        </div>
     </div>
 
     <!-- RetroKit Canvas Mount -->

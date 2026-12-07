@@ -131,3 +131,7 @@
   transform: translate(-50%, -50%) scale(0.95) !important;
   transition-duration: 0.1s !important;
 }
+
+#je-loader-transfer { width: min(22rem, calc(100% - 2rem)); text-align: center; font-size: 0.875rem; color: #ddd; font-variant-numeric: tabular-nums; }
+#je-loader-transfer progress { display: block; width: 100%; height: 0.625rem; accent-color: #00a4dc; }
+#je-loader-transfer-details { white-space: pre-line; min-height: 4.5em; padding-top: 0.5rem; }
