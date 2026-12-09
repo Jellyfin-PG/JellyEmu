@@ -137,7 +137,10 @@ export class PlayerBridge {
       assetPaths,
       fetchHeaders: this.getAuthHeaders(),
       debug: this.isDebugEnabled(),
-      useWorker: !CoreRegistry.getCore(coreLower)?.needsThreads
+      useWorker: !(
+        CoreRegistry.getCore(coreLower)?.needsThreads ||
+        CoreRegistry.getCore(coreLower)?.needsWebGL2
+      )
     });
     if (this.emu.achievements) {
       (this.emu.achievements as any)._defaultApi = this.getUrl('/jellyemu/retroachievements/dorequest.php');

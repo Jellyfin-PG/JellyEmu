@@ -292,7 +292,6 @@ function resolvePlatformFromItem(item: any): string | null {
 }
 
 const EJS_UNSUPPORTED_PLATFORMS = new Set([
-  'Dreamcast',
   'PlayStation 2',
   'PlayStation 3',
   'Xbox',

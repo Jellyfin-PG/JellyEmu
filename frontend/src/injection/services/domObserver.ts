@@ -15,7 +15,7 @@ export const KNOWN_REGIONS = new Set([
 ]);
 
 export const UNSUPPORTED_PLATFORMS = new Set([
-  'Dreamcast', 'PlayStation 3', 'Xbox', 'Xbox 360', 'GameCube', 'Wii', 'Wii U',
+  'PlayStation 3', 'Xbox', 'Xbox 360', 'GameCube', 'Wii', 'Wii U',
   'Nintendo Switch', 'Nintendo Switch 2', 'PlayStation Vita', 'Windows', 'Linux', 'MacOS', 'Android', 'Unsupported'
 ]);
 

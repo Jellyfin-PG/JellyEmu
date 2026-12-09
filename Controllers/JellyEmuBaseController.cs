@@ -257,6 +257,16 @@ namespace JellyEmu.Controllers
                         new("yabause", "Yabause", true)
                     }
                 },
+                { "Dreamcast", new List<CoreOption>
+                    {
+                        new("flycast", "Flycast", true)
+                    }
+                },
+                { "Sega Dreamcast", new List<CoreOption>
+                    {
+                        new("flycast", "Flycast", true)
+                    }
+                },
                 { "PSP", new List<CoreOption>
                     {
                         new("ppsspp", "PPSSPP", true)
@@ -352,6 +362,8 @@ namespace JellyEmu.Controllers
                 { "Sega CD",          "genesis_plus_gx" },
                 { "Sega 32X",         "picodrive"     },
                 { "Sega Saturn",      "yabause"       },
+                { "Dreamcast",        "flycast"       },
+                { "Sega Dreamcast",   "flycast"       },
                 { "PlayStation",      "pcsx_rearmed"  },
                 { "PlayStation 2",    "play"          },
                 { "PS2",              "play"          },
@@ -809,6 +821,7 @@ namespace JellyEmu.Controllers
                 "segams" => "genesis_plus_gx",
                 "segagg" => "genesis_plus_gx",
                 "segasaturn" => "yabause",
+                "dc" or "dreamcast" or "segadreamcast" => "flycast",
                 "psp" => "ppsspp",
                 "3do" => "opera",
                 "atari2600" => "stella2014",
