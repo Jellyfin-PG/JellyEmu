@@ -35,7 +35,7 @@
   </a>
 
   <a href="https://discord.gg/r3nTJdn7Vd">
-    <img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white" alt="Discord" />
+    <img src="https://img.shields.io/badge/JellyEmu-Discord-Join%20Server-5865F2?logo=discord&logoColor=white" alt="Discord" />
   </a>
 </p>
 
