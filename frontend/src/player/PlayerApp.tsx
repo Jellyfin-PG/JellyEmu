@@ -19,6 +19,7 @@ import { PlayerBridge } from './services/playerBridge';
 import { DosTouchControls } from './components/DosTouchControls';
 import { i18n } from '../shared/i18n';
 import { VirtualGamepad } from './components/VirtualGamepad';
+import { readVirtualControls, saveVirtualControls } from './services/virtualControlsPreference';
 
 interface PlayerAppProps {
   initialData: PlayerInitialData;
@@ -55,10 +56,10 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
   const [engineReady, setEngineReady] = useState(false);
   const isRetroKit = Boolean(document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]'));
   const [virtualEnabled, setVirtualEnabled] = useState(
-    initialData.virtualGamepad === 'true' || initialData.virtualGamepad === '1'
+    readVirtualControls(initialData.userId)?.enabled ?? (initialData.virtualGamepad === 'true' || initialData.virtualGamepad === '1')
   );
   const [virtualLefty, setVirtualLefty] = useState(
-    initialData.virtualGamepadLefty === 'true' || initialData.virtualGamepadLefty === '1'
+    readVirtualControls(initialData.userId)?.lefty ?? (initialData.virtualGamepadLefty === 'true' || initialData.virtualGamepadLefty === '1')
   );
 
   useEffect(() => {
@@ -510,6 +511,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             onVirtualControlsChange={(enabled, lefty) => {
               setVirtualEnabled(enabled);
               setVirtualLefty(lefty);
+              saveVirtualControls(initialData.userId, enabled, lefty);
               void PlayerBridge.syncVirtualControls(initialData.userId, enabled, lefty);
             }}
           />
