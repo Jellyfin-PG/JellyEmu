@@ -58,7 +58,7 @@ namespace JellyEmu.Controllers
         [Authorize]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> Rom(string itemId, string? filename = null, [FromQuery] string? userId = null)
+        public async Task<IActionResult> Rom(string itemId, string? filename = null, [FromQuery] string? userId = null, [FromQuery] bool cacheVersion = false)
         {
             var item = GetAccessibleRom(itemId);
             if (item == null)
@@ -69,6 +69,7 @@ namespace JellyEmu.Controllers
 
             if (Directory.Exists(item.Path))
             {
+                if (cacheVersion && HttpMethods.IsHead(Request.Method)) return BadRequest();
                 return await ServeDirectoryOrZipAsync(item).ConfigureAwait(false);
             }
 
@@ -82,6 +83,10 @@ namespace JellyEmu.Controllers
             Logger.LogInformation("[JellyEmu] Serving ROM: {Path}", romPath);
 
             var fileInfo = new FileInfo(romPath);
+            if (cacheVersion && HttpMethods.IsHead(Request.Method))
+            {
+                return CacheVersion(romPath, fileInfo);
+            }
             Response.Headers["X-Rom-Hash"] = GetFileHash(romPath);
             Response.Headers["X-Rom-Size"] = fileInfo.Length.ToString();
             Response.Headers["X-Rom-Extension"] = fileInfo.Extension;
@@ -155,7 +160,7 @@ namespace JellyEmu.Controllers
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public IActionResult GetRomCompanionFile(string itemId, string filePath, [FromQuery] string? userId = null)
+        public IActionResult GetRomCompanionFile(string itemId, string filePath, [FromQuery] string? userId = null, [FromQuery] bool cacheVersion = false)
         {
             if (string.IsNullOrEmpty(filePath))
                 return NotFound();
@@ -187,10 +192,21 @@ namespace JellyEmu.Controllers
             if (string.IsNullOrEmpty(matched) || !System.IO.File.Exists(matched))
                 return NotFound();
 
+            if (cacheVersion && HttpMethods.IsHead(Request.Method))
+                return CacheVersion(matched, new FileInfo(matched));
+
             var stream = OpenRomStream(matched);
             var name = Path.GetFileName(matched);
             Response.Headers["Content-Disposition"] = $"attachment; filename=\"{name}\"";
             return File(stream, "application/octet-stream", enableRangeProcessing: true);
+        }
+
+        private IActionResult CacheVersion(string path, FileInfo fileInfo)
+        {
+            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers["X-Rom-Version"] = $"{fileInfo.Length:x}-{fileInfo.LastWriteTimeUtc.Ticks:x}-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path)))}";
+            Response.Headers["X-Rom-Size"] = fileInfo.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Ok();
         }
 
         private (string? PrimaryPath, List<string> AllFiles) ResolveItemFilesWithPrimary(BaseItem item, string? userId)
