@@ -131,3 +131,88 @@
   transform: translate(-50%, -50%) scale(0.95) !important;
   transition-duration: 0.1s !important;
 }
+
+.je-generic-gamepad {
+  bottom: max(5rem, calc(4rem + env(safe-area-inset-bottom)));
+}
+
+@media (orientation: portrait) {
+  .je-generic-gamepad, .je-ps-gamepad {
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+
+  body.je-touch-layout {
+    --je-player-dock-top: max(3.5rem, calc(3.5rem + env(safe-area-inset-top)));
+    --je-game-area-top: calc(var(--je-player-dock-top) + 3.5rem);
+  }
+
+  body.je-touch-layout :is(#retrokit-canvas, canvas[data-retrokit-canvas]) {
+    position: fixed;
+    top: var(--je-game-area-top);
+    left: 0;
+    height: max(0px, calc(var(--je-game-area-height, 100vh) - var(--je-game-area-top))) !important;
+  }
+
+  body.je-touch-layout [data-player-dock] {
+    top: var(--je-player-dock-top);
+    bottom: auto;
+  }
+}
+
+.je-ps-gamepad {
+  position: fixed;
+  z-index: 30;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(72px, calc(64px + env(safe-area-inset-bottom)));
+  display: grid;
+  gap: 4px;
+}
+
+.je-ps-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas: "left center right";
+  gap: 4px;
+}
+
+.je-ps-left-shoulders { grid-area: left; justify-self: start; }
+.je-ps-right-shoulders { grid-area: right; justify-self: end; }
+.je-ps-center { grid-area: center; }
+
+.je-ps-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "dpad faces" "sticks sticks";
+  align-items: end;
+  row-gap: 4px;
+}
+
+.je-ps-dpad { grid-area: dpad; }
+.je-ps-faces { grid-area: faces; }
+.je-ps-dpad, .je-ps-faces { width: 132px; }
+.je-ps-dpad, .je-ps-left-shoulders { justify-self: start; }
+.je-ps-faces, .je-ps-right-shoulders { justify-self: end; }
+.je-ps-sticks { grid-area: sticks; }
+
+.je-ps-gamepad[data-left-handed="true"] .je-ps-top {
+  grid-template-areas: "right center left";
+}
+.je-ps-gamepad[data-left-handed="true"] .je-ps-controls {
+  grid-template-areas: "faces dpad" "sticks sticks";
+}
+.je-ps-gamepad[data-left-handed="true"] :is(.je-ps-dpad, .je-ps-left-shoulders) { justify-self: end; }
+.je-ps-gamepad[data-left-handed="true"] :is(.je-ps-faces, .je-ps-right-shoulders) { justify-self: start; }
+.je-ps-gamepad[data-left-handed="true"] :is(.je-ps-sticks, .je-ps-left-shoulders, .je-ps-right-shoulders) {
+  flex-direction: row-reverse;
+}
+
+@media (min-width: 540px) and (orientation: landscape) {
+  .je-ps-controls {
+    grid-template-columns: minmax(132px, 1fr) auto minmax(132px, 1fr);
+    grid-template-areas: "dpad sticks faces";
+  }
+  .je-ps-gamepad[data-left-handed="true"] .je-ps-controls {
+    grid-template-areas: "faces sticks dpad";
+  }
+}

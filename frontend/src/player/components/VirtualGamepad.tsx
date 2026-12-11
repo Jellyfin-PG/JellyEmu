@@ -3,6 +3,8 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Circle, Square, Triangle, X 
 import type { InputButtonDefinition } from '../../types/player';
 import { PlayerBridge } from '../services/playerBridge';
 import { VirtualStick } from './VirtualStick';
+import { useGamepadLayout } from '../hooks/useGamepadLayout';
+import { VirtualButtonSequencer } from '../services/virtualButtonSequencer';
 
 const directions: Record<number, [ReactNode, string]> = {
   4: [<ArrowUp key="up" className="size-5" aria-hidden="true" />, 'col-start-2 row-start-1'],
@@ -83,6 +85,13 @@ function PadSurface({ color }: { color: string }) {
   );
 }
 
+const playStationFaces = [
+  [9, '△', 'col-start-2 row-start-1 text-emerald-200'],
+  [1, '□', 'col-start-1 row-start-2 text-pink-200'],
+  [8, '○', 'col-start-3 row-start-2 text-rose-200'],
+  [0, '×', 'col-start-2 row-start-3 text-blue-200']
+] as const;
+
 export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arcadePreferenceKey }: {
   buttons: InputButtonDefinition[];
   schemeId?: string;
@@ -91,10 +100,18 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
   arcadePreferenceKey?: string;
 }) {
   const active = useRef(new Map<number, number>());
+  const gamepad = useGamepadLayout();
   const buttonRefs = useRef(new Map<number, HTMLButtonElement>());
   const setPressedAttr = useCallback((id: number, isPressed: boolean) => {
     buttonRefs.current.get(id)?.setAttribute('data-pressed', isPressed ? 'true' : 'false');
   }, []);
+  const sequencer = useRef<VirtualButtonSequencer | null>(null);
+  if (!sequencer.current) {
+    sequencer.current = new VirtualButtonSequencer((id, pressed, held) => {
+      setPressedAttr(id, pressed);
+      PlayerBridge.sendVirtualInput(id, pressed, held);
+    });
+  }
 
   const isArcade = schemeId === 'arcade';
   const [arcadePreset, setArcadePreset] = useState(() => {
@@ -125,10 +142,7 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
   }, []);
   const changeArcadePreset = (preset: string) => {
     // Changing the visible button bank can unmount a held button.
-    for (const id of new Set(active.current.values())) {
-      setPressedAttr(id, false);
-      PlayerBridge.sendVirtualInput(id, false, new Set());
-    }
+    sequencer.current?.releaseAll();
     active.current.clear();
     setArcadePreset(preset);
     if (arcadePreferenceKey) {
@@ -142,12 +156,8 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
 
   useEffect(() => {
     const releaseAll = () => {
-      const held = new Set(active.current.values());
       active.current.clear();
-      for (const id of held) {
-        setPressedAttr(id, false);
-        PlayerBridge.sendVirtualInput(id, false, new Set());
-      }
+      sequencer.current?.releaseAll();
     };
     const onVisibilityChange = () => {
       if (document.hidden) releaseAll();
@@ -165,24 +175,16 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
     if (event.button !== 0 || active.current.has(event.pointerId)) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const held = new Set(active.current.values());
+    const alreadyHeld = [...active.current.values()].includes(id);
     active.current.set(event.pointerId, id);
-    if (!held.has(id)) {
-      held.add(id);
-      setPressedAttr(id, true);
-      PlayerBridge.sendVirtualInput(id, true, held);
-    }
+    if (!alreadyHeld) sequencer.current?.set(id, true);
   };
 
   const release = (event: PointerEvent<HTMLButtonElement>) => {
     const id = active.current.get(event.pointerId);
     if (id === undefined) return;
     active.current.delete(event.pointerId);
-    const held = new Set(active.current.values());
-    if (!held.has(id)) {
-      setPressedAttr(id, false);
-      PlayerBridge.sendVirtualInput(id, false, held);
-    }
+    if (![...active.current.values()].includes(id)) sequencer.current?.set(id, false);
   };
 
   const formatVirtualLabel = (label: string): ReactNode => {
@@ -286,13 +288,67 @@ export function VirtualGamepad({ buttons, schemeId, lefty, onOpenDiscSelect, arc
     </div>
   );
 
+  const renderAction = (id: number, style: string, text?: string) => {
+    const button = actionsById.get(id);
+    return button ? renderButton(button, style, text) : null;
+  };
+
+  if (schemeId === 'psx' || schemeId === 'ps2') {
+    const shoulderStyle = 'rounded-lg border border-white/40 bg-black/70 text-xs active:bg-white/30';
+    const centerStyle = 'rounded-full border border-white/40 bg-black/70 px-2 text-[10px] active:bg-white/30';
+
+    return (
+      <div ref={gamepad} role="group" aria-label="Virtual gamepad" className="je-ps-gamepad pointer-events-none select-none font-semibold" data-left-handed={lefty}>
+        <div className="je-ps-top">
+          <div className="je-ps-left-shoulders flex gap-1" role="group" aria-label="Left shoulders">
+            {renderAction(12, shoulderStyle)}
+            {renderAction(10, shoulderStyle)}
+          </div>
+          <div className="je-ps-center flex justify-center gap-1">
+            {renderAction(2, centerStyle)}
+            {renderAction(3, centerStyle)}
+          </div>
+          <div className="je-ps-right-shoulders flex gap-1" role="group" aria-label="Right shoulders">
+            {renderAction(11, shoulderStyle)}
+            {renderAction(13, shoulderStyle)}
+          </div>
+        </div>
+
+        <div className="je-ps-controls">
+          <div className="je-ps-dpad grid grid-cols-3 grid-rows-3" role="group" aria-label="Directional pad">
+            {dpad.map((button) => renderButton(button, 'rounded-md border border-white/40 bg-black/70 text-lg active:bg-white/30'))}
+          </div>
+          <div className="je-ps-faces grid grid-cols-3 grid-rows-3" role="group" aria-label="Action buttons">
+            {playStationFaces.map(([id, symbol, position]) => renderAction(id, `rounded-full border border-white/40 bg-black/70 text-xl active:bg-white/30 ${position}`, symbol))}
+          </div>
+          <div className="je-ps-sticks flex justify-center gap-3">
+            {actionsById.has(16) && <VirtualStick side="left" clickId={actionsById.has(14) ? 14 : undefined} />}
+            {schemeId === 'psx' && onOpenDiscSelect && (
+              <button
+                type="button"
+                aria-label="Select Disc"
+                className={`pointer-events-auto min-h-11 min-w-11 self-center text-white ${pillStyle}`}
+                onClick={onOpenDiscSelect}
+              >
+                DISC
+              </button>
+            )}
+            {actionsById.has(20) && <VirtualStick side="right" clickId={actionsById.has(15) ? 15 : undefined} />}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+
   return (
     <div
+      ref={gamepad}
       role="group"
       aria-label="Virtual gamepad"
-      className="pointer-events-none select-none fixed bottom-[max(5rem,calc(4rem+env(safe-area-inset-bottom)))]
-        left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] z-30 mx-auto grid
-        max-w-5xl grid-cols-2 items-end gap-x-2 gap-y-1 min-[540px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+      className="je-generic-gamepad pointer-events-none select-none fixed left-[max(0.5rem,env(safe-area-inset-left))]
+        right-[max(0.5rem,env(safe-area-inset-right))] z-30 grid grid-cols-2 items-end gap-x-2 gap-y-1
+        min-[540px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
       <div className={`${sideClass} ${lefty ? 'col-start-2 justify-self-end min-[540px]:col-start-3' : 'col-start-1 justify-self-start'}`}>
         {layout?.shoulders && renderShoulders(layout.shoulders[0])}
