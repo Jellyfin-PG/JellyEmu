@@ -33,6 +33,11 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore
 
+      - name: Verify clean release contains the player
+        run: |
+          dotnet publish JellyEmu.csproj --configuration Release --no-restore --output "$RUNNER_TEMP/jellyemu-publish"
+          node scripts/verify-release-assets.cjs "$RUNNER_TEMP/jellyemu-publish/JellyEmu.dll" Web/dist
+
       - name: Check C# Code Style & Analyzers
         run: |
           dotnet format style JellyEmu.sln --verify-no-changes
