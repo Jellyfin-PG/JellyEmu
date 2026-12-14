@@ -41,10 +41,12 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
   ]);
   const [savingSlot, setSavingSlot] = useState<number | null>(null);
   const [loadingSlot, setLoadingSlot] = useState<number | null>(null);
+  const [sramInfo, setSramInfo] = useState<{ hasSram: boolean; sizeBytes?: number; timestamp?: string }>({ hasSram: false });
+  const [savingSram, setSavingSram] = useState(false);
+  const [loadingSram, setLoadingSram] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
 
   const stateFileInputRef = useRef<HTMLInputElement>(null);
-  const sramFileInputRef = useRef<HTMLInputElement>(null);
 
   const formatSaveTimestamp = (iso?: string): { label: string; title?: string } => {
     if (!iso) return { label: 'Saved State Available' };
@@ -86,18 +88,28 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
 
   const fetchSlotData = useCallback(async () => {
     if (!itemId || !userId) return;
-    const updated = await Promise.all(
-      [1, 2, 3, 4, 5].map(async (slot) => {
-        const { hasSave, timestamp } = await PlayerBridge.getSlotSaveInfo(itemId, userId, slot);
-        let screenshotUrl: string | undefined;
-        if (hasSave) {
-          screenshotUrl = (await PlayerBridge.getSlotScreenshot(itemId, userId, slot)) || undefined;
-        }
-        return { slot, hasSave, timestamp, screenshotUrl };
-      })
-    );
+    const [updated, cloudSram] = await Promise.all([
+      Promise.all(
+        [1, 2, 3, 4, 5].map(async (slot) => {
+          const { hasSave, timestamp } = await PlayerBridge.getSlotSaveInfo(itemId, userId, slot);
+          let screenshotUrl: string | undefined;
+          if (hasSave) {
+            screenshotUrl = (await PlayerBridge.getSlotScreenshot(itemId, userId, slot)) || undefined;
+          }
+          return { slot, hasSave, timestamp, screenshotUrl };
+        })
+      ),
+      supportsSram ? PlayerBridge.getSramInfo(itemId, userId) : Promise.resolve({ hasSram: false })
+    ]);
     setSlots(updated);
-  }, [itemId, userId]);
+    setSramInfo(cloudSram);
+  }, [itemId, userId, supportsSram]);
+
+  useEffect(() => {
+    if (!supportsSram && activeTab === 'sram') {
+      setActiveTab('states');
+    }
+  }, [supportsSram, activeTab]);
 
   // Fetch slot status and screenshots on open or when saves update
   useEffect(() => {
@@ -151,23 +163,33 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
     }
   };
 
-  const handleExportSram = async () => {
+  const handleSaveCloudSram = async () => {
+    if (!itemId || !userId) return;
+    setSavingSram(true);
     setStatusMessage('');
-    const ok = await PlayerBridge.exportSram(gameName);
-    setStatusMessage(ok ? 'SRAM exported successfully' : 'No SRAM data available to export');
+    const res = await PlayerBridge.saveSramToCloud(itemId, userId);
+    if (res.ok) {
+      await fetchSlotData();
+      setStatusMessage('Cloud SRAM saved successfully');
+    } else if (res.empty) {
+      setStatusMessage('No SRAM save data available yet');
+    } else {
+      setStatusMessage('Failed to save Cloud SRAM');
+    }
+    setSavingSram(false);
   };
 
-  const handleSramFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleLoadCloudSram = async () => {
+    if (!itemId || !userId) return;
+    setLoadingSram(true);
     setStatusMessage('');
-    const success = await PlayerBridge.importSram(file);
-    if (success) {
-      setStatusMessage('SRAM restored and game restarted');
+    const ok = await PlayerBridge.loadSramFromCloud(itemId, userId);
+    if (ok) {
+      onOpenChange(false);
     } else {
-      setStatusMessage('Failed to import SRAM file');
+      setStatusMessage('Failed to load Cloud SRAM');
     }
-    e.target.value = '';
+    setLoadingSram(false);
   };
 
   return (
@@ -330,50 +352,70 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
                 </div>
               )}
 
-              {/* SRAM (Battery) */}
-              {activeTab === 'sram' && (
+              {/* SRAM (Cloud Sync) */}
+              {activeTab === 'sram' && supportsSram && (
                 <div className="flex flex-col gap-4">
                   <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
-                    Cloud SRAM Backups
+                    Cloud SRAM Sync
                   </div>
 
-                  <div className="p-4 rounded-xl bg-[#16161a] border border-white/10 text-xs text-neutral-300 leading-relaxed">
-                    Battery saves (in-game save files) are synchronized automatically to your cloud storage on save-points and upon session exit.
-                  </div>
+                  {(() => {
+                    const timeDisplay = sramInfo.hasSram ? formatSaveTimestamp(sramInfo.timestamp) : null;
+                    const sizeLabel = sramInfo.sizeBytes
+                      ? `${(sramInfo.sizeBytes / 1024).toFixed(1)} KB`
+                      : null;
+                    return (
+                      <div className="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-[#16161a] border border-white/10">
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-semibold text-white">
+                            Battery Save (SRAM)
+                          </span>
+                          <span
+                            title={timeDisplay?.title}
+                            className={`text-[11px] truncate ${
+                              sramInfo.hasSram ? 'text-neutral-300' : 'text-neutral-500'
+                            }`}
+                          >
+                            {sramInfo.hasSram
+                              ? `${timeDisplay?.label || 'Saved'}${sizeLabel ? ` · ${sizeLabel}` : ''}`
+                              : 'No Cloud SRAM Saved'}
+                          </span>
+                        </div>
 
-                  <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mt-2">
-                    Local SRAM File
-                  </div>
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="flat"
+                            isLoading={savingSram}
+                            onPress={handleSaveCloudSram}
+                            className="h-7 px-2.5 sm:px-3 text-xs bg-white/10 hover:bg-white/20 text-white border border-white/10 rounded-lg"
+                          >
+                            Save SRAM
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="solid"
+                            isDisabled={!sramInfo.hasSram}
+                            isLoading={loadingSram}
+                            onPress={handleLoadCloudSram}
+                            className="h-7 px-2.5 sm:px-3 text-xs bg-white text-black hover:bg-neutral-200 font-medium rounded-lg disabled:opacity-30"
+                          >
+                            Load SRAM
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    onPress={handleExportSram}
-                    className="h-8 text-xs bg-white/10 hover:bg-white/15 text-white border border-white/10 rounded-xl"
-                    startContent={<Download className="w-3.5 h-3.5" />}
-                  >
-                    Export SRAM (.sav)
-                  </Button>
-
-                  {/* Dropzone */}
-                  <div
-                    onClick={() => sramFileInputRef.current?.click()}
-                    className="border-2 border-dashed border-white/15 hover:border-white/30 rounded-xl p-5 text-center cursor-pointer transition-colors bg-[#16161a]/60 hover:bg-[#16161a]"
-                  >
-                    <Upload className="w-6 h-6 text-neutral-500 mx-auto mb-2" />
-                    <div className="text-xs font-semibold text-neutral-200">
-                      Click or Drop .sav / .srm File Here
+                  <div className="p-3.5 rounded-xl bg-[#16161a]/70 border border-white/10 text-[11px] text-neutral-400 leading-relaxed space-y-1">
+                    <div>
+                      <span className="text-neutral-200 font-medium">Auto-Save SRAM:</span>{' '}
+                      {PlayerBridge.isSramAutosaveEnabled() ? 'Enabled' : 'Disabled'}{' '}
+                      (configurable in Global Settings).
                     </div>
-                    <div className="text-[11px] text-neutral-500 mt-0.5">
-                      Restores battery save and restarts game
+                    <div>
+                      Downloading, uploading, and deleting SRAM files is available in the <span className="text-neutral-200 font-medium">Save Browser</span>.
                     </div>
-                    <input
-                      type="file"
-                      ref={sramFileInputRef}
-                      onChange={handleSramFileChange}
-                      accept=".sav,.srm"
-                      className="hidden"
-                    />
                   </div>
                 </div>
               )}

@@ -18,6 +18,7 @@ export class PlayerBridge {
   private static emu: RetroKit | null = null;
   private static config: PlayerInitialData | null = null;
   private static sramSyncTimer: any = null;
+  private static _sramAutosaveEnabled = false;
   private static _activeSlot = 1;
   private static _boundGameCodes = new Set<string>();
   private static _activeButtonIds: Set<number> | null = null;
@@ -54,6 +55,18 @@ export class PlayerBridge {
 
   public static getEngine(): RetroKit | null {
     return this.emu;
+  }
+
+  public static isSramAutosaveEnabled(): boolean {
+    return this._sramAutosaveEnabled;
+  }
+
+  public static setSramAutosaveEnabled(enabled: boolean): void {
+    this._sramAutosaveEnabled = enabled;
+    if (!enabled && this.sramSyncTimer) {
+      clearTimeout(this.sramSyncTimer);
+      this.sramSyncTimer = null;
+    }
   }
 
   public static async boot(canvas: HTMLCanvasElement, config: PlayerInitialData): Promise<RetroKit> {
@@ -395,29 +408,53 @@ export class PlayerBridge {
       }
     }
 
-    // Fetch cloud battery SRAM if available for this user + item
-    let initialSram: Uint8Array | Record<string, Uint8Array> | undefined;
-    if (config.itemId && config.userId) {
+    // Resolve global Auto-Save SRAM preference (off by default, Global Settings only)
+    this._sramAutosaveEnabled = config.autosave === '1' || config.autosave === 'true';
+    if (config.autosave === undefined && config.userId) {
       try {
-        const sramResp = await fetch(this.getUrl(`/jellyemu/sram/${config.itemId}/${config.userId}`), {
+        const prefResp = await fetch(this.getUrl(`/jellyemu/prefs/${config.userId}/effective`), {
+          headers: this.getAuthHeaders()
+        });
+        if (prefResp.ok) {
+          const prefData = await prefResp.json();
+          this._sramAutosaveEnabled = String(prefData?.autosave ?? '0') === '1';
+        }
+      } catch {
+        this._sramAutosaveEnabled = false;
+      }
+    }
+
+    // Fetch cloud battery SRAM on boot only when Auto-Save SRAM is enabled and core supports SRAM
+    let initialSram: Uint8Array | Record<string, Uint8Array> | undefined;
+    const coreSupportsSram = CoreRegistry.getCore(coreLower)?.capabilities?.sram !== false;
+    if (this._sramAutosaveEnabled && coreSupportsSram && config.itemId && config.userId) {
+      try {
+        const existsResp = await fetch(this.getUrl(`/jellyemu/sram/exists/${config.itemId}/${config.userId}`), {
           headers: this.getAuthHeaders(),
           cache: 'no-store'
         });
-        if (sramResp.ok) {
-          const contentType = sramResp.headers.get('content-type') || '';
-          if (contentType.includes('application/json')) {
-            const jsonObj = await sramResp.json();
-            if (jsonObj && typeof jsonObj === 'object') {
-              const map: Record<string, Uint8Array> = {};
-              for (const [k, v] of Object.entries(jsonObj)) {
-                if (Array.isArray(v)) map[k] = new Uint8Array(v);
+        const existsData = existsResp.ok ? await existsResp.json() : null;
+        if (existsData?.exists) {
+          const sramResp = await fetch(this.getUrl(`/jellyemu/sram/${config.itemId}/${config.userId}`), {
+            headers: this.getAuthHeaders(),
+            cache: 'no-store'
+          });
+          if (sramResp.ok) {
+            const contentType = sramResp.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+              const jsonObj = await sramResp.json();
+              if (jsonObj && typeof jsonObj === 'object') {
+                const map: Record<string, Uint8Array> = {};
+                for (const [k, v] of Object.entries(jsonObj)) {
+                  if (Array.isArray(v)) map[k] = new Uint8Array(v);
+                }
+                initialSram = map;
               }
-              initialSram = map;
-            }
-          } else {
-            const buf = await sramResp.arrayBuffer();
-            if (buf.byteLength > 0) {
-              initialSram = new Uint8Array(buf);
+            } else {
+              const buf = await sramResp.arrayBuffer();
+              if (buf.byteLength > 0) {
+                initialSram = new Uint8Array(buf);
+              }
             }
           }
         }
@@ -1302,22 +1339,65 @@ export class PlayerBridge {
   }
 
   // Battery SRAM Synchronization
+  private static hasNonEmptySramData(
+    sramData: Uint8Array | Record<string, Uint8Array> | null | undefined
+  ): boolean {
+    if (!sramData) return false;
+    if (sramData instanceof Uint8Array) return sramData.byteLength > 0;
+    if (typeof sramData === 'object') {
+      return Object.values(sramData).some((v) => v instanceof Uint8Array && v.byteLength > 0);
+    }
+    return false;
+  }
+
   public static queueSramSync(): void {
+    if (!this._sramAutosaveEnabled || !this.emu?.capabilities?.sram) return;
     if (this.sramSyncTimer) clearTimeout(this.sramSyncTimer);
     this.sramSyncTimer = setTimeout(() => {
-      this.flushSramImmediate();
+      void this.flushSramImmediate();
     }, 10000); // 10 second debounce
   }
 
   public static async flushSramImmediate(): Promise<void> {
-    if (!this.emu) return;
+    if (!this._sramAutosaveEnabled || !this.emu?.capabilities?.sram) return;
+    const cfg = this.getConfig();
+    if (!cfg?.itemId || !cfg?.userId) return;
+    await this.saveSramToCloud(cfg.itemId, cfg.userId, { silent: true });
+  }
+
+  public static async getSramInfo(
+    itemId: string,
+    userId: string
+  ): Promise<{ hasSram: boolean; sizeBytes?: number; timestamp?: string }> {
+    try {
+      const resp = await fetch(this.getUrl(`/jellyemu/sram/exists/${itemId}/${userId}`), {
+        headers: this.getAuthHeaders(),
+        cache: 'no-store'
+      });
+      if (!resp.ok) return { hasSram: false };
+      const data = await resp.json();
+      return {
+        hasSram: Boolean(data?.exists),
+        sizeBytes: typeof data?.sizeBytes === 'number' ? data.sizeBytes : undefined,
+        timestamp: typeof data?.lastModified === 'string' ? data.lastModified : undefined
+      };
+    } catch {
+      return { hasSram: false };
+    }
+  }
+
+  public static async saveSramToCloud(
+    itemId: string,
+    userId: string,
+    opts?: { silent?: boolean }
+  ): Promise<{ ok: boolean; empty?: boolean }> {
+    if (!this.emu || !this.emu.capabilities?.sram) return { ok: false };
     try {
       await this.emu.sram.flushSram();
       const sramData = await this.emu.sram.getSram();
-      if (!sramData) return;
-
-      const cfg = this.getConfig();
-      if (!cfg?.itemId || !cfg?.userId) return;
+      if (!this.hasNonEmptySramData(sramData)) {
+        return { ok: false, empty: true };
+      }
 
       let body: BodyInit;
       let contentType = 'application/octet-stream';
@@ -1325,12 +1405,11 @@ export class PlayerBridge {
       if (sramData instanceof Uint8Array) {
         body = sramData;
       } else {
-        // Multi-file memory card (Play! PS2)
         body = JSON.stringify(sramData);
         contentType = 'application/json';
       }
 
-      await fetch(this.getUrl(`/jellyemu/sram/${cfg.itemId}/${cfg.userId}`), {
+      const resp = await fetch(this.getUrl(`/jellyemu/sram/${itemId}/${userId}`), {
         method: 'POST',
         headers: {
           'Content-Type': contentType,
@@ -1338,11 +1417,56 @@ export class PlayerBridge {
         },
         body
       });
-      if (this.isDebugEnabled()) {
+      if (!resp.ok) return { ok: false };
+
+      window.dispatchEvent(new CustomEvent('jellyemu:saves-updated'));
+      if (!opts?.silent) {
+        this.notify({ message: 'SRAM Saved', subtext: 'Synced to cloud storage', icon: 'save', variant: 'success' });
+      } else if (this.isDebugEnabled()) {
         console.log('[PlayerBridge] Battery SRAM synchronized successfully.');
       }
+      return { ok: true };
     } catch (err) {
-      console.warn('[PlayerBridge] Battery SRAM flush failed:', err);
+      console.warn('[PlayerBridge] Battery SRAM save failed:', err);
+      return { ok: false };
+    }
+  }
+
+  public static async loadSramFromCloud(itemId: string, userId: string): Promise<boolean> {
+    if (!this.emu || !this.emu.capabilities?.sram) return false;
+    try {
+      const resp = await fetch(this.getUrl(`/jellyemu/sram/${itemId}/${userId}`), {
+        headers: this.getAuthHeaders(),
+        cache: 'no-store'
+      });
+      if (!resp.ok) return false;
+
+      const contentType = resp.headers.get('content-type') || '';
+      let sramPayload: Uint8Array | Record<string, Uint8Array>;
+      if (contentType.includes('application/json')) {
+        const jsonObj = await resp.json();
+        const map: Record<string, Uint8Array> = {};
+        if (jsonObj && typeof jsonObj === 'object') {
+          for (const [k, v] of Object.entries(jsonObj)) {
+            if (Array.isArray(v)) map[k] = new Uint8Array(v);
+          }
+        }
+        sramPayload = map;
+      } else {
+        const buf = await resp.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        if (bytes.byteLength === 0) return false;
+        sramPayload = bytes;
+      }
+
+      const ok = await this.emu.sram.setSram(sramPayload as any, { restart: true });
+      if (ok) {
+        this.notify({ message: 'SRAM Loaded', subtext: 'Cloud battery save restored', icon: 'load', variant: 'success' });
+      }
+      return ok;
+    } catch (err) {
+      console.error('[PlayerBridge] Load SRAM from cloud failed:', err);
+      return false;
     }
   }
 

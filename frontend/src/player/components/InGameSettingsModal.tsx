@@ -74,7 +74,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
   const [fpsOverlay, setFpsOverlay] = useState<string>(config.showFps || '0');
   const [ffRate, setFfRate] = useState<string>(config.ffrate || '3');
   const [smRate, setSmRate] = useState<string>(config.smrate || '3');
-  const [autosave, setAutosave] = useState<boolean>(true);
+  const [autosave, setAutosave] = useState<boolean>(() => PlayerBridge.isSramAutosaveEnabled());
   const [haptics, setHaptics] = useState<boolean>(true);
 
   // Sync state from live config whenever modal opens
@@ -87,6 +87,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
     if (live.showFps !== undefined) setFpsOverlay(String(live.showFps));
     if (live.ffrate) setFfRate(String(live.ffrate));
     if (live.smrate) setSmRate(String(live.smrate));
+    setAutosave(PlayerBridge.isSramAutosaveEnabled());
   }, [isOpen, config]);
 
   const handleSaveSystem = async () => {
@@ -143,7 +144,9 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
         liveCfg.showFps = fpsOverlay;
         liveCfg.ffrate = ffRate;
         liveCfg.smrate = smRate;
+        liveCfg.autosave = autosave ? '1' : '0';
       }
+      PlayerBridge.setSramAutosaveEnabled(autosave);
 
       // Apply live updates directly into running emulator
       PlayerBridge.applyShader(shader);
@@ -458,7 +461,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                     {/* Toggles */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                       <div className="flex items-center justify-between p-3 rounded-xl bg-black/30 border border-white/10">
-                        <span className="text-xs font-medium text-white">Autosave on Exit</span>
+                        <span className="text-xs font-medium text-white">Auto-Save SRAM</span>
                         <Switch
                           size="sm"
                           isSelected={autosave}
@@ -505,7 +508,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                         setFpsOverlay('0');
                         setFfRate('3');
                         setSmRate('3');
-                        setAutosave(true);
+                        setAutosave(false);
                         setHaptics(true);
                         setStatusMessage('Global settings reset in form');
                       }}

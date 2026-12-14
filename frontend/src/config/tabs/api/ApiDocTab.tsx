@@ -84,8 +84,18 @@ export const ApiDocTab: React.FC = () => {
     },
     {
       methods: ['HEAD', 'GET', 'POST', 'DELETE'],
-      path: '/jellyemu/sram/{itemId}/{userId}?slot={slot}',
-      desc: 'Checks existence (HEAD), downloads (GET), uploads (POST), or deletes (DELETE) SRAM cartridge battery-backed save data for the specified slot (also supports path /jellyemu/sram/{itemId}/{userId}/{slot}).'
+      path: '/jellyemu/sram/{itemId}/{userId}',
+      desc: 'Checks existence (HEAD), downloads (GET), uploads (POST), or deletes (DELETE) the canonical SRAM battery save for a game/title (1 per title).'
+    },
+    {
+      methods: ['GET'],
+      path: '/jellyemu/sram/exists/{itemId}/{userId}',
+      desc: 'Returns JSON { exists, sizeBytes, lastModified } for a game\'s cloud SRAM save without 404 errors.'
+    },
+    {
+      methods: ['GET'],
+      path: '/jellyemu/srams/{userId}',
+      desc: 'Lists all cloud SRAM saves for the authenticated user, enriched with library metadata.'
     },
     {
       methods: ['GET', 'POST'],

@@ -14,6 +14,18 @@ export interface SaveStateEntry {
   downloadUrl?: string;
 }
 
+export interface SramSaveEntry {
+  itemId: string;
+  gameName?: string;
+  itemName?: string;
+  platform?: string;
+  region?: string;
+  lastModified?: string;
+  sizeBytes?: number;
+  hasArt?: boolean;
+  downloadUrl?: string;
+}
+
 export interface CardMeta {
   tags?: string[];
   communityRating?: number | null;

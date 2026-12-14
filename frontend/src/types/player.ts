@@ -30,6 +30,7 @@ export interface PlayerInitialData {
   mute?: string;
   virtualGamepad?: string;
   virtualGamepadLefty?: string;
+  autosave?: string;
   inputScheme?: any;
   customBindings?: any;
   availableCores?: Array<{ id: string; name: string; needsThreads?: boolean }>;

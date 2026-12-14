@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Button,
   Spinner,
@@ -8,7 +8,9 @@ import {
   ModalContent,
   ModalHeader,
   ModalBody,
-  ModalFooter
+  ModalFooter,
+  Tabs,
+  Tab
 } from '@heroui/react';
 import {
   Save,
@@ -20,6 +22,7 @@ import {
   Image as ImageIcon,
   Search,
   Download,
+  Upload,
   Globe,
   RefreshCw,
   Share2,
@@ -29,10 +32,11 @@ import {
   Link2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { CoreRegistry } from '@grimmdev/retrokit';
 import { injectionService } from '../services/injectionService';
 import { jellyfinApi } from '../../shared/apiClient';
 import { CustomSelect } from '../../shared/CustomSelect';
-import { SaveStateEntry } from '../../types/injection';
+import { SaveStateEntry, SramSaveEntry } from '../../types/injection';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -61,12 +65,25 @@ const cardVariants = {
 };
 
 export const GlobalSaveBrowserPage: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<'states' | 'sram'>('states');
   const [saves, setSaves] = useState<SaveStateEntry[]>([]);
+  const [srams, setSrams] = useState<SramSaveEntry[]>([]);
   const [screenshots, setScreenshots] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [filterQuery, setFilterQuery] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<string>('');
   const [selectedPlatform, setSelectedPlatform] = useState<string>('');
+  const [uploadingItemId, setUploadingItemId] = useState<string | null>(null);
+  const replaceSramInputRef = useRef<HTMLInputElement>(null);
+  const [replaceTargetItemId, setReplaceTargetItemId] = useState<string | null>(null);
+
+  // Upload New SRAM Modal State
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [libraryGames, setLibraryGames] = useState<Array<{ id: string; name: string; platform: string }>>([]);
+  const [loadingGames, setLoadingGames] = useState(false);
+  const [uploadGameId, setUploadGameId] = useState('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadBusy, setUploadBusy] = useState(false);
 
   // Share Modal State
   const [shareTarget, setShareTarget] = useState<SaveStateEntry | null>(null);
@@ -150,8 +167,12 @@ export const GlobalSaveBrowserPage: React.FC = () => {
     setLoading(true);
     const userId = injectionService.getCurrentUserId();
     if (userId) {
-      const data = await injectionService.getAllUserSaves(userId);
+      const [data, sramData] = await Promise.all([
+        injectionService.getAllUserSaves(userId),
+        injectionService.getAllUserSrams(userId)
+      ]);
       setSaves(data);
+      setSrams(sramData);
 
       data.forEach(s => {
         if (s.hasScreenshot) {
@@ -196,15 +217,108 @@ export const GlobalSaveBrowserPage: React.FC = () => {
     }
   };
 
+  const handleDeleteSram = async (itemId: string, title: string) => {
+    if (!window.confirm(`Are you sure you want to delete the SRAM save for "${title}"?`)) return;
+    const userId = injectionService.getCurrentUserId();
+    if (!userId) return;
+
+    const ok = await injectionService.deleteSram(itemId, userId);
+    if (ok) {
+      setSrams(prev => prev.filter(s => s.itemId !== itemId));
+      injectionService.toast('SRAM save deleted');
+    } else {
+      injectionService.toast('Failed to delete SRAM save');
+    }
+  };
+
+  const triggerReplaceSram = (itemId: string) => {
+    setReplaceTargetItemId(itemId);
+    replaceSramInputRef.current?.click();
+  };
+
+  const handleReplaceSramFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = replaceTargetItemId;
+    e.target.value = '';
+    if (!file || !targetId) return;
+
+    const uid = injectionService.getCurrentUserId();
+    if (!uid) return;
+
+    setUploadingItemId(targetId);
+    const ok = await injectionService.uploadSram(targetId, uid, file);
+    if (ok) {
+      injectionService.toast('SRAM save uploaded');
+      await loadSaves();
+    } else {
+      injectionService.toast('Failed to upload SRAM save (minimum 8 bytes)');
+    }
+    setUploadingItemId(null);
+    setReplaceTargetItemId(null);
+  };
+
+  const isPlatformSramSupported = (platformTag: string): boolean => {
+    if (!platformTag) return true;
+    const lower = platformTag.trim().toLowerCase();
+    const coreEntry = CoreRegistry.getCore(lower) || CoreRegistry.getCoresForSystem(lower)[0];
+    if (coreEntry) return coreEntry.capabilities?.sram !== false;
+    return true;
+  };
+
+  const openUploadNewSramModal = async () => {
+    setUploadModalOpen(true);
+    setUploadFile(null);
+    setUploadGameId('');
+    const uid = injectionService.getCurrentUserId();
+    if (!uid || libraryGames.length > 0) return;
+
+    setLoadingGames(true);
+    const games = await injectionService.getUserGames(uid);
+    const ignoredTags = new Set(['jellyemu', 'game', 'unsupported', 'usa', 'europe', 'japan', 'world', 'australia', 'brazil', 'canada', 'china', 'france', 'germany', 'italy', 'korea', 'netherlands', 'russia', 'spain', 'sweden', 'asia', 'scandinavia', 'unlicensed', 'prototype', 'demo', 'sample']);
+    const mapped = games
+      .map(g => {
+        const platform = g.tags.find(t => !ignoredTags.has(t.toLowerCase())) || '';
+        return { id: g.id, name: g.name, platform };
+      })
+      .filter(g => isPlatformSramSupported(g.platform))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    setLibraryGames(mapped);
+    if (mapped.length > 0) setUploadGameId(mapped[0].id);
+    setLoadingGames(false);
+  };
+
+  const handleUploadNewSram = async () => {
+    const uid = injectionService.getCurrentUserId();
+    if (!uid || !uploadGameId || !uploadFile) return;
+    setUploadBusy(true);
+    const ok = await injectionService.uploadSram(uploadGameId, uid, uploadFile);
+    setUploadBusy(false);
+    if (ok) {
+      injectionService.toast('SRAM save uploaded');
+      setUploadModalOpen(false);
+      await loadSaves();
+    } else {
+      injectionService.toast('Failed to upload SRAM save (minimum 8 bytes)');
+    }
+  };
+
+  const formatDateTime = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  };
+
   const formatSize = (bytes?: number) => {
     if (!bytes) return '0 KB';
     return (bytes / 1024).toFixed(1) + ' KB';
   };
 
   const genericNonPlatformTags = new Set(['game', 'jellyemu', 'unsupported', 'unknown']);
+  const activeList = activeTab === 'states' ? saves : srams;
   const platforms = Array.from(
     new Set(
-      saves
+      activeList
         .map(s => s.platform)
         .filter((p): p is string => Boolean(p && !genericNonPlatformTags.has(p.trim().toLowerCase())))
     )
@@ -219,6 +333,17 @@ export const GlobalSaveBrowserPage: React.FC = () => {
     const matchesPlatform = selectedPlatform ? s.platform === selectedPlatform : true;
     return matchesQuery && matchesSlot && matchesPlatform;
   });
+
+  const filteredSrams = srams.filter(s => {
+    const title = s.gameName || s.itemName || s.itemId;
+    const matchesQuery =
+      title.toLowerCase().includes(filterQuery.toLowerCase()) ||
+      (s.platform || '').toLowerCase().includes(filterQuery.toLowerCase());
+    const matchesPlatform = selectedPlatform ? s.platform === selectedPlatform : true;
+    return matchesQuery && matchesPlatform;
+  });
+
+  const activeCount = activeTab === 'states' ? filtered.length : filteredSrams.length;
 
   if (loading) {
     return (
@@ -236,7 +361,7 @@ export const GlobalSaveBrowserPage: React.FC = () => {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6"
+      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-8 space-y-6"
     >
       {/* Header Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/10">
@@ -251,32 +376,34 @@ export const GlobalSaveBrowserPage: React.FC = () => {
           </motion.div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-              Save State Browser
+              Save Browser
             </h1>
             <p className="text-xs sm:text-sm text-default-400">
-              Manage, download, and launch save states across your retro collection
+              Manage, download, upload, and launch saves across your retro collection
             </p>
           </div>
         </div>
 
         {/* Filters & Search */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* Slot Filter */}
-          <div className="w-36">
-            <CustomSelect
-              value={selectedSlot}
-              onChange={val => setSelectedSlot(val)}
-              options={[
-                { value: '', label: 'All Slots' },
-                { value: '1', label: 'Slot 1' },
-                { value: '2', label: 'Slot 2' },
-                { value: '3', label: 'Slot 3' },
-                { value: '4', label: 'Slot 4' },
-                { value: '5', label: 'Slot 5' }
-              ]}
-              size="sm"
-            />
-          </div>
+          {/* Slot Filter (Save States only) */}
+          {activeTab === 'states' && (
+            <div className="w-36">
+              <CustomSelect
+                value={selectedSlot}
+                onChange={val => setSelectedSlot(val)}
+                options={[
+                  { value: '', label: 'All Slots' },
+                  { value: '1', label: 'Slot 1' },
+                  { value: '2', label: 'Slot 2' },
+                  { value: '3', label: 'Slot 3' },
+                  { value: '4', label: 'Slot 4' },
+                  { value: '5', label: 'Slot 5' }
+                ]}
+                size="sm"
+              />
+            </div>
+          )}
 
           {/* Platform Filter */}
           {platforms.length > 0 && (
@@ -306,8 +433,20 @@ export const GlobalSaveBrowserPage: React.FC = () => {
           </div>
 
           <div className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white">
-            {filtered.length} {filtered.length === 1 ? 'save' : 'saves'}
+            {activeCount} {activeCount === 1 ? 'save' : 'saves'}
           </div>
+
+          {activeTab === 'sram' && (
+            <Button
+              size="sm"
+              variant="solid"
+              onPress={openUploadNewSramModal}
+              startContent={<Upload className="w-3.5 h-3.5" />}
+              className="h-8 px-3 text-xs font-semibold bg-white text-black hover:bg-neutral-200 cursor-pointer shrink-0"
+            >
+              Upload SRAM
+            </Button>
+          )}
 
           <Button
             size="sm"
@@ -323,8 +462,35 @@ export const GlobalSaveBrowserPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Save Type Tabs */}
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => {
+          setActiveTab(key as 'states' | 'sram');
+          setSelectedPlatform('');
+        }}
+        variant="solid"
+        classNames={{
+          tabList: 'bg-black/60 p-1 rounded-xl border border-white/10 w-full sm:w-auto',
+          cursor: 'bg-white/15 border border-white/20 rounded-lg shadow-sm',
+          tab: 'h-8 px-4 text-xs font-medium text-neutral-400 hover:text-neutral-200 data-[selected=true]:text-white transition-colors',
+          tabContent: 'text-neutral-400 group-data-[selected=true]:text-white font-semibold'
+        }}
+      >
+        <Tab key="states" title={`Save States (${saves.length})`} />
+        <Tab key="sram" title={`SRAM Saves (${srams.length})`} />
+      </Tabs>
+
+      <input
+        ref={replaceSramInputRef}
+        type="file"
+        accept=".sav,.srm,.json"
+        onChange={handleReplaceSramFileChange}
+        className="hidden"
+      />
+
       {/* Save States Grid */}
-      {filtered.length === 0 ? (
+      {activeTab === 'states' && (filtered.length === 0 ? (
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -484,7 +650,210 @@ export const GlobalSaveBrowserPage: React.FC = () => {
             })}
           </AnimatePresence>
         </motion.div>
-      )}
+      ))}
+
+      {/* SRAM Saves Grid */}
+      {activeTab === 'sram' && (filteredSrams.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center py-24 space-y-3 bg-white/5 rounded-2xl border border-white/10"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-white mx-auto shadow-inner border border-white/10">
+            <HardDrive className="w-6 h-6" />
+          </div>
+          <p className="text-sm font-semibold text-white">No SRAM Saves Found</p>
+          <p className="text-xs text-neutral-400 max-w-sm mx-auto">
+            Cloud battery saves synced from supported games or uploaded here will appear in this tab (1 per title).
+          </p>
+        </motion.div>
+      ) : (
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5"
+        >
+          <AnimatePresence mode="popLayout">
+            {filteredSrams.map(s => {
+              const title = s.gameName || s.itemName || s.itemId;
+              const downloadUrl = s.downloadUrl || jellyfinApi.getApiUrl(`jellyemu/sram/${s.itemId}/${userId}`);
+
+              return (
+                <motion.div
+                  key={s.itemId}
+                  variants={cardVariants}
+                  layout
+                  whileHover={{ y: -4, scale: 1.01 }}
+                  transition={{ type: 'spring', stiffness: 450, damping: 25 }}
+                >
+                  <Card className="bg-[#121216]/90 border border-white/10 shadow-md hover:border-white/30 hover:shadow-xl transition-all duration-200 group">
+                    <CardBody className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-xs sm:text-sm font-semibold text-white truncate" title={title}>
+                            {title}
+                          </h3>
+                          {s.platform && (
+                            <p className="text-[11px] text-neutral-400 flex items-center gap-1 mt-0.5">
+                              <Gamepad2 className="w-3 h-3 text-white shrink-0" />
+                              <span className="truncate">{s.platform}</span>
+                            </p>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-bold text-white shrink-0">
+                          SRAM
+                        </span>
+                      </div>
+
+                      {s.region && (
+                        <div className="flex flex-wrap gap-1">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-neutral-300 text-[10px] font-medium">
+                            <Globe className="w-2.5 h-2.5" />
+                            {s.region}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Date/Time & Size */}
+                      <div className="flex items-center justify-between text-xs text-neutral-400 pt-1">
+                        {s.lastModified && (
+                          <span className="flex items-center gap-1 text-[11px] truncate" title={formatDateTime(s.lastModified)}>
+                            <Calendar className="w-3 h-3 text-neutral-400 shrink-0" />
+                            <span className="truncate">{formatDateTime(s.lastModified)}</span>
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] text-neutral-400 shrink-0">{formatSize(s.sizeBytes)}</span>
+                      </div>
+
+                      {/* Action Buttons: Download, Upload, Delete */}
+                      <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                        <motion.a
+                          whileHover={{ scale: 1.03 }}
+                          whileTap={{ scale: 0.96 }}
+                          href={downloadUrl}
+                          download={`${title.replace(/[^a-zA-Z0-9 _-]/g, '_')}.sav`}
+                          title="Download SRAM (.sav)"
+                          className="flex-1 h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition-colors flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download</span>
+                        </motion.a>
+                        <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.94 }}>
+                          <Button
+                            size="sm"
+                            variant="flat"
+                            isIconOnly
+                            isLoading={uploadingItemId === s.itemId}
+                            onPress={() => triggerReplaceSram(s.itemId)}
+                            title="Upload / Replace SRAM (.sav / .srm)"
+                            className="bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/10 cursor-pointer shrink-0"
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                          </Button>
+                        </motion.div>
+                        <motion.div whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}>
+                          <Button
+                            size="sm"
+                            variant="light"
+                            isIconOnly
+                            onPress={() => handleDeleteSram(s.itemId, title)}
+                            title="Delete SRAM Save"
+                            className="text-neutral-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </motion.div>
+                      </div>
+                    </CardBody>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </motion.div>
+      ))}
+
+      {/* Upload New SRAM Modal */}
+      <Modal
+        isOpen={uploadModalOpen}
+        onOpenChange={setUploadModalOpen}
+        size="md"
+        backdrop="blur"
+        placement="center"
+        classNames={{
+          base: 'bg-[#121216] border border-white/15 text-white shadow-2xl rounded-2xl',
+          header: 'border-b border-white/10 px-5 py-4',
+          body: 'px-5 py-5 space-y-4',
+          footer: 'border-t border-white/10 px-5 py-3.5',
+          closeButton: 'text-neutral-400 hover:text-white hover:bg-white/10'
+        }}
+      >
+        <ModalContent>
+          {() => (
+            <>
+              <ModalHeader className="flex items-center gap-2 text-sm font-semibold">
+                <Upload className="w-4 h-4 text-white" />
+                <span>Upload SRAM Save</span>
+              </ModalHeader>
+              <ModalBody>
+                {loadingGames ? (
+                  <div className="flex items-center justify-center py-6">
+                    <Spinner size="sm" color="primary" />
+                  </div>
+                ) : (
+                  <>
+                    <CustomSelect
+                      label="Game (SRAM-Supported Systems)"
+                      value={uploadGameId}
+                      onChange={val => setUploadGameId(val)}
+                      options={libraryGames.map(g => ({
+                        value: g.id,
+                        label: g.platform ? `${g.name} (${g.platform})` : g.name
+                      }))}
+                      size="sm"
+                    />
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-neutral-300 block">
+                        SRAM File (.sav, .srm, .json)
+                      </label>
+                      <input
+                        type="file"
+                        accept=".sav,.srm,.json"
+                        onChange={e => setUploadFile(e.target.files?.[0] || null)}
+                        className="w-full text-xs text-neutral-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-white/15 file:text-xs file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20 cursor-pointer"
+                      />
+                      <p className="text-[11px] text-neutral-400">
+                        Each title stores 1 cloud SRAM save. Uploading replaces any existing SRAM for that game.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </ModalBody>
+              <ModalFooter>
+                <Button
+                  size="sm"
+                  variant="flat"
+                  onPress={() => setUploadModalOpen(false)}
+                  className="bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="solid"
+                  isDisabled={!uploadGameId || !uploadFile}
+                  isLoading={uploadBusy}
+                  onPress={handleUploadNewSram}
+                  className="bg-white text-black hover:bg-neutral-200 font-semibold cursor-pointer"
+                >
+                  Upload SRAM
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
 
       {/* Public Save Share Modal */}
       <Modal

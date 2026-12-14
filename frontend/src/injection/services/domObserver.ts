@@ -460,7 +460,7 @@ export const domObserver = {
 
       const userId = injectionService.getCurrentUserId() || '';
 
-      // Save State Browser Entry
+      // Save Browser Entry
       const savesEntry = document.createElement('a');
       savesEntry.className = 'emby-button jellyemu-prefs-entry listItem-border';
       savesEntry.href = '#/jellyemu-saves' + (userId ? '?userId=' + userId : '');
@@ -469,7 +469,7 @@ export const domObserver = {
         <div class="listItem">
           <span class="material-icons listItemIcon listItemIcon-transparent save" aria-hidden="true"></span>
           <div class="listItemBody">
-            <div class="listItemBodyText">Save State Browser</div>
+            <div class="listItemBodyText">Save Browser</div>
           </div>
         </div>
       `;
