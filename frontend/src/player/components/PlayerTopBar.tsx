@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Chip } from '@heroui/react';
-import { ArrowLeft, Glasses, Box, Radio } from 'lucide-react';
+import { Glasses, Box, Radio } from 'lucide-react';
 import { PlayerBridge } from '../services/playerBridge';
 
 interface PlayerTopBarProps {
@@ -107,19 +107,6 @@ export const PlayerTopBar: React.FC<PlayerTopBarProps> = ({
             <Box className="w-4 h-4" />
           </Button>
         )}
-
-        {/* Exit Button */}
-        <Button
-          size="sm"
-          variant="flat"
-          title="Exit Emulation"
-          aria-label="Exit Emulation"
-          onPress={() => PlayerBridge.exit()}
-          className="h-8 w-8 sm:w-auto min-w-8 px-0 sm:px-3 text-xs bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors font-medium"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">Exit</span>
-        </Button>
       </div>
     </header>
   );

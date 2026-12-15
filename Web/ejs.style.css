@@ -84,6 +84,29 @@ canvas.ejs_canvas,
     transition: opacity .4s ease, transform .4s ease;
 }
 
+.je-loader-back {
+    position: absolute;
+    z-index: 2;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+    text-decoration: none;
+}
+
+.je-loader-back:focus-visible {
+    outline: 2px solid #00a4dc;
+    outline-offset: 2px;
+}
+
 #je-loader.je-dismiss {
     opacity: 0;
     transform: scale(1.03);
@@ -218,7 +241,7 @@ canvas.ejs_canvas,
     z-index: 0;
 }
 
-#je-loader > *:not(#je-loader-backdrop) {
+#je-loader > *:not(#je-loader-backdrop):not(.je-loader-back) {
     position: relative;
     z-index: 1;
 }
