@@ -334,6 +334,8 @@ namespace JellyEmu.Tests
 
             _libraryManagerMock.Setup(l => l.GetItemList(It.IsAny<InternalItemsQuery>()))
                 .Returns(new[] { gameItem });
+            _libraryManagerMock.Setup(l => l.GetItemById(gameId))
+                .Returns(gameItem);
 
             var controller = CreateController(useClaims: true);
 
@@ -345,8 +347,8 @@ namespace JellyEmu.Tests
             var putResult = await controller.Put("saves/Chrono Trigger (USA).srm");
             Assert.IsType<StatusCodeResult>(putResult);
 
-            // Verify mirrored to JellyEmu web save: jellyemu-saves/<userId>/slot1/<itemId>.sav
-            var webSavPath = Path.Combine(_tempDir, "jellyemu-saves", _testUser.Id.ToString("N"), "slot1", $"{gameId:N}.sav");
+            // Verify mirrored to JellyEmu web save: jellyemu-saves/<userId>/<itemId>/<rom_name>.sav
+            var webSavPath = Path.Combine(_tempDir, "jellyemu-saves", _testUser.Id.ToString("N"), gameId.ToString("N"), "Chrono Trigger (USA).sav");
             Assert.True(File.Exists(webSavPath));
             Assert.Equal(srmBytes, File.ReadAllBytes(webSavPath));
 
