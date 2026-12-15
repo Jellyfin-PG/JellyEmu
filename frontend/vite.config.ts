@@ -26,14 +26,34 @@ function readCsprojVersion(): string {
   return version;
 }
 
+function readRetroKitVersion(): string {
+  try {
+    const rkPkgPath = resolve(__dirname, 'node_modules/@grimmdev/retrokit/package.json');
+    const rkPkg = JSON.parse(readFileSync(rkPkgPath, 'utf-8'));
+    if (rkPkg?.version) return String(rkPkg.version);
+  } catch {
+    // Fallback to frontend/package.json
+  }
+  try {
+    const pkgPath = resolve(__dirname, 'package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'));
+    const raw = String(pkg?.dependencies?.['@grimmdev/retrokit'] || '');
+    return raw.replace(/^[^0-9]*/, '') || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
 const appVersion = readCsprojVersion();
+const retrokitVersion = readRetroKitVersion();
 
 export default defineConfig({
   plugins: [react()],
   base: './',
   define: {
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
-    __APP_VERSION__: JSON.stringify(appVersion)
+    __APP_VERSION__: JSON.stringify(appVersion),
+    __RETROKIT_VERSION__: JSON.stringify(retrokitVersion)
   },
   build: {
     outDir: resolve(__dirname, '../Web/dist'),

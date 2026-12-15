@@ -30,7 +30,7 @@ export const AboutTab: React.FC = () => {
               </div>
               <div className="flex justify-between py-1.5 border-b border-white/10">
                 <span className="text-slate-400 font-medium">Core Runtime</span>
-                <span className="text-white font-medium">RetroKit (Libretro + EmulatorJS + Play! + PICO-8)</span>
+                <span className="font-mono font-semibold text-white">RetroKit v{__RETROKIT_VERSION__}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-white/10">
                 <span className="text-slate-400 font-medium">Target Jellyfin Server</span>
