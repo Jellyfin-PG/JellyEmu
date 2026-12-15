@@ -57,14 +57,20 @@
     <EmbeddedResource Include="Web/jellyemu.utils.js" />
     <!-- Frontend Injection Modules -->
     <EmbeddedResource Include="Web/Injection/*" />
-    <!-- Frontend Compiled Dist Assets -->
-    <EmbeddedResource Include="Web/dist/**" />
     <!-- Resources -->
     <EmbeddedResource Include="Resources\system_bios.json" />
   </ItemGroup>
 
   <Target Name="BuildFrontend" BeforeTargets="BeforeBuild;AssignTargetPaths;PrepareForBuild" Condition="Exists('frontend/package.json') And '$(SkipFrontendBuild)' != 'true'">
     <Exec Command="npm run build" WorkingDirectory="frontend" />
+  </Target>
+
+  <!-- Evaluate the generated asset glob after the frontend build has run. -->
+  <Target Name="IncludeFrontendAssets" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildFrontend">
+    <Error Condition="!Exists('Web/dist/jellyemu.player.bundle.js') Or !Exists('Web/dist/jellyemu.index.bundle.css')" Text="The compiled JellyEmu player assets are missing." />
+    <ItemGroup>
+      <EmbeddedResource Include="Web/dist/**" />
+    </ItemGroup>
   </Target>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
