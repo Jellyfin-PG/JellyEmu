@@ -21,9 +21,18 @@ export function useBiosManager() {
     scan();
   }, [scan]);
 
+  const activateBios = useCallback(async (system: string, relativePath: string): Promise<boolean> => {
+    const ok = await biosService.setActiveBios(system, relativePath);
+    if (ok) {
+      await scan();
+    }
+    return ok;
+  }, [scan]);
+
   return {
     biosGroups,
     loading,
-    rescan: scan
+    rescan: scan,
+    activateBios
   };
 }

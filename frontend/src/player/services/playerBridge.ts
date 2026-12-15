@@ -463,6 +463,33 @@ export class PlayerBridge {
       }
     }
 
+    // Pre-load saved core options (localStorage + server) BEFORE emu.load() so boot-time options take effect
+    const preLoadCoreOpts: Record<string, string> = {
+      ...this.loadSavedCoreOptions(coreLower || config.core)
+    };
+    if (config.userId) {
+      try {
+        const coreKey = config.platformTag || coreLower || config.core || 'default';
+        const optResp = await fetch(
+          this.getUrl(`/jellyemu/prefs/${config.userId}?scope=system&targetId=${encodeURIComponent(coreKey)}`),
+          { headers: this.getAuthHeaders() }
+        );
+        if (optResp.ok) {
+          const data = await optResp.json();
+          const rawJson = data?.preferences?.coreOptionsJson;
+          if (rawJson && typeof rawJson === 'string') {
+            const parsed = JSON.parse(rawJson);
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === 'string') preLoadCoreOpts[k] = v;
+            }
+          }
+        }
+      } catch {}
+    }
+    for (const [k, v] of Object.entries(preLoadCoreOpts)) {
+      this.emu.options.setOption(k, v);
+    }
+
     // Load Game via RetroKit
     await this.emu.load(romInput, {
       core: config.core,
@@ -508,27 +535,6 @@ export class PlayerBridge {
     }
     if (config.smrate) {
       this.applySlowMotionRate(String(config.smrate));
-    }
-
-    // Load per-user saved core options from server endpoint
-    if (config.userId) {
-      const coreKey = config.platformTag || this.getCoreName();
-      fetch(this.getUrl(`/jellyemu/prefs/${config.userId}?scope=system&targetId=${encodeURIComponent(coreKey)}`), {
-        headers: this.getAuthHeaders()
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          const rawJson = data?.preferences?.coreOptionsJson;
-          if (rawJson && typeof rawJson === 'string') {
-            const parsed = JSON.parse(rawJson);
-            for (const [k, v] of Object.entries(parsed)) {
-              if (typeof v === 'string') {
-                this.emu?.options.setOption(k, v);
-              }
-            }
-          }
-        })
-        .catch(() => {});
     }
 
     // Load and apply per-user (or default) input bindings into RetroKit
