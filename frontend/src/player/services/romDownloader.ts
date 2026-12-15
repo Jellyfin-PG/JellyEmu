@@ -1,3 +1,5 @@
+import { readResponseWithProgress } from './streamProgress';
+
 export interface RomDownloadResult {
   ok: boolean;
   buffer?: ArrayBuffer;
@@ -51,8 +53,7 @@ export async function downloadRomWithProgress(
   if (!resp.ok) {
     return { ok: false, contentDisposition: '', romName: '', romExt: '' };
   }
-  const buffer = await resp.arrayBuffer();
-  onProgress?.(buffer.byteLength, buffer.byteLength);
+  const buffer = await readResponseWithProgress(resp, onProgress);
   return {
     ok: true,
     buffer,
