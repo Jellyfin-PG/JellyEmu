@@ -365,18 +365,21 @@ namespace JellyEmu.Controllers
                         {
                             var f = fg.First();
                             bool isFound = false;
+                            bool isActive = false;
                             string status = "Missing";
                             string? activePath = null;
 
                             if (!string.IsNullOrEmpty(f.Md5) && installedByMd5.TryGetValue(f.Md5, out var instByMd5))
                             {
                                 isFound = true;
+                                isActive = instByMd5.IsActive;
                                 status = instByMd5.Status;
                                 activePath = instByMd5.RelativePath;
                             }
                             else if (installedByName.TryGetValue(f.FileNameOnly, out var instByName))
                             {
                                 isFound = true;
+                                isActive = instByName.IsActive;
                                 status = instByName.Status;
                                 activePath = instByName.RelativePath;
                             }
@@ -389,6 +392,7 @@ namespace JellyEmu.Controllers
                                 sha1 = f.Sha1,
                                 size = f.Size,
                                 found = isFound,
+                                isActive = isActive,
                                 status = status,
                                 activePath = activePath
                             };

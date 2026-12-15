@@ -7,6 +7,7 @@ export interface BiosFileEntry {
   sha1?: string;
   size?: number;
   found: boolean;
+  isActive?: boolean;
   status?: string;
   activePath?: string;
 }

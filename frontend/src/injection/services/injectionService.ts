@@ -189,6 +189,70 @@ export const injectionService = {
     }
   },
 
+  getAllUserSrams: async (userId: string): Promise<import('../../types/injection').SramSaveEntry[]> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/srams/${userId}`);
+      const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
+  },
+
+  uploadSram: async (itemId: string, userId: string, file: File): Promise<boolean> => {
+    try {
+      const buf = await file.arrayBuffer();
+      if (buf.byteLength < 8) return false;
+      const isJson = file.name.toLowerCase().endsWith('.json');
+      const url = jellyfinApi.getApiUrl(`jellyemu/sram/${itemId}/${userId}`);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': isJson ? 'application/json' : 'application/octet-stream',
+          ...injectionService.getAuthHeaders()
+        },
+        body: buf
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  deleteSram: async (itemId: string, userId: string): Promise<boolean> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/sram/${itemId}/${userId}`);
+      const res = await fetch(url, {
+        method: 'DELETE',
+        headers: injectionService.getAuthHeaders()
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  getUserGames: async (userId: string): Promise<Array<{ id: string; name: string; tags: string[] }>> => {
+    try {
+      const url = jellyfinApi.getApiUrl(
+        `Items?Recursive=true&IncludeItemTypes=Book,Game&Tags=JellyEmu&Fields=Tags&UserId=${encodeURIComponent(userId)}`
+      );
+      const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const items = Array.isArray(data?.Items) ? data.Items : [];
+      return items.map((it: any) => ({
+        id: String(it.Id || ''),
+        name: String(it.Name || it.Id || ''),
+        tags: Array.isArray(it.Tags) ? it.Tags : []
+      }));
+    } catch {
+      return [];
+    }
+  },
+
   getSaveShareStatus: async (
     itemId: string,
     userId: string,

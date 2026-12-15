@@ -19,6 +19,7 @@ namespace JellyEmu.Services
         public static string Sram(string itemId, string userId, int slot) => $"sram:{itemId}:{userId}:{slot}";
         public static string SaveSlots(string itemId, string userId) => $"saveslots:{itemId}:{userId}";
         public static string UserSaves(string userId) => $"savesuser:{userId}";
+        public static string UserSrams(string userId) => $"sramsuser:{userId}";
         public static string SaveScreenshot(string itemId, string userId, int slot) => $"saveshot:{itemId}:{userId}:{slot}";
         
         public static string EffectivePrefs(string userId, string? platform) => $"prefseff:{userId}:{platform?.Trim().ToLowerInvariant() ?? string.Empty}";

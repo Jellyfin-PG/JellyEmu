@@ -10,8 +10,9 @@ interface BiosSectionProps {
 }
 
 export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) => {
-  const { biosGroups, loading, rescan } = useBiosManager();
+  const { biosGroups, loading, rescan, activateBios } = useBiosManager();
   const [biosFilter, setBiosFilter] = useState<string>('');
+  const [activatingKey, setActivatingKey] = useState<string | null>(null);
 
   const formatBytes = (bytes?: number) => {
     if (!bytes) return '';
@@ -132,7 +133,16 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                       className="bg-white/[0.03] border border-white/10 rounded-xl overflow-hidden shadow-none"
                     >
                       <div className="space-y-2 py-2">
-                        {files.map((file, fileIdx) => (
+                        {files.map((file, fileIdx) => {
+                          const isVerified = file.found && file.status === 'Verified' && Boolean(file.activePath);
+                          const isActivated = isVerified && (
+                            group.activeAssignment
+                              ? file.activePath === group.activeAssignment
+                              : Boolean(file.isActive)
+                          );
+                          const rowKey = `${group.system}:${file.filename}:${fileIdx}`;
+
+                          return (
                           <div
                             key={`${file.filename}-${fileIdx}`}
                             className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-xl bg-[#141418] border border-white/10 text-xs gap-2"
@@ -149,7 +159,7 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                                 <p className="font-mono text-[10px] text-slate-500">MD5: {file.md5}</p>
                               )}
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 shrink-0">
                               <Chip
                                 size="sm"
                                 color={file.found ? "success" : "default"}
@@ -157,9 +167,31 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                               >
                                 {file.found ? (file.status || "Verified") : "Missing"}
                               </Chip>
+                              <Button
+                                size="sm"
+                                radius="full"
+                                isDisabled={!isVerified || isActivated}
+                                isLoading={activatingKey === rowKey}
+                                onPress={async () => {
+                                  if (!file.activePath) return;
+                                  setActivatingKey(rowKey);
+                                  await activateBios(group.system, file.activePath);
+                                  setActivatingKey(null);
+                                }}
+                                className={`h-6 px-3 text-[11px] font-semibold rounded-full border transition-colors ${
+                                  isActivated
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 cursor-default opacity-100'
+                                    : isVerified
+                                      ? 'bg-neutral-700/70 hover:bg-neutral-600/80 text-neutral-200 border-white/15 cursor-pointer'
+                                      : 'bg-neutral-800/60 text-neutral-500 border-white/10 opacity-40 cursor-not-allowed'
+                                }`}
+                              >
+                                {isActivated ? 'Activated' : 'Activate'}
+                              </Button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </AccordionItem>
                   );

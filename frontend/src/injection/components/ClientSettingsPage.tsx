@@ -519,7 +519,7 @@ export const ClientSettingsPage: React.FC = () => {
                       />
 
                       <CustomSelect
-                        label="Autosave on Exit"
+                        label="Auto-Save SRAM"
                         value={globalPrefs.autosave !== undefined && globalPrefs.autosave !== '' ? globalPrefs.autosave : DEFAULT_GLOBAL_PREFS.autosave}
                         onChange={val => setGlobalPrefs(p => ({ ...p, autosave: val }))}
                         options={options.autosave || []}

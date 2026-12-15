@@ -509,13 +509,7 @@ namespace JellyEmu.Controllers
                 return Ok(empty);
             }
 
-            var knownRegions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "USA","Europe","Japan","World","Australia","Brazil","Canada","China",
-                "France","Germany","Italy","Korea","Netherlands","Russia","Spain","Sweden",
-                "Asia","Scandinavia","Unlicensed","Prototype","Demo","Sample"
-            };
-
+            var knownRegions = KnownRegions;
             var results = new List<object>();
             var slotDirs = Directory.GetDirectories(userDir, "slot*")
                 .Where(d => int.TryParse(Path.GetFileName(d).AsSpan(4), out _));
@@ -530,44 +524,7 @@ namespace JellyEmu.Controllers
                     if (!IsValidId(itemId)) continue;
 
                     var fi = new System.IO.FileInfo(stateFile);
-
-                    string gameName = itemId, platform = string.Empty, region = string.Empty;
-                    bool hasArt = false;
-
-                    try
-                    {
-                        var item = LibraryManager.GetItemById(itemId);
-                        if (item != null)
-                        {
-                            gameName = item.Name;
-                            hasArt   = item.HasImage(MediaBrowser.Model.Entities.ImageType.Primary);
-                            
-                            var resolvedPlatform = ResolvePlatformTag(item);
-                            if (!string.IsNullOrEmpty(resolvedPlatform) && !resolvedPlatform.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
-                            {
-                                platform = resolvedPlatform;
-                            }
-
-                            if (item.Tags != null)
-                            {
-                                foreach (var tag in item.Tags)
-                                {
-                                    if (tag.Equals("JellyEmu", StringComparison.OrdinalIgnoreCase) ||
-                                        tag.Equals("Game", StringComparison.OrdinalIgnoreCase) ||
-                                        tag.Equals("Unsupported", StringComparison.OrdinalIgnoreCase)) continue;
-
-                                    if (knownRegions.Contains(tag))
-                                    {
-                                        if (string.IsNullOrEmpty(region)) region = tag;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogDebug(ex, "Failed to resolve item metadata for item {ItemId}", SanitizeForLog(itemId));
-                    }
+                    var (gameName, platform, region, hasArt) = ResolveItemMetadata(itemId, knownRegions);
 
                     results.Add(new
                     {
@@ -954,8 +911,156 @@ namespace JellyEmu.Controllers
             return safeName.Length == 0 || safeName.All(c => c == '.') ? itemId : safeName;
         }
 
+        private static readonly HashSet<string> KnownRegions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "USA","Europe","Japan","World","Australia","Brazil","Canada","China",
+            "France","Germany","Italy","Korea","Netherlands","Russia","Spain","Sweden",
+            "Asia","Scandinavia","Unlicensed","Prototype","Demo","Sample"
+        };
+
+        private (string GameName, string Platform, string Region, bool HasArt) ResolveItemMetadata(string itemId, HashSet<string> knownRegions)
+        {
+            string gameName = itemId, platform = string.Empty, region = string.Empty;
+            bool hasArt = false;
+
+            try
+            {
+                var item = LibraryManager.GetItemById(itemId);
+                if (item != null)
+                {
+                    gameName = item.Name;
+                    hasArt   = item.HasImage(MediaBrowser.Model.Entities.ImageType.Primary);
+
+                    var resolvedPlatform = ResolvePlatformTag(item);
+                    if (!string.IsNullOrEmpty(resolvedPlatform) && !resolvedPlatform.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+                    {
+                        platform = resolvedPlatform;
+                    }
+
+                    if (item.Tags != null)
+                    {
+                        foreach (var tag in item.Tags)
+                        {
+                            if (tag.Equals("JellyEmu", StringComparison.OrdinalIgnoreCase) ||
+                                tag.Equals("Game", StringComparison.OrdinalIgnoreCase) ||
+                                tag.Equals("Unsupported", StringComparison.OrdinalIgnoreCase)) continue;
+
+                            if (knownRegions.Contains(tag) && string.IsNullOrEmpty(region))
+                            {
+                                region = tag;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug(ex, "Failed to resolve item metadata for item {ItemId}", SanitizeForLog(itemId));
+            }
+
+            return (gameName, platform, region, hasArt);
+        }
+
         /// <summary>
-        /// Returns 200 if SRAM data exists for the given user/item/slot, 404 otherwise.
+        /// Checks whether canonical SRAM exists without returning 404.
+        /// Path: GET /jellyemu/sram/exists/{itemId}/{userId}
+        /// </summary>
+        [HttpGet("/jellyemu/sram/exists/{itemId}/{userId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public IActionResult GetSramExists(string itemId, string userId)
+        {
+            if (!IsValidId(itemId) || !IsValidId(userId))
+                return BadRequest("Invalid item or user ID.");
+            if (!VerifyUser(userId)) return Forbid();
+
+            var path = GetSramPath(userId, itemId, 1);
+            if (!System.IO.File.Exists(path))
+            {
+                return Ok(new
+                {
+                    exists = false,
+                    sizeBytes = (long?)null,
+                    lastModified = (string?)null
+                });
+            }
+
+            var fi = new FileInfo(path);
+            return Ok(new
+            {
+                exists = true,
+                sizeBytes = fi.Length,
+                lastModified = fi.LastWriteTimeUtc.ToString("O")
+            });
+        }
+
+        /// <summary>
+        /// Returns all canonical SRAM saves for a user, enriched with library metadata.
+        /// Path: GET /jellyemu/srams/{userId}
+        /// </summary>
+        [HttpGet("/jellyemu/srams/{userId}")]
+        [Authorize]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public IActionResult ListSrams(string userId)
+        {
+            if (!IsValidId(userId))
+                return BadRequest("Invalid user ID.");
+            if (!VerifyUser(userId)) return Forbid();
+
+            var cacheKey = JellyEmuCacheKeys.UserSrams(userId);
+            if (CacheService.TryGetValue<List<object>>(cacheKey, out var cachedList) && cachedList != null)
+            {
+                return Ok(cachedList);
+            }
+
+            var userDir = GetSafeUserSavesDir(userId);
+            var sramDir = Path.Combine(userDir, "slot1");
+            if (!Directory.Exists(sramDir))
+            {
+                var empty = new List<object>();
+                CacheService.Set(cacheKey, empty, slidingExpiration: TimeSpan.FromMinutes(30));
+                return Ok(empty);
+            }
+
+            var results = new List<object>();
+            foreach (var sramFile in Directory.GetFiles(sramDir, "*.sav"))
+            {
+                var itemId = Path.GetFileNameWithoutExtension(sramFile);
+                if (!IsValidId(itemId)) continue;
+
+                var fi = new System.IO.FileInfo(sramFile);
+                var (gameName, platform, region, hasArt) = ResolveItemMetadata(itemId, KnownRegions);
+
+                results.Add(new
+                {
+                    itemId,
+                    gameName,
+                    platform,
+                    region,
+                    sizeBytes    = fi.Length,
+                    lastModified = fi.LastWriteTimeUtc.ToString("o"),
+                    hasArt,
+                    downloadUrl  = ToAppUrl($"jellyemu/sram/{itemId}/{userId}"),
+                });
+            }
+
+            results.Sort((a, b) =>
+            {
+                var aDate = (string)a.GetType().GetProperty("lastModified")!.GetValue(a)!;
+                var bDate = (string)b.GetType().GetProperty("lastModified")!.GetValue(b)!;
+                return string.Compare(bDate, aDate, StringComparison.Ordinal);
+            });
+
+            CacheService.Set(cacheKey, results, slidingExpiration: TimeSpan.FromMinutes(30));
+            return Ok(results);
+        }
+
+        /// <summary>
+        /// Returns 200 if canonical SRAM data exists for the given user/item, 404 otherwise.
         /// Path: HEAD /jellyemu/sram/{itemId}/{userId}
         /// Path: HEAD /jellyemu/sram/{itemId}/{userId}/{slot}
         /// </summary>
@@ -970,13 +1075,14 @@ namespace JellyEmu.Controllers
                 return BadRequest("Invalid item or user ID.");
             if (!VerifyUser(userId)) return Forbid();
 
-            var slotNum = Math.Max(1, slot ?? slotRoute ?? 1);
-            var path = GetSramPath(userId, itemId, slotNum);
+            var path = GetSramPath(userId, itemId, 1);
 
             if (System.IO.File.Exists(path))
             {
-                var lastModified = System.IO.File.GetLastWriteTimeUtc(path);
-                Response.Headers["last-modified"] = lastModified.ToString("R");
+                var fi = new FileInfo(path);
+                Response.Headers["last-modified"] = fi.LastWriteTimeUtc.ToString("R");
+                Response.Headers["accept-ranges"] = "bytes";
+                Response.ContentLength = fi.Length;
                 return Ok();
             }
 
@@ -984,7 +1090,7 @@ namespace JellyEmu.Controllers
         }
 
         /// <summary>
-        /// Downloads the binary SRAM data for a given user/item/slot.
+        /// Downloads the canonical binary SRAM data for a given user/item.
         /// Path: GET /jellyemu/sram/{itemId}/{userId}
         /// Path: GET /jellyemu/sram/{itemId}/{userId}/{slot}
         /// </summary>
@@ -999,40 +1105,40 @@ namespace JellyEmu.Controllers
                 return BadRequest("Invalid item or user ID.");
             if (!VerifyUser(userId)) return Forbid();
 
-            var slotNum = Math.Max(1, slot ?? slotRoute ?? 1);
+            const int slotNum = 1;
             var cacheKey = JellyEmuCacheKeys.Sram(itemId, userId, slotNum);
             if (CacheService.TryGetValue<byte[]>(cacheKey, out var cachedBytes) && cachedBytes != null)
             {
-                Logger.LogInformation("[JellyEmu] Pipeline: Serving SRAM from cache for item {ItemId} user {UserId} slot {Slot} ({Bytes} bytes)",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum, cachedBytes.Length);
-                return File(cachedBytes, "application/octet-stream", $"{itemId}.sav");
+                Logger.LogInformation("[JellyEmu] Pipeline: Serving SRAM from cache for item {ItemId} user {UserId} ({Bytes} bytes)",
+                    SanitizeForLog(itemId), SanitizeForLog(userId), cachedBytes.Length);
+                return File(cachedBytes, "application/octet-stream", $"{itemId}.sav", enableRangeProcessing: true);
             }
 
             var path = GetSramPath(userId, itemId, slotNum);
             if (!System.IO.File.Exists(path))
             {
-                Logger.LogInformation("[JellyEmu] No SRAM found for item {ItemId} user {UserId} slot {Slot}",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+                Logger.LogInformation("[JellyEmu] No SRAM found for item {ItemId} user {UserId}",
+                    SanitizeForLog(itemId), SanitizeForLog(userId));
                 return NotFound();
             }
 
             var fileInfo = new System.IO.FileInfo(path);
-            Logger.LogInformation("[JellyEmu] Pipeline: Serving SRAM for item {ItemId} user {UserId} slot {Slot} ({Bytes} bytes)",
-                SanitizeForLog(itemId), SanitizeForLog(userId), slotNum, fileInfo.Length);
+            Logger.LogInformation("[JellyEmu] Pipeline: Serving SRAM for item {ItemId} user {UserId} ({Bytes} bytes)",
+                SanitizeForLog(itemId), SanitizeForLog(userId), fileInfo.Length);
 
             if (CacheService.ShouldCacheBinary(fileInfo.Length))
             {
                 var bytes = System.IO.File.ReadAllBytes(path);
                 CacheService.Set(cacheKey, bytes, slidingExpiration: TimeSpan.FromMinutes(60));
-                return File(bytes, "application/octet-stream", $"{itemId}.sav");
+                return File(bytes, "application/octet-stream", $"{itemId}.sav", enableRangeProcessing: true);
             }
 
             var stream = System.IO.File.OpenRead(path);
-            return File(stream, "application/octet-stream", $"{itemId}.sav");
+            return File(stream, "application/octet-stream", $"{itemId}.sav", enableRangeProcessing: true);
         }
 
         /// <summary>
-        /// Uploads and stores binary SRAM data into the active (or specified) slot.
+        /// Uploads and stores canonical binary SRAM data for a given user/item (1 per title).
         /// Path: POST /jellyemu/sram/{itemId}/{userId}
         /// Path: POST /jellyemu/sram/{itemId}/{userId}/{slot}
         /// Body: Raw binary SRAM data.
@@ -1053,7 +1159,7 @@ namespace JellyEmu.Controllers
             if (Request.ContentLength is 0)
                 return BadRequest("Empty SRAM body.");
 
-            var slotNum = Math.Max(1, slot ?? slotRoute ?? 1);
+            const int slotNum = 1;
             var path = GetSramPath(userId, itemId, slotNum);
             var tempPath = path + ".tmp";
 
@@ -1070,18 +1176,27 @@ namespace JellyEmu.Controllers
                     return BadRequest("SRAM was empty or corrupt.");
                 }
 
-                Logger.LogInformation("[JellyEmu] Pipeline: Saved SRAM for item {ItemId} user {UserId} slot {Slot} ({Bytes} bytes)",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum, writtenFile.Length);
+                Logger.LogInformation("[JellyEmu] Pipeline: Saved SRAM for item {ItemId} user {UserId} ({Bytes} bytes)",
+                    SanitizeForLog(itemId), SanitizeForLog(userId), writtenFile.Length);
                 System.IO.File.Move(tempPath, path, overwrite: true);
 
-                // Evict cache entries
-                CacheService.Evict(JellyEmuCacheKeys.Sram(itemId, userId, slotNum));
+                var sramCacheKey = JellyEmuCacheKeys.Sram(itemId, userId, slotNum);
+                if (CacheService.ShouldCacheBinary(writtenFile.Length))
+                {
+                    var cachedBytes = await System.IO.File.ReadAllBytesAsync(path, HttpContext.RequestAborted).ConfigureAwait(false);
+                    CacheService.Set(sramCacheKey, cachedBytes, slidingExpiration: TimeSpan.FromMinutes(60));
+                }
+                else
+                {
+                    CacheService.Evict(sramCacheKey);
+                }
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(itemId, userId));
+                CacheService.Evict(JellyEmuCacheKeys.UserSrams(userId));
             }
             catch (Exception ex)
             {
-                Logger.LogError(ex, "[JellyEmu] Failed to write SRAM for item {ItemId} user {UserId} slot {Slot}",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+                Logger.LogError(ex, "[JellyEmu] Failed to write SRAM for item {ItemId} user {UserId}",
+                    SanitizeForLog(itemId), SanitizeForLog(userId));
                 if (System.IO.File.Exists(tempPath))
                     System.IO.File.Delete(tempPath);
                 throw;
@@ -1090,7 +1205,7 @@ namespace JellyEmu.Controllers
         }
 
         /// <summary>
-        /// Deletes SRAM data. Only the authenticated owner may delete their own SRAM.
+        /// Deletes canonical SRAM data. Only the authenticated owner may delete their own SRAM.
         /// Path: DELETE /jellyemu/sram/{itemId}/{userId}
         /// Path: DELETE /jellyemu/sram/{itemId}/{userId}/{slot}
         /// </summary>
@@ -1113,13 +1228,13 @@ namespace JellyEmu.Controllers
                 return Forbid();
             }
 
-            var slotNum = Math.Max(1, slot ?? slotRoute ?? 1);
+            const int slotNum = 1;
             var path = GetSramPath(userId, itemId, slotNum);
 
             if (!System.IO.File.Exists(path))
             {
-                Logger.LogInformation("[JellyEmu] Cannot delete: No SRAM found for item {ItemId} user {UserId} slot {Slot}",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+                Logger.LogInformation("[JellyEmu] Cannot delete: No SRAM found for item {ItemId} user {UserId}",
+                    SanitizeForLog(itemId), SanitizeForLog(userId));
                 return NotFound();
             }
 
@@ -1128,15 +1243,16 @@ namespace JellyEmu.Controllers
                 System.IO.File.Delete(path);
                 CacheService.Evict(JellyEmuCacheKeys.Sram(itemId, userId, slotNum));
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(itemId, userId));
+                CacheService.Evict(JellyEmuCacheKeys.UserSrams(userId));
 
-                Logger.LogInformation("[JellyEmu] Successfully deleted SRAM for item {ItemId} user {UserId} slot {Slot}",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+                Logger.LogInformation("[JellyEmu] Successfully deleted SRAM for item {ItemId} user {UserId}",
+                    SanitizeForLog(itemId), SanitizeForLog(userId));
                 return NoContent();
             }
             catch (Exception ex)
             {
-                Logger.LogError(ex, "[JellyEmu] Failed to delete SRAM file for item {ItemId} user {UserId} slot {Slot}",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
+                Logger.LogError(ex, "[JellyEmu] Failed to delete SRAM file for item {ItemId} user {UserId}",
+                    SanitizeForLog(itemId), SanitizeForLog(userId));
                 return StatusCode(StatusCodes.Status500InternalServerError);
             }
         }

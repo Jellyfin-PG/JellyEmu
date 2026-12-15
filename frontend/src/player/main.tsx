@@ -40,6 +40,7 @@ export function initPlayer() {
       platformTag: rawConfig.platformTag || (window as any).EJS_platformTag || rawPlayerData.platformTag || '',
       core: rawPlayerData.core || (window as any).EJS_core || rawConfig.core || '',
       romUrl: rawPlayerData.romUrl || rawConfig.romUrl || '',
+      biosUrl: rawPlayerData.biosUrl || rawConfig.biosUrl || '',
       saveGetUrl: rawPlayerData.saveGetUrl || rawConfig.saveGetUrl || '',
       savePostUrl: rawPlayerData.savePostUrl || rawConfig.savePostUrl || '',
       activeSlot: rawPlayerData.activeSlot ?? rawConfig.activeSlot ?? 1,

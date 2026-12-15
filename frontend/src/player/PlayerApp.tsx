@@ -466,7 +466,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             userId={initialData.userId}
             gameName={initialData.gameName}
             supportsSaveStates={supportsSaveStates ?? (!isPlay && !isPico8)}
-            supportsSram={supportsSram ?? true}
+            supportsSram={supportsSram ?? false}
             isOpen={savesDisclosure.isOpen}
             onOpenChange={savesDisclosure.onOpenChange}
           />

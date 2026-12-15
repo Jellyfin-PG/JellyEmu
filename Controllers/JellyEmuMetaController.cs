@@ -192,8 +192,8 @@ namespace JellyEmu.Controllers
 
         public static readonly List<SelectOption> AvailableAutosave = new()
         {
-            new("0", "Disabled (Manual Saves Only)"),
-            new("1", "Enabled (Auto Save State)")
+            new("0", "Disabled (Manual SRAM Sync Only)"),
+            new("1", "Enabled (Auto-Sync SRAM)")
         };
 
         public static readonly List<SelectOption> AvailableHaptics = new()
