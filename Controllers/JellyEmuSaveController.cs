@@ -537,7 +537,7 @@ namespace JellyEmu.Controllers
                         lastModified = fi.LastWriteTimeUtc.ToString("o"),
                         hasArt,
                         hasScreenshot = System.IO.File.Exists(GetSaveScreenshotPath(userId, itemId, slotNumber)),
-                        downloadUrl   = ToAppUrl($"jellyemu/save/{itemId}/{userId}?slot={slotNumber}"),
+                        downloadUrl   = ToAppUrl($"jellyemu/download/{IssueDownloadTicket(userId, itemId, isSram: false, slotNumber)}"),
                     });
                 }
             }
@@ -911,6 +911,54 @@ namespace JellyEmu.Controllers
             return safeName.Length == 0 || safeName.All(c => c == '.') ? itemId : safeName;
         }
 
+        private sealed record DownloadTicket(string UserId, string ItemId, bool IsSram, int Slot);
+
+        private string IssueDownloadTicket(string userId, string itemId, bool isSram, int slot)
+        {
+            var ticket = Guid.NewGuid().ToString("N");
+            CacheService.Set(
+                $"dlticket:{ticket}",
+                new DownloadTicket(userId, itemId, isSram, slot),
+                slidingExpiration: TimeSpan.FromMinutes(30));
+            return ticket;
+        }
+
+        /// <summary>
+        /// Downloads a save state or SRAM file using a user-scoped ticket issued by ListSaves/ListSrams.
+        /// Path: GET /jellyemu/download/{ticket}
+        /// </summary>
+        [HttpGet("/jellyemu/download/{ticket}")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public IActionResult DownloadByTicket(string ticket, [FromQuery] string? filename = null)
+        {
+            if (string.IsNullOrWhiteSpace(ticket) || !IsValidId(ticket))
+                return NotFound();
+
+            if (!CacheService.TryGetValue<DownloadTicket>($"dlticket:{ticket}", out var info) || info == null)
+                return NotFound();
+
+            var path = info.IsSram
+                ? GetSramPath(info.UserId, info.ItemId, 1)
+                : GetSavePath(info.UserId, info.ItemId, Math.Max(1, info.Slot));
+
+            if (!System.IO.File.Exists(path))
+                return NotFound();
+
+            var defaultExt = info.IsSram ? "sav" : "state";
+            var downloadName = info.IsSram ? Path.GetFileName(path) : $"{info.ItemId}.{defaultExt}";
+            if (!string.IsNullOrWhiteSpace(filename))
+            {
+                var safeName = new string(Path.GetFileName(filename).Where(c => char.IsLetterOrDigit(c) || c is ' ' or '_' or '-' or '.').ToArray()).Trim();
+                if (!string.IsNullOrWhiteSpace(safeName))
+                    downloadName = safeName;
+            }
+
+            var stream = System.IO.File.OpenRead(path);
+            return File(stream, "application/octet-stream", downloadName, enableRangeProcessing: true);
+        }
+
         private static readonly HashSet<string> KnownRegions = new(StringComparer.OrdinalIgnoreCase)
         {
             "USA","Europe","Japan","World","Australia","Brazil","Canada","China",
@@ -1018,8 +1066,7 @@ namespace JellyEmu.Controllers
             }
 
             var userDir = GetSafeUserSavesDir(userId);
-            var sramDir = Path.Combine(userDir, "slot1");
-            if (!Directory.Exists(sramDir))
+            if (!Directory.Exists(userDir))
             {
                 var empty = new List<object>();
                 CacheService.Set(cacheKey, empty, slidingExpiration: TimeSpan.FromMinutes(30));
@@ -1027,25 +1074,63 @@ namespace JellyEmu.Controllers
             }
 
             var results = new List<object>();
-            foreach (var sramFile in Directory.GetFiles(sramDir, "*.sav"))
-            {
-                var itemId = Path.GetFileNameWithoutExtension(sramFile);
-                if (!IsValidId(itemId)) continue;
+            var seenItemIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+            // Scan jellyemu-saves/{userId}/{itemId}/*.sav
+            foreach (var subDir in Directory.GetDirectories(userDir))
+            {
+                var dirName = Path.GetFileName(subDir);
+                if (dirName.StartsWith("slot", StringComparison.OrdinalIgnoreCase) || !IsValidId(dirName))
+                    continue;
+
+                var sramFile = Directory.EnumerateFiles(subDir)
+                    .Where(f => f.EndsWith(".sav", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".srm", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(System.IO.File.GetLastWriteTimeUtc)
+                    .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
+                    .FirstOrDefault();
+                if (string.IsNullOrEmpty(sramFile)) continue;
+
+                seenItemIds.Add(dirName);
                 var fi = new System.IO.FileInfo(sramFile);
-                var (gameName, platform, region, hasArt) = ResolveItemMetadata(itemId, KnownRegions);
+                var (gameName, platform, region, hasArt) = ResolveItemMetadata(dirName, KnownRegions);
 
                 results.Add(new
                 {
-                    itemId,
+                    itemId       = dirName,
                     gameName,
                     platform,
                     region,
                     sizeBytes    = fi.Length,
                     lastModified = fi.LastWriteTimeUtc.ToString("o"),
                     hasArt,
-                    downloadUrl  = ToAppUrl($"jellyemu/sram/{itemId}/{userId}"),
+                    downloadUrl  = ToAppUrl($"jellyemu/download/{IssueDownloadTicket(userId, dirName, isSram: true, 1)}"),
                 });
+            }
+
+            // Include any legacy slot1/*.sav not yet in jellyemu-saves/{userId}/{itemId}/
+            var legacyDir = Path.Combine(userDir, "slot1");
+            if (Directory.Exists(legacyDir))
+            {
+                foreach (var sramFile in Directory.GetFiles(legacyDir, "*.sav"))
+                {
+                    var itemId = Path.GetFileNameWithoutExtension(sramFile);
+                    if (!IsValidId(itemId) || seenItemIds.Contains(itemId)) continue;
+
+                    var fi = new System.IO.FileInfo(sramFile);
+                    var (gameName, platform, region, hasArt) = ResolveItemMetadata(itemId, KnownRegions);
+
+                    results.Add(new
+                    {
+                        itemId,
+                        gameName,
+                        platform,
+                        region,
+                        sizeBytes    = fi.Length,
+                        lastModified = fi.LastWriteTimeUtc.ToString("o"),
+                        hasArt,
+                        downloadUrl  = ToAppUrl($"jellyemu/download/{IssueDownloadTicket(userId, itemId, isSram: true, 1)}"),
+                    });
+                }
             }
 
             results.Sort((a, b) =>
@@ -1099,22 +1184,30 @@ namespace JellyEmu.Controllers
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public IActionResult GetSram(string itemId, string userId, [FromQuery] int? slot, [FromRoute] int? slotRoute = null)
+        public IActionResult GetSram(string itemId, string userId, [FromQuery] int? slot, [FromRoute] int? slotRoute = null, [FromQuery] string? filename = null)
         {
             if (!IsValidId(itemId) || !IsValidId(userId))
                 return BadRequest("Invalid item or user ID.");
             if (!VerifyUser(userId)) return Forbid();
 
             const int slotNum = 1;
+            var path = ResolveExistingSramPath(userId, itemId);
+            var downloadName = System.IO.File.Exists(path) ? Path.GetFileName(path) : $"{itemId}.sav";
+            if (!string.IsNullOrWhiteSpace(filename))
+            {
+                var safeName = new string(Path.GetFileName(filename).Where(c => char.IsLetterOrDigit(c) || c is ' ' or '_' or '-' or '.').ToArray()).Trim();
+                if (!string.IsNullOrWhiteSpace(safeName))
+                    downloadName = safeName;
+            }
+
             var cacheKey = JellyEmuCacheKeys.Sram(itemId, userId, slotNum);
             if (CacheService.TryGetValue<byte[]>(cacheKey, out var cachedBytes) && cachedBytes != null)
             {
                 Logger.LogInformation("[JellyEmu] Pipeline: Serving SRAM from cache for item {ItemId} user {UserId} ({Bytes} bytes)",
                     SanitizeForLog(itemId), SanitizeForLog(userId), cachedBytes.Length);
-                return File(cachedBytes, "application/octet-stream", $"{itemId}.sav", enableRangeProcessing: true);
+                return File(cachedBytes, "application/octet-stream", downloadName, enableRangeProcessing: true);
             }
 
-            var path = GetSramPath(userId, itemId, slotNum);
             if (!System.IO.File.Exists(path))
             {
                 Logger.LogInformation("[JellyEmu] No SRAM found for item {ItemId} user {UserId}",
@@ -1130,11 +1223,11 @@ namespace JellyEmu.Controllers
             {
                 var bytes = System.IO.File.ReadAllBytes(path);
                 CacheService.Set(cacheKey, bytes, slidingExpiration: TimeSpan.FromMinutes(60));
-                return File(bytes, "application/octet-stream", $"{itemId}.sav", enableRangeProcessing: true);
+                return File(bytes, "application/octet-stream", downloadName, enableRangeProcessing: true);
             }
 
             var stream = System.IO.File.OpenRead(path);
-            return File(stream, "application/octet-stream", $"{itemId}.sav", enableRangeProcessing: true);
+            return File(stream, "application/octet-stream", downloadName, enableRangeProcessing: true);
         }
 
         /// <summary>
@@ -1160,7 +1253,7 @@ namespace JellyEmu.Controllers
                 return BadRequest("Empty SRAM body.");
 
             const int slotNum = 1;
-            var path = GetSramPath(userId, itemId, slotNum);
+            var path = BuildSramFilePath(userId, itemId, createDir: true);
             var tempPath = path + ".tmp";
 
             try
@@ -1179,6 +1272,24 @@ namespace JellyEmu.Controllers
                 Logger.LogInformation("[JellyEmu] Pipeline: Saved SRAM for item {ItemId} user {UserId} ({Bytes} bytes)",
                     SanitizeForLog(itemId), SanitizeForLog(userId), writtenFile.Length);
                 System.IO.File.Move(tempPath, path, overwrite: true);
+
+                // Ensure only 1 canonical SRAM file exists per (userId, itemId)
+                var itemDir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(itemDir) && Directory.Exists(itemDir))
+                {
+                    foreach (var oldSav in Directory.GetFiles(itemDir, "*.sav"))
+                    {
+                        if (!string.Equals(oldSav, path, StringComparison.OrdinalIgnoreCase))
+                        {
+                            try { System.IO.File.Delete(oldSav); } catch { }
+                        }
+                    }
+                }
+                var legacyPath = GetSafeSaveFilePath(userId, itemId, 1, "sav");
+                if (!string.Equals(legacyPath, path, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(legacyPath))
+                {
+                    try { System.IO.File.Delete(legacyPath); } catch { }
+                }
 
                 var sramCacheKey = JellyEmuCacheKeys.Sram(itemId, userId, slotNum);
                 if (CacheService.ShouldCacheBinary(writtenFile.Length))
@@ -1229,9 +1340,12 @@ namespace JellyEmu.Controllers
             }
 
             const int slotNum = 1;
-            var path = GetSramPath(userId, itemId, slotNum);
+            var itemDir = GetSafeSramItemDir(userId, itemId, create: false);
+            var legacyPath = GetSafeSaveFilePath(userId, itemId, 1, "sav");
+            var hasNew = Directory.Exists(itemDir) && Directory.GetFiles(itemDir, "*.sav").Length > 0;
+            var hasLegacy = System.IO.File.Exists(legacyPath);
 
-            if (!System.IO.File.Exists(path))
+            if (!hasNew && !hasLegacy)
             {
                 Logger.LogInformation("[JellyEmu] Cannot delete: No SRAM found for item {ItemId} user {UserId}",
                     SanitizeForLog(itemId), SanitizeForLog(userId));
@@ -1240,7 +1354,13 @@ namespace JellyEmu.Controllers
 
             try
             {
-                System.IO.File.Delete(path);
+                if (Directory.Exists(itemDir))
+                {
+                    foreach (var sav in Directory.GetFiles(itemDir, "*.sav"))
+                        System.IO.File.Delete(sav);
+                }
+                if (hasLegacy)
+                    System.IO.File.Delete(legacyPath);
                 CacheService.Evict(JellyEmuCacheKeys.Sram(itemId, userId, slotNum));
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(itemId, userId));
                 CacheService.Evict(JellyEmuCacheKeys.UserSrams(userId));

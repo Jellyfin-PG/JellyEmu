@@ -222,6 +222,12 @@ namespace JellyEmu
         public string BiosPath { get; set; } = string.Empty;
 
         /// <summary>
+        /// Filename template for server-side SRAM saves stored under jellyemu-saves/{userId}/{itemId}/.
+        /// Supported placeholders: {rom_name}, {game_name}, {item_id}, {user_id}, {platform}, {timestamp}, {date}.
+        /// </summary>
+        public string SramFilenameTemplate { get; set; } = "{rom_name}";
+
+        /// <summary>
         /// JSON string storing manual BIOS file assignments per system tag or core name.
         /// </summary>
         public string BiosAssignmentsJson { get; set; } = string.Empty;

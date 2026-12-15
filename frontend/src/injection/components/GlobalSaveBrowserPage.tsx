@@ -309,6 +309,19 @@ export const GlobalSaveBrowserPage: React.FC = () => {
     return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   };
 
+  const handleDownloadFile = (url: string, filename: string) => {
+    const sep = url.includes('?') ? '&' : '?';
+    const downloadHref = `${url}${sep}filename=${encodeURIComponent(filename)}&_t=${Date.now()}`;
+    const a = document.createElement('a');
+    a.href = downloadHref;
+    a.download = filename;
+    a.style.display = 'none';
+    a.addEventListener('click', (e) => e.stopPropagation());
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
   const formatSize = (bytes?: number) => {
     if (!bytes) return '0 KB';
     return (bytes / 1024).toFixed(1) + ' KB';
@@ -620,16 +633,19 @@ export const GlobalSaveBrowserPage: React.FC = () => {
                             <Share2 className="w-3.5 h-3.5" />
                           </Button>
                         </motion.div>
-                        <motion.a
-                          whileHover={{ scale: 1.08 }}
-                          whileTap={{ scale: 0.92 }}
-                          href={downloadUrl}
-                          download={`${title.replace(/[^a-zA-Z0-9 _-]/g, '_')}_slot${s.slot}.state`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDownloadFile(
+                              downloadUrl,
+                              `${title.replace(/[^a-zA-Z0-9 _-]/g, '_')}_slot${s.slot}.state`
+                            )
+                          }
                           title="Download Save State"
-                          className="p-2 rounded-lg bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/10 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                          className="p-2 rounded-lg bg-white/5 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/10 transition-all hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
-                        </motion.a>
+                        </button>
                         <motion.div whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}>
                           <Button
                             size="sm"
@@ -728,17 +744,20 @@ export const GlobalSaveBrowserPage: React.FC = () => {
 
                       {/* Action Buttons: Download, Upload, Delete */}
                       <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
-                        <motion.a
-                          whileHover={{ scale: 1.03 }}
-                          whileTap={{ scale: 0.96 }}
-                          href={downloadUrl}
-                          download={`${title.replace(/[^a-zA-Z0-9 _-]/g, '_')}.sav`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDownloadFile(
+                              downloadUrl,
+                              `${title.replace(/[^a-zA-Z0-9 _-]/g, '_')}.sav`
+                            )
+                          }
                           title="Download SRAM (.sav)"
-                          className="flex-1 h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition-colors flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer"
+                          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition-all hover:scale-[1.02] active:scale-[0.97] flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer"
                         >
-                          <Download className="w-3.5 h-3.5" />
+                          <Download className="w-3.5 h-3.5 shrink-0" />
                           <span>Download</span>
-                        </motion.a>
+                        </button>
                         <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.94 }}>
                           <Button
                             size="sm"

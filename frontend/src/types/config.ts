@@ -24,6 +24,7 @@ export interface PluginConfiguration {
   ExcludeUnsupportedPlatforms?: boolean;
   EjsChannel?: 'stable' | 'latest' | 'nightly';
   BiosPath?: string;
+  SramFilenameTemplate?: string;
   BiosAssignmentsJson?: string;
   BiosAssignments?: Record<string, string>;
   CommunityWorkerUrl?: string;

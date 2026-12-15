@@ -323,6 +323,50 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                 </p>
               )}
             </div>
+            <div className="space-y-1.5 pt-2 border-t border-white/10">
+              <label className="text-xs font-semibold text-slate-300">SRAM Save Filename Template</label>
+              <Input
+                size="sm"
+                placeholder="{rom_name}"
+                value={config.SramFilenameTemplate ?? '{rom_name}'}
+                onValueChange={(val) => onUpdate('SramFilenameTemplate', val)}
+                variant="bordered"
+              />
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {['{rom_name}', '{game_name}', '{item_id}', '{user_id}', '{platform}', '{timestamp}', '{date}'].map((token) => (
+                  <button
+                    key={token}
+                    type="button"
+                    onClick={() => {
+                      const current = config.SramFilenameTemplate ?? '{rom_name}';
+                      const sep = current && !current.endsWith('_') && !current.endsWith('-') ? '_' : '';
+                      onUpdate('SramFilenameTemplate', current ? `${current}${sep}${token}` : token);
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  >
+                    + {token}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Stored under <span className="font-mono text-slate-300">jellyemu-saves/{'{userId}'}/{'{itemId}'}/</span>.{' '}
+                Preview:{' '}
+                <span className="font-mono text-slate-300">
+                  {(() => {
+                    const tpl = (config.SramFilenameTemplate || '{rom_name}').trim() || '{rom_name}';
+                    const preview = tpl
+                      .replace(/\{rom_name\}/gi, 'GoldenEye 007 (USA)')
+                      .replace(/\{game_name\}/gi, 'GoldenEye 007')
+                      .replace(/\{item_id\}/gi, 'f7fd3bcf0a48953fb81eb14c4c632333')
+                      .replace(/\{user_id\}/gi, '2999f82e6359450a8885d75fadc93aaa')
+                      .replace(/\{platform\}/gi, 'Nintendo 64')
+                      .replace(/\{timestamp\}/gi, '20261215-004500')
+                      .replace(/\{date\}/gi, '2026-12-15');
+                    return preview.toLowerCase().endsWith('.sav') ? preview : `${preview}.sav`;
+                  })()}
+                </span>
+              </p>
+            </div>
           </CardBody>
         </Card>
 

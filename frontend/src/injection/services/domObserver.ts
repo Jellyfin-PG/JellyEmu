@@ -229,13 +229,18 @@ function applyGameCardTreatment(card: HTMLElement) {
               sterileBtn.type = 'button';
               sterileBtn.className = 'jellyemu-card-play';
               sterileBtn.title = 'Play Game';
+              sterileBtn.setAttribute('data-item-id', cardId);
+              sterileBtn.setAttribute('data-action', 'none');
               sterileBtn.innerHTML = '<span class="material-icons" aria-hidden="true">sports_esports</span>';
-              sterileBtn.addEventListener('click', (e) => {
+              const stopEv = (e: Event) => {
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation();
-                injectionService.launchEmulator(cardId);
-              });
+              };
+              sterileBtn.addEventListener('pointerdown', stopEv, true);
+              sterileBtn.addEventListener('mousedown', stopEv, true);
+              sterileBtn.addEventListener('pointerup', stopEv, true);
+              sterileBtn.addEventListener('mouseup', stopEv, true);
               playParent.appendChild(sterileBtn);
             }
           }
@@ -389,6 +394,21 @@ export const domObserver = {
     });
 
     cardObserver.observe(document.body, { childList: true, subtree: true });
+
+    if (!(window as any).__jellyemuCardPlayCaptureBound) {
+      (window as any).__jellyemuCardPlayCaptureBound = true;
+      window.addEventListener('click', (e: MouseEvent) => {
+        const btn = (e.target as HTMLElement)?.closest?.('.jellyemu-card-play') as HTMLElement | null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const id = btn.getAttribute('data-item-id') || btn.closest('.card')?.getAttribute('data-id');
+        if (id) {
+          injectionService.launchEmulator(id);
+        }
+      }, true);
+    }
   },
 
   observeActionSheets: (): void => {
