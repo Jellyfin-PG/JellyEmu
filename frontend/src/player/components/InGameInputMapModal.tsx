@@ -36,6 +36,7 @@ interface InGameInputMapModalProps {
   onOpenChange: (open: boolean) => void;
   config: PlayerInitialData;
   initialTab?: string;
+  isRetroKit: boolean;
   virtualEnabled: boolean;
   virtualLefty: boolean;
   onVirtualControlsChange: (enabled: boolean, lefty: boolean) => void;
@@ -274,6 +275,7 @@ export const InGameInputMapModal: React.FC<InGameInputMapModalProps> = ({
   onOpenChange,
   config,
   initialTab = 'p0',
+  isRetroKit,
   virtualEnabled,
   virtualLefty,
   onVirtualControlsChange
@@ -916,9 +918,10 @@ export const InGameInputMapModal: React.FC<InGameInputMapModalProps> = ({
   const hotkeyButtonsList = isPlay ? [] : getHotkeyButtons(hotkeys, scheme);
   const maxPlayers = isPlay ? 1 : Math.max(1, Math.min(2, scheme.maxPlayers || 2));
 
-  const isPlayerTab = isPlay || (activeTab.startsWith('p') && !isNaN(activePlayerIdx));
+  const showVirtualTab = !isPlay || isRetroKit;
+  const isVirtualTab = showVirtualTab && activeTab === 'vg';
+  const isPlayerTab = isPlay ? !isVirtualTab : activeTab.startsWith('p') && !isNaN(activePlayerIdx);
   const isHotkeysTab = !isPlay && activeTab === 'hotkeys';
-  const isVirtualTab = !isPlay && activeTab === 'vg';
 
   const currentInputsToDisplay = isHotkeysTab
     ? hotkeyButtonsList
@@ -994,7 +997,7 @@ export const InGameInputMapModal: React.FC<InGameInputMapModalProps> = ({
 
               {/* Top-Level Tabs: Player 1..N, Hotkeys, Virtual Controls */}
               <Tabs
-                selectedKey={isPlay ? 'p0' : activeTab}
+                selectedKey={isPlay && !isVirtualTab ? 'p0' : activeTab}
                 onSelectionChange={(key) => {
                   setActiveTab(key as string);
                   setListeningKey(null);
@@ -1032,7 +1035,7 @@ export const InGameInputMapModal: React.FC<InGameInputMapModalProps> = ({
                   />
                 )}
 
-                {!isPlay && (
+                {showVirtualTab && (
                   <Tab
                     key="vg"
                     title={

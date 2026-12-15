@@ -30,6 +30,10 @@ jobs:
         working-directory: frontend
         run: npm ci --legacy-peer-deps
 
+      - name: Test Frontend
+        working-directory: frontend
+        run: npm test
+
       - name: Restore dependencies
         run: dotnet restore
 

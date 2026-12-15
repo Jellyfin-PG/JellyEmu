@@ -405,10 +405,10 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
           isArSupported={isArSupported}
         />
 
-        {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && initialData.inputScheme?.id === 'dos' && (
+        {isRetroKit && engineReady && virtualEnabled && !anyModalOpen && initialData.inputScheme?.id === 'dos' && (
           <DosTouchControls buttons={initialData.inputScheme.buttons} lefty={virtualLefty} />
         )}
-        {isRetroKit && engineReady && virtualEnabled && !isPlay && !anyModalOpen && initialData.inputScheme?.id !== 'dos' && (
+        {isRetroKit && engineReady && virtualEnabled && !anyModalOpen && initialData.inputScheme?.id !== 'dos' && (
           <VirtualGamepad
             key={initialData.itemId}
             buttons={initialData.inputScheme?.buttons ?? []}
@@ -505,6 +505,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
             isOpen={inputMapDisclosure.isOpen}
             onOpenChange={inputMapDisclosure.onOpenChange}
             initialTab={inputMapTab}
+            isRetroKit={isRetroKit}
             virtualEnabled={virtualEnabled}
             virtualLefty={virtualLefty}
             onVirtualControlsChange={(enabled, lefty) => {
