@@ -54,7 +54,7 @@ export const injectionService = {
     return null;
   },
 
-  getAuthHeaders: (): Record<string, string> => {
+  getAuthToken: (): string => {
     let token = '';
     try {
       if ((window as any).ApiClient && typeof (window as any).ApiClient.accessToken === 'function') {
@@ -71,6 +71,11 @@ export const injectionService = {
       } catch { }
     }
 
+    return token;
+  },
+
+  getAuthHeaders: (): Record<string, string> => {
+    const token = injectionService.getAuthToken();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };
@@ -207,12 +212,11 @@ export const injectionService = {
       if (buf.byteLength < 8) return false;
       const isJson = file.name.toLowerCase().endsWith('.json');
       const url = jellyfinApi.getApiUrl(`jellyemu/sram/${itemId}/${userId}`);
+      const headers = { ...injectionService.getAuthHeaders() };
+      headers['Content-Type'] = isJson ? 'application/json' : 'application/octet-stream';
       const res = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': isJson ? 'application/json' : 'application/octet-stream',
-          ...injectionService.getAuthHeaders()
-        },
+        headers,
         body: buf
       });
       return res.ok;

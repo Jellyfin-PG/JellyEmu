@@ -592,7 +592,109 @@ namespace JellyEmu.Controllers
 
         protected string GetSramPath(string userId, string itemId, int slot)
         {
-            return GetSafeSaveFilePath(userId, itemId, slot, "sav");
+            return ResolveExistingSramPath(userId, itemId);
+        }
+
+        [NonAction]
+        protected string GetSafeSramItemDir(string userId, string itemId, bool create = false)
+        {
+            if (!IsValidId(itemId))
+                throw new ArgumentException("Invalid item ID format.", nameof(itemId));
+
+            var userDir = GetSafeUserSavesDir(userId);
+            var safeItemId = itemId.TrimStart('/', '\\');
+            var itemDir = Path.GetFullPath(Path.Join(userDir, safeItemId));
+            if (!itemDir.StartsWith(userDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new SecurityException("Path traversal detected in item ID.");
+
+            if (create)
+                Directory.CreateDirectory(itemDir);
+
+            return itemDir;
+        }
+
+        [NonAction]
+        protected string ResolveExistingSramPath(string userId, string itemId)
+        {
+            var itemDir = GetSafeSramItemDir(userId, itemId, create: false);
+            if (Directory.Exists(itemDir))
+            {
+                var latest = Directory.EnumerateFiles(itemDir)
+                    .Where(f => f.EndsWith(".sav", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".srm", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(System.IO.File.GetLastWriteTimeUtc)
+                    .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
+                    .FirstOrDefault();
+                if (!string.IsNullOrEmpty(latest))
+                    return latest;
+            }
+
+            // Fallback to legacy slot1/{itemId}.sav if present
+            var legacyPath = GetSafeSaveFilePath(userId, itemId, 1, "sav");
+            if (System.IO.File.Exists(legacyPath))
+                return legacyPath;
+
+            return BuildSramFilePath(userId, itemId, createDir: false);
+        }
+
+        [NonAction]
+        protected string BuildSramFilePath(string userId, string itemId, bool createDir = true)
+        {
+            var itemDir = GetSafeSramItemDir(userId, itemId, create: createDir);
+
+            string romName = itemId;
+            string gameName = itemId;
+            string platform = "unknown";
+
+            try
+            {
+                var item = LibraryManager.GetItemById(itemId);
+                if (item != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(item.Name))
+                        gameName = item.Name;
+
+                    var fileNoExt = !string.IsNullOrWhiteSpace(item.Path)
+                        ? Path.GetFileNameWithoutExtension(item.Path)
+                        : string.Empty;
+                    romName = !string.IsNullOrWhiteSpace(fileNoExt) ? fileNoExt : gameName;
+
+                    var resolvedPlatform = ResolvePlatformTag(item);
+                    if (!string.IsNullOrWhiteSpace(resolvedPlatform) && !resolvedPlatform.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+                        platform = resolvedPlatform;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug(ex, "Failed to resolve item metadata for SRAM filename {ItemId}", SanitizeForLog(itemId));
+            }
+
+            var template = Plugin.Instance?.Configuration.SramFilenameTemplate;
+            if (string.IsNullOrWhiteSpace(template))
+                template = "{rom_name}";
+
+            var nowUtc = DateTime.UtcNow;
+            var expanded = template
+                .Replace("{rom_name}", romName, StringComparison.OrdinalIgnoreCase)
+                .Replace("{game_name}", gameName, StringComparison.OrdinalIgnoreCase)
+                .Replace("{item_id}", itemId, StringComparison.OrdinalIgnoreCase)
+                .Replace("{user_id}", userId, StringComparison.OrdinalIgnoreCase)
+                .Replace("{platform}", platform, StringComparison.OrdinalIgnoreCase)
+                .Replace("{timestamp}", nowUtc.ToString("yyyyMMdd-HHmmss"), StringComparison.OrdinalIgnoreCase)
+                .Replace("{date}", nowUtc.ToString("yyyy-MM-dd"), StringComparison.OrdinalIgnoreCase);
+
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var sanitized = new string(expanded.Select(c => (invalidChars.Contains(c) || c == '/' || c == '\\') ? '_' : c).ToArray()).Trim().Trim('.');
+            if (string.IsNullOrWhiteSpace(sanitized))
+                sanitized = itemId;
+
+            if (!sanitized.EndsWith(".sav", StringComparison.OrdinalIgnoreCase))
+                sanitized += ".sav";
+
+            var filePath = Path.GetFullPath(Path.Join(itemDir, sanitized));
+            if (!filePath.StartsWith(itemDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new SecurityException("Path traversal detected in SRAM filename.");
+
+            return filePath;
         }
 
         protected string GetSaveScreenshotPath(string userId, string itemId, int slot)

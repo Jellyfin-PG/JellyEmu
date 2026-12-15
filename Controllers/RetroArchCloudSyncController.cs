@@ -514,7 +514,7 @@ namespace JellyEmu.Controllers
                     return;
                 }
 
-                var sramPath = GetSramPath(user.Id.ToString("N"), item.Id.ToString("N"), 1);
+                var sramPath = BuildSramFilePath(user.Id.ToString("N"), item.Id.ToString("N"), createDir: true);
                 var sramDir = Path.GetDirectoryName(sramPath);
                 if (!string.IsNullOrEmpty(sramDir))
                     Directory.CreateDirectory(sramDir);
@@ -525,6 +525,7 @@ namespace JellyEmu.Controllers
                 // Evict both Guid representations from cache
                 CacheService.Evict(JellyEmuCacheKeys.Sram(item.Id.ToString("N"), user.Id.ToString("N"), 1));
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(item.Id.ToString("N"), user.Id.ToString("N")));
+                CacheService.Evict(JellyEmuCacheKeys.UserSrams(user.Id.ToString("N")));
                 CacheService.Evict(JellyEmuCacheKeys.Sram(item.Id.ToString(), user.Id.ToString("N"), 1));
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(item.Id.ToString(), user.Id.ToString("N")));
 
