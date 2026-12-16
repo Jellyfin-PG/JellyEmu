@@ -174,6 +174,17 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
     }
   };
 
+  const handleDeleteCoreCache = async () => {
+    setStatusMessage('');
+    const ok = await PlayerBridge.deleteCachedCore(config.core);
+    if (ok) {
+      setStatusMessage(t('player.settings.coreCacheDeleted'));
+      setTimeout(() => setStatusMessage(''), 3000);
+    } else {
+      setStatusMessage(t('player.settings.cacheDeleteFailed'));
+    }
+  };
+
   const shaderOptions = [
     { value: 'disabled', label: 'Disabled (None)' },
     { value: 'crt-easymode.glslp', label: 'CRT Easymode' },
@@ -343,6 +354,24 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                       size="sm"
                       variant="flat"
                       onPress={handleDeleteCache}
+                      className="h-7 px-3 text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                      startContent={<Trash2 className="w-3.5 h-3.5" />}
+                    >
+                      {t('player.settings.deleteCache')}
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-black/40 border border-white/10">
+                    <div className="flex flex-col pr-3">
+                      <span className="text-xs font-medium text-white">{t('player.settings.deleteCachedCore')}</span>
+                      <span className="text-[11px] text-neutral-400 mt-0.5">
+                        {t('player.settings.deleteCachedCoreDesc')}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="flat"
+                      onPress={handleDeleteCoreCache}
                       className="h-7 px-3 text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
                       startContent={<Trash2 className="w-3.5 h-3.5" />}
                     >

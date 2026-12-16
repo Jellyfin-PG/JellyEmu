@@ -348,7 +348,7 @@ namespace JellyEmu.Controllers
                 .GroupBy(i => i.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-            var activeBios = Plugin.Instance?.Configuration.ActiveBios ?? new(StringComparer.OrdinalIgnoreCase);
+            var activeBios = _biosService.GetActiveBiosMap();
 
             var entries = LibretroSystemDatabase.Instance.Entries;
             var groups = entries
@@ -357,7 +357,9 @@ namespace JellyEmu.Controllers
                 .Select(g =>
                 {
                     var systemName = g.Key;
-                    activeBios.TryGetValue(systemName, out var currentActive);
+                    activeBios.TryGetValue(systemName, out var currentActiveList);
+                    var activeAssignments = currentActiveList ?? new List<string>();
+                    var currentActive = activeAssignments.FirstOrDefault();
 
                     var files = g
                         .GroupBy(f => f.FileNameOnly, StringComparer.OrdinalIgnoreCase)
@@ -405,6 +407,7 @@ namespace JellyEmu.Controllers
                         system = systemName,
                         rawSystem = g.FirstOrDefault()?.RawSystem ?? systemName,
                         activeAssignment = currentActive,
+                        activeAssignments = activeAssignments,
                         files = files
                     };
                 })
@@ -433,8 +436,9 @@ namespace JellyEmu.Controllers
                 return BadRequest("Invalid system identifier.");
             }
 
-            _biosService.SetActiveBios(request.System, request.RelativePath);
-            return Ok(new { success = true, system = request.System, activePath = request.RelativePath });
+            var activePaths = _biosService.SetBiosEnabled(request.System, request.RelativePath, request.Enabled ?? true);
+            var biosAssignmentsJson = Plugin.Instance?.Configuration.BiosAssignmentsJson;
+            return Ok(new { success = true, system = request.System, activePath = activePaths.FirstOrDefault(), activePaths, biosAssignmentsJson });
         }
 
         /// <summary>
@@ -738,5 +742,6 @@ namespace JellyEmu.Controllers
     {
         public string System { get; set; } = string.Empty;
         public string RelativePath { get; set; } = string.Empty;
+        public bool? Enabled { get; set; }
     }
 }

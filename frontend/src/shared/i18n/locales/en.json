@@ -44,8 +44,11 @@
       "languageDesc": "Applies to JellyEmu menus and overlays.",
       "deleteCachedRom": "Delete Cached ROM",
       "deleteCachedRomDesc": "Forces re-download from server on next launch",
+      "deleteCachedCore": "Delete Cached Core",
+      "deleteCachedCoreDesc": "Clears server core cache to re-download on next launch",
       "deleteCache": "Delete Cache",
       "cacheDeleted": "Game ROM cache deleted",
+      "coreCacheDeleted": "Emulator core cache deleted",
       "cacheDeleteFailed": "Failed to delete cache",
       "saveSettings": "Save Settings",
       "resetDefault": "Reset to Default"

@@ -35,6 +35,7 @@ export interface PlayerInitialData {
   customBindings?: any;
   availableCores?: Array<{ id: string; name: string; needsThreads?: boolean }>;
   biosUrl?: string;
+  biosUrls?: string[];
   dataBaseUrl?: string;
   screenshotsToLibrary?: boolean;
   clipsToLibrary?: boolean;

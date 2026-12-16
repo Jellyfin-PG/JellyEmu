@@ -273,9 +273,10 @@ namespace JellyEmu
         public string ScreenScraperLanguagePreference { get; set; } = "en";
 
         /// <summary>
-        /// Active BIOS file selections per system tag (ignored by XmlSerializer).
+        /// Active BIOS file selections per system tag (legacy single-item view; ignored by serializers).
         /// </summary>
         [XmlIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
         public Dictionary<string, string> ActiveBios
         {
             get => BiosAssignments;
@@ -283,30 +284,100 @@ namespace JellyEmu
         }
 
         /// <summary>
-        /// Manual or active BIOS file assignments per system tag or core name (ignored by XmlSerializer).
+        /// Active BIOS file lists per system tag (supports multiple active BIOS files per system; ignored by serializers).
         /// </summary>
         [XmlIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public Dictionary<string, List<string>> ActiveBiosLists
+        {
+            get
+            {
+                var result = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                if (string.IsNullOrWhiteSpace(BiosAssignmentsJson))
+                {
+                    return result;
+                }
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(BiosAssignmentsJson);
+                    if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    {
+                        return result;
+                    }
+                    foreach (var prop in doc.RootElement.EnumerateObject())
+                    {
+                        var list = new List<string>();
+                        if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            foreach (var item in prop.Value.EnumerateArray())
+                            {
+                                if (item.ValueKind == System.Text.Json.JsonValueKind.String)
+                                {
+                                    var val = item.GetString()?.Replace('\\', '/');
+                                    if (!string.IsNullOrWhiteSpace(val) && !list.Contains(val, StringComparer.OrdinalIgnoreCase))
+                                    {
+                                        list.Add(val);
+                                    }
+                                }
+                            }
+                            result[prop.Name] = list;
+                        }
+                        else if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                        {
+                            var val = prop.Value.GetString()?.Replace('\\', '/');
+                            if (!string.IsNullOrWhiteSpace(val))
+                            {
+                                list.Add(val);
+                                result[prop.Name] = list;
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // Return empty map on corrupt JSON
+                }
+                return result;
+            }
+            set
+            {
+                BiosAssignmentsJson = System.Text.Json.JsonSerializer.Serialize(value ?? new(StringComparer.OrdinalIgnoreCase));
+            }
+        }
+
+        /// <summary>
+        /// Manual or active BIOS file assignments per system tag or core name (legacy single-item view; ignored by serializers).
+        /// </summary>
+        [XmlIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
         public Dictionary<string, string> BiosAssignments
         {
             get
             {
-                if (string.IsNullOrWhiteSpace(BiosAssignmentsJson))
+                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kvp in ActiveBiosLists)
                 {
-                    return new(StringComparer.OrdinalIgnoreCase);
+                    if (kvp.Value.Count > 0)
+                    {
+                        map[kvp.Key] = kvp.Value[0];
+                    }
                 }
-                try
-                {
-                    var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(BiosAssignmentsJson);
-                    return dict != null ? new Dictionary<string, string>(dict, StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase);
-                }
-                catch
-                {
-                    return new(StringComparer.OrdinalIgnoreCase);
-                }
+                return map;
             }
             set
             {
-                BiosAssignmentsJson = System.Text.Json.JsonSerializer.Serialize(value ?? new());
+                var lists = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                if (value != null)
+                {
+                    foreach (var kvp in value)
+                    {
+                        if (!string.IsNullOrWhiteSpace(kvp.Value))
+                        {
+                            lists[kvp.Key] = new List<string> { kvp.Value.Replace('\\', '/') };
+                        }
+                    }
+                }
+                ActiveBiosLists = lists;
             }
         }
     }

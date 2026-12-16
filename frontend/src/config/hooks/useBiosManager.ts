@@ -21,12 +21,16 @@ export function useBiosManager() {
     scan();
   }, [scan]);
 
-  const activateBios = useCallback(async (system: string, relativePath: string): Promise<boolean> => {
-    const ok = await biosService.setActiveBios(system, relativePath);
-    if (ok) {
+  const activateBios = useCallback(async (
+    system: string,
+    relativePath: string,
+    enabled = true
+  ): Promise<{ ok: boolean; biosAssignmentsJson?: string }> => {
+    const res = await biosService.setActiveBios(system, relativePath, enabled);
+    if (res.ok) {
       await scan();
     }
-    return ok;
+    return res;
   }, [scan]);
 
   return {

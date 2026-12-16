@@ -26,6 +26,7 @@
             core: "{{ core }}",
             romUrl: "{{ rom_url }}",
             biosUrl: "{{ bios_url }}",
+            biosUrls: {{ if bios_urls_json }}{{ bios_urls_json }}{{ else }}[]{{ end }},
             dataBaseUrl: "{{ data_base_url }}",
             availableCores: {{ available_cores_json }},
             saveGetUrl: "{{ save_get_url }}",

@@ -104,6 +104,7 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                 {filteredGroups.map((group, groupIdx) => {
                   const files = group.files || [];
                   const foundCount = files.filter(f => f.found).length;
+                  const activeCount = files.filter(f => f.found && f.status === 'Verified' && f.isActive).length;
                   const totalCount = files.length;
                   const isComplete = totalCount > 0 && foundCount === totalCount;
                   const itemKey = `${group.system}-${groupIdx}`;
@@ -120,14 +121,21 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                               <span className="text-xs text-slate-400 font-normal">({group.rawSystem})</span>
                             )}
                           </div>
-                          <Chip
-                            size="sm"
-                            color={isComplete ? "success" : foundCount > 0 ? "warning" : "danger"}
-                            variant="flat"
-                            startContent={isComplete ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                          >
-                            {foundCount}/{totalCount} Found
-                          </Chip>
+                          <div className="flex items-center gap-2">
+                            {activeCount > 0 && (
+                              <Chip size="sm" color="success" variant="flat">
+                                {activeCount} Active
+                              </Chip>
+                            )}
+                            <Chip
+                              size="sm"
+                              color={isComplete ? "success" : foundCount > 0 ? "warning" : "danger"}
+                              variant="flat"
+                              startContent={isComplete ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                            >
+                              {foundCount}/{totalCount} Found
+                            </Chip>
+                          </div>
                         </div>
                       }
                       className="bg-white/[0.03] border border-white/10 rounded-xl overflow-hidden shadow-none"
@@ -135,11 +143,7 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                       <div className="space-y-2 py-2">
                         {files.map((file, fileIdx) => {
                           const isVerified = file.found && file.status === 'Verified' && Boolean(file.activePath);
-                          const isActivated = isVerified && (
-                            group.activeAssignment
-                              ? file.activePath === group.activeAssignment
-                              : Boolean(file.isActive)
-                          );
+                          const isActivated = isVerified && Boolean(file.isActive);
                           const rowKey = `${group.system}:${file.filename}:${fileIdx}`;
 
                           return (
@@ -159,7 +163,7 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                                 <p className="font-mono text-[10px] text-slate-500">MD5: {file.md5}</p>
                               )}
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-2 shrink-0 flex-wrap">
                               <Chip
                                 size="sm"
                                 color={file.found ? "success" : "default"}
@@ -167,26 +171,40 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
                               >
                                 {file.found ? (file.status || "Verified") : "Missing"}
                               </Chip>
+                              <Chip
+                                size="sm"
+                                variant="flat"
+                                className={
+                                  isActivated
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-neutral-800/80 text-neutral-400 border border-white/10'
+                                }
+                              >
+                                {isActivated ? 'Activated' : 'Deactivated'}
+                              </Chip>
                               <Button
                                 size="sm"
                                 radius="full"
-                                isDisabled={!isVerified || isActivated}
+                                isDisabled={!isVerified}
                                 isLoading={activatingKey === rowKey}
                                 onPress={async () => {
                                   if (!file.activePath) return;
                                   setActivatingKey(rowKey);
-                                  await activateBios(group.system, file.activePath);
+                                  const res = await activateBios(group.system, file.activePath, !isActivated);
+                                  if (res.ok && res.biosAssignmentsJson !== undefined) {
+                                    onUpdate('BiosAssignmentsJson', res.biosAssignmentsJson);
+                                  }
                                   setActivatingKey(null);
                                 }}
                                 className={`h-6 px-3 text-[11px] font-semibold rounded-full border transition-colors ${
-                                  isActivated
-                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 cursor-default opacity-100'
-                                    : isVerified
-                                      ? 'bg-neutral-700/70 hover:bg-neutral-600/80 text-neutral-200 border-white/15 cursor-pointer'
-                                      : 'bg-neutral-800/60 text-neutral-500 border-white/10 opacity-40 cursor-not-allowed'
+                                  !isVerified
+                                    ? 'bg-neutral-800/60 text-neutral-500 border-white/10 opacity-40 cursor-not-allowed'
+                                    : isActivated
+                                      ? 'bg-red-500/15 hover:bg-red-500/25 text-red-300 border-red-500/30 cursor-pointer'
+                                      : 'bg-neutral-700/70 hover:bg-neutral-600/80 text-neutral-200 border-white/15 cursor-pointer'
                                 }`}
                               >
-                                {isActivated ? 'Activated' : 'Activate'}
+                                {isActivated ? 'Disable' : 'Enable'}
                               </Button>
                             </div>
                           </div>

@@ -113,13 +113,13 @@ namespace JellyEmu.Services
             }
         }
 
-        private readonly Dictionary<string, string> _fallbackActiveBios = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<string>> _fallbackActiveBios = new(StringComparer.OrdinalIgnoreCase);
 
-        private Dictionary<string, string> GetActiveBiosMap()
+        public Dictionary<string, List<string>> GetActiveBiosMap()
         {
-            if (Plugin.Instance?.Configuration.ActiveBios != null)
+            if (Plugin.Instance?.Configuration.ActiveBiosLists != null)
             {
-                return Plugin.Instance.Configuration.ActiveBios;
+                return Plugin.Instance.Configuration.ActiveBiosLists;
             }
             return _fallbackActiveBios;
         }
@@ -162,8 +162,8 @@ namespace JellyEmu.Services
                 bool isActive = false;
                 if (activeAssignments != null && !string.IsNullOrEmpty(sys))
                 {
-                    if (activeAssignments.TryGetValue(sys, out var activeRel) &&
-                        string.Equals(activeRel, rel, StringComparison.OrdinalIgnoreCase))
+                    if (activeAssignments.TryGetValue(sys, out var activeList) &&
+                        activeList.Contains(rel, StringComparer.OrdinalIgnoreCase))
                     {
                         isActive = true;
                     }
@@ -185,12 +185,18 @@ namespace JellyEmu.Services
                 });
             }
 
-            // Ensure every system with BIOS files has an active selection
+            // Ensure unconfigured systems with BIOS files have a default active selection;
+            // respect systems where the user explicitly configured (including disabling all -> empty list).
             var grouped = list.Where(b => !string.IsNullOrEmpty(b.SystemOrCore) && b.SystemOrCore != "Unknown")
                               .GroupBy(b => b.SystemOrCore, StringComparer.OrdinalIgnoreCase);
 
             foreach (var group in grouped)
             {
+                if (activeAssignments != null && activeAssignments.ContainsKey(group.Key))
+                {
+                    continue;
+                }
+
                 if (!group.Any(b => b.IsActive))
                 {
                     // Prioritize first Verified BIOS file, otherwise first in group
@@ -204,42 +210,54 @@ namespace JellyEmu.Services
 
         public string? ResolveBiosRelativePath(string platformTag, string core)
         {
+            return ResolveBiosRelativePaths(platformTag, core).FirstOrDefault();
+        }
+
+        public List<string> ResolveBiosRelativePaths(string platformTag, string core)
+        {
+            var results = new List<string>();
             var root = GetBiosDirectory();
-            if (!Directory.Exists(root)) return null;
+            if (!Directory.Exists(root)) return results;
 
             var installed = ListInstalledBios();
 
-            var candidateKeys = new[] { platformTag, core, MapTagToShortName(platformTag) }
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var candidateKeys = ExpandCandidateKeys(platformTag, core);
 
-            // Explicit ActiveBios configuration match
+            // Explicit ActiveBios configuration match (supports multiple active BIOS files and explicit disable via empty list)
             var activeAssignments = GetActiveBiosMap();
             if (activeAssignments != null && activeAssignments.Count > 0)
             {
                 foreach (var k in candidateKeys)
                 {
-                    if (activeAssignments.TryGetValue(k, out var assignedRel) && !string.IsNullOrWhiteSpace(assignedRel))
+                    if (activeAssignments.TryGetValue(k, out var assignedList))
                     {
-                        var fullAssigned = Path.Combine(root, assignedRel.Replace('/', Path.DirectorySeparatorChar));
-                        if (File.Exists(fullAssigned))
+                        foreach (var assignedRel in assignedList)
                         {
-                            return assignedRel.Replace('\\', '/');
+                            if (string.IsNullOrWhiteSpace(assignedRel)) continue;
+                            var normalized = assignedRel.Replace('\\', '/');
+                            var fullAssigned = Path.Combine(root, normalized.Replace('/', Path.DirectorySeparatorChar));
+                            if (File.Exists(fullAssigned) && !results.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+                            {
+                                results.Add(normalized);
+                            }
                         }
+                        return results;
                     }
                 }
             }
 
-            // Active file from installed list for this system
+            // Active files from installed list for this system
             foreach (var k in candidateKeys)
             {
-                var activeForSys = installed.FirstOrDefault(b =>
-                    string.Equals(b.SystemOrCore, k, StringComparison.OrdinalIgnoreCase) && b.IsActive);
-                if (activeForSys != null)
+                foreach (var activeForSys in installed.Where(b =>
+                    string.Equals(b.SystemOrCore, k, StringComparison.OrdinalIgnoreCase) && b.IsActive))
                 {
-                    return activeForSys.RelativePath;
+                    if (!results.Contains(activeForSys.RelativePath, StringComparer.OrdinalIgnoreCase))
+                    {
+                        results.Add(activeForSys.RelativePath);
+                    }
                 }
+                if (results.Count > 0) return results;
             }
 
             // First verified BIOS for this system
@@ -249,7 +267,8 @@ namespace JellyEmu.Services
                     string.Equals(b.SystemOrCore, k, StringComparison.OrdinalIgnoreCase) && b.Status == "Verified");
                 if (verifiedForSys != null)
                 {
-                    return verifiedForSys.RelativePath;
+                    results.Add(verifiedForSys.RelativePath);
+                    return results;
                 }
             }
 
@@ -260,7 +279,8 @@ namespace JellyEmu.Services
                     string.Equals(b.SystemOrCore, k, StringComparison.OrdinalIgnoreCase));
                 if (anyForSys != null)
                 {
-                    return anyForSys.RelativePath;
+                    results.Add(anyForSys.RelativePath);
+                    return results;
                 }
             }
 
@@ -273,26 +293,84 @@ namespace JellyEmu.Services
                     var files = Directory.GetFiles(subDir);
                     if (files.Length > 0)
                     {
-                        return Path.GetRelativePath(root, files[0]).Replace('\\', '/');
+                        results.Add(Path.GetRelativePath(root, files[0]).Replace('\\', '/'));
+                        return results;
                     }
                 }
             }
 
             // Name candidates in root
-            var nameCandidates = new[]
-            {
-                $"{platformTag}.bin", $"{platformTag}.rom", $"{platformTag}.zip",
-                $"{core}.bin", $"{core}.rom", $"{core}.zip",
-                $"{MapTagToShortName(platformTag)}.bin", $"{MapTagToShortName(platformTag)}.rom", $"{MapTagToShortName(platformTag)}.zip"
-            };
+            var nameCandidates = candidateKeys
+                .SelectMany(k => new[] { $"{k}.bin", $"{k}.rom", $"{k}.zip" })
+                .Distinct(StringComparer.OrdinalIgnoreCase);
 
             foreach (var fn in nameCandidates)
             {
                 var p = Path.Combine(root, fn);
-                if (File.Exists(p)) return fn;
+                if (File.Exists(p))
+                {
+                    results.Add(fn);
+                    return results;
+                }
             }
 
-            return null;
+            return results;
+        }
+
+        public List<string> SetBiosEnabled(string systemOrPlatform, string relativePath, bool enabled)
+        {
+            if (string.IsNullOrWhiteSpace(systemOrPlatform)) return new List<string>();
+
+            var normalizedRel = relativePath?.Replace('\\', '/') ?? string.Empty;
+
+            List<string> SeedDefaultsIfMissing()
+            {
+                return ListInstalledBios()
+                    .Where(b => string.Equals(b.SystemOrCore, systemOrPlatform, StringComparison.OrdinalIgnoreCase) && b.IsActive)
+                    .Select(b => b.RelativePath)
+                    .ToList();
+            }
+
+            static List<string> UpdateMap(Dictionary<string, List<string>> map, string sys, string rel, bool enable, Func<List<string>> seedDefaults)
+            {
+                List<string> list;
+                if (!map.TryGetValue(sys, out var existing) || existing == null)
+                {
+                    list = seedDefaults();
+                }
+                else
+                {
+                    list = new List<string>(existing);
+                }
+
+                if (!string.IsNullOrWhiteSpace(rel))
+                {
+                    list.RemoveAll(p => string.Equals(p, rel, StringComparison.OrdinalIgnoreCase));
+                    if (enable)
+                    {
+                        list.Add(rel);
+                    }
+                }
+
+                map[sys] = list;
+                return new List<string>(list);
+            }
+
+            List<string> updated;
+            if (Plugin.Instance != null)
+            {
+                var cfg = Plugin.Instance.Configuration;
+                var active = cfg.ActiveBiosLists ?? new(StringComparer.OrdinalIgnoreCase);
+                updated = UpdateMap(active, systemOrPlatform, normalizedRel, enabled, SeedDefaultsIfMissing);
+                cfg.ActiveBiosLists = active;
+                try { Plugin.Instance.SaveConfiguration(); } catch { }
+            }
+            else
+            {
+                updated = UpdateMap(_fallbackActiveBios, systemOrPlatform, normalizedRel, enabled, SeedDefaultsIfMissing);
+            }
+
+            return updated;
         }
 
         public void SetActiveBios(string systemOrPlatform, string relativePath)
@@ -301,45 +379,103 @@ namespace JellyEmu.Services
 
             var normalizedRel = relativePath?.Replace('\\', '/') ?? string.Empty;
 
-            if (Plugin.Instance != null)
+            void ApplySingle(Dictionary<string, List<string>> map)
             {
-                var cfg = Plugin.Instance.Configuration;
-                var active = cfg.ActiveBios ?? new(StringComparer.OrdinalIgnoreCase);
-
                 if (string.IsNullOrWhiteSpace(normalizedRel))
                 {
-                    active.Remove(systemOrPlatform);
+                    map[systemOrPlatform] = new List<string>();
                 }
                 else
                 {
-                    active[systemOrPlatform] = normalizedRel;
+                    map[systemOrPlatform] = new List<string> { normalizedRel };
                 }
-
-                cfg.ActiveBios = active;
-                try { Plugin.Instance.SaveConfiguration(); } catch { }
             }
 
-            if (string.IsNullOrWhiteSpace(normalizedRel))
+            if (Plugin.Instance != null)
             {
-                _fallbackActiveBios.Remove(systemOrPlatform);
+                var cfg = Plugin.Instance.Configuration;
+                var active = cfg.ActiveBiosLists ?? new(StringComparer.OrdinalIgnoreCase);
+                ApplySingle(active);
+                cfg.ActiveBiosLists = active;
+                try { Plugin.Instance.SaveConfiguration(); } catch { }
             }
             else
             {
-                _fallbackActiveBios[systemOrPlatform] = normalizedRel;
+                ApplySingle(_fallbackActiveBios);
             }
         }
 
-        private static string MapTagToShortName(string tag)
+        private static readonly string[][] PlatformAliasGroups =
         {
-            return tag switch
+            new[] { "PlayStation", "PS1", "PSX", "pcsx_rearmed", "mednafen_psx_hw" },
+            new[] { "PlayStation 2", "PS2", "play" },
+            new[] { "PlayStation Portable", "PSP", "ppsspp" },
+            new[] { "Game Boy Advance", "GBA", "mgba", "vba_next" },
+            new[] { "Game Boy Color", "GBC", "gambatte" },
+            new[] { "Game Boy", "GB", "gambatte", "gearboy" },
+            new[] { "Nintendo DS", "NDS", "melonds", "desmume" },
+            new[] { "Nintendo 3DS", "3DS", "azahar" },
+            new[] { "Nintendo 64", "N64", "mupen64plus_next", "parallel_n64" },
+            new[] { "Dreamcast", "DC", "flycast" },
+            new[] { "Sega CD", "SegaCD", "Mega-CD", "genesis_plus_gx", "picodrive" },
+            new[] { "Sega Saturn", "Saturn", "yabause" },
+            new[] { "Sega Genesis", "SegaMD", "Genesis", "Mega Drive" },
+            new[] { "Sega Master System", "Master System", "SMS", "smsplus", "gearsystem" },
+            new[] { "Sega - Game Gear", "Game Gear", "GG" },
+            new[] { "NES", "FDS", "fceumm", "nestopia" },
+            new[] { "PC Engine / TurboGrafx-16", "PC Engine", "PCE", "TurboGrafx-16", "TurboGrafx", "mednafen_pce_fast" },
+            new[] { "PC-FX", "PCFX", "mednafen_pcfx" },
+            new[] { "Neo Geo", "NeoGeo", "Arcade", "fbneo", "mame2003_plus" },
+            new[] { "Neo Geo CD", "NeoGeo CD", "NeoCD", "neocd" },
+            new[] { "Amiga", "Commodore Amiga", "puae" },
+            new[] { "Commodore 64", "C64", "vice_x64sc" },
+            new[] { "Atari 2600", "2600", "stella2014" },
+            new[] { "Atari 5200", "5200", "a5200" },
+            new[] { "Atari 7800", "7800", "prosystem" },
+            new[] { "Atari Lynx", "Lynx", "handy" },
+            new[] { "ColecoVision", "Coleco", "gearcoleco" },
+            new[] { "Intellivision", "freeintv" },
+            new[] { "Magnavox Odyssey 2", "Odyssey2", "Odyssey 2", "o2em" },
+            new[] { "Fairchild Channel F", "Channel F", "freechaf" },
+            new[] { "3DO", "opera" },
+            new[] { "DOS", "MS-DOS", "dosbox_pure" },
+            new[] { "Philips - CD-i", "Philips CD-i", "CD-i", "CDI", "same_cdi" },
+            new[] { "Sharp - X1", "Sharp X1", "X1", "x1" },
+            new[] { "PC-8801", "PC-88", "PC88", "quasi88" },
+            new[] { "Palm OS", "PalmOS", "mu" },
+            new[] { "Texas Instruments TI-83", "TI-83", "TI83", "numero" },
+            new[] { "Elektronika - BK-0010/BK-0011(M)", "BK-0010", "BK", "bk" },
+            new[] { "Galaksija", "galaksija" },
+            new[] { "ScummVM", "scummvm" }
+        };
+
+        private static List<string> ExpandCandidateKeys(string platformTag, string core)
+        {
+            var keys = new List<string>();
+            void AddIfUnique(string? val)
             {
-                "PlayStation" => "PS1",
-                "Game Boy Advance" => "GBA",
-                "Nintendo DS" => "NDS",
-                "Nintendo 3DS" => "3DS",
-                "Sega Genesis" => "SegaMD",
-                _ => tag
-            };
+                if (!string.IsNullOrWhiteSpace(val) && !keys.Contains(val, StringComparer.OrdinalIgnoreCase))
+                {
+                    keys.Add(val);
+                }
+            }
+
+            AddIfUnique(platformTag);
+            AddIfUnique(core);
+
+            foreach (var group in PlatformAliasGroups)
+            {
+                if ((!string.IsNullOrWhiteSpace(platformTag) && group.Contains(platformTag, StringComparer.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(core) && group.Contains(core, StringComparer.OrdinalIgnoreCase)))
+                {
+                    foreach (var alias in group)
+                    {
+                        AddIfUnique(alias);
+                    }
+                }
+            }
+
+            return keys;
         }
 
         private static string GuessSystem(string relPath)
