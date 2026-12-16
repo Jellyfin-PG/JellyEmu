@@ -229,18 +229,25 @@ function applyGameCardTreatment(card: HTMLElement) {
               sterileBtn.type = 'button';
               sterileBtn.className = 'jellyemu-card-play';
               sterileBtn.title = 'Play Game';
+              sterileBtn.setAttribute('aria-label', 'Play Game');
               sterileBtn.setAttribute('data-item-id', cardId);
               sterileBtn.setAttribute('data-action', 'none');
               sterileBtn.innerHTML = '<span class="material-icons" aria-hidden="true">sports_esports</span>';
-              const stopEv = (e: Event) => {
-                e.preventDefault();
+              const stopBubble = (e: Event) => {
+                // Do not call preventDefault() on pointerdown/mousedown so the browser still synthesizes a native click.
                 e.stopPropagation();
                 e.stopImmediatePropagation();
               };
-              sterileBtn.addEventListener('pointerdown', stopEv, true);
-              sterileBtn.addEventListener('mousedown', stopEv, true);
-              sterileBtn.addEventListener('pointerup', stopEv, true);
-              sterileBtn.addEventListener('mouseup', stopEv, true);
+              sterileBtn.addEventListener('pointerdown', stopBubble, true);
+              sterileBtn.addEventListener('mousedown', stopBubble, true);
+              sterileBtn.addEventListener('pointerup', stopBubble, true);
+              sterileBtn.addEventListener('mouseup', stopBubble, true);
+              sterileBtn.addEventListener('click', (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                injectionService.launchEmulator(cardId);
+              }, true);
               playParent.appendChild(sterileBtn);
             }
           }

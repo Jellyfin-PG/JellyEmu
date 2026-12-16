@@ -441,20 +441,10 @@ export class PlayerBridge {
           });
           if (sramResp.ok) {
             const contentType = sramResp.headers.get('content-type') || '';
-            if (contentType.includes('application/json')) {
-              const jsonObj = await sramResp.json();
-              if (jsonObj && typeof jsonObj === 'object') {
-                const map: Record<string, Uint8Array> = {};
-                for (const [k, v] of Object.entries(jsonObj)) {
-                  if (Array.isArray(v)) map[k] = new Uint8Array(v);
-                }
-                initialSram = map;
-              }
-            } else {
-              const buf = await sramResp.arrayBuffer();
-              if (buf.byteLength > 0) {
-                initialSram = new Uint8Array(buf);
-              }
+            const buf = await sramResp.arrayBuffer();
+            const decoded = this.decodeSramResponse(buf, contentType);
+            if (decoded) {
+              initialSram = decoded;
             }
           }
         }
@@ -1345,6 +1335,55 @@ export class PlayerBridge {
   }
 
   // Battery SRAM Synchronization
+  private static encodeSramRecord(map: Record<string, Uint8Array>): string {
+    const plain: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(map)) {
+      if (v instanceof Uint8Array) {
+        plain[k] = Array.from(v);
+      }
+    }
+    return JSON.stringify(plain);
+  }
+
+  private static decodeSramResponse(
+    buf: ArrayBuffer,
+    contentType: string
+  ): Uint8Array | Record<string, Uint8Array> | null {
+    const bytes = new Uint8Array(buf);
+    if (bytes.byteLength === 0) return null;
+
+    let looksLikeJson = contentType.includes('application/json');
+    if (!looksLikeJson) {
+      for (let i = 0; i < Math.min(bytes.byteLength, 32); i++) {
+        const b = bytes[i];
+        if (b === 0x20 || b === 0x09 || b === 0x0a || b === 0x0d) continue;
+        looksLikeJson = b === 0x7b; // '{'
+        break;
+      }
+    }
+
+    if (looksLikeJson) {
+      try {
+        const jsonObj = JSON.parse(new TextDecoder().decode(bytes));
+        if (jsonObj && typeof jsonObj === 'object' && !Array.isArray(jsonObj)) {
+          const map: Record<string, Uint8Array> = {};
+          for (const [k, v] of Object.entries(jsonObj)) {
+            if (Array.isArray(v)) {
+              map[k] = new Uint8Array(v);
+            } else if (v && typeof v === 'object') {
+              map[k] = new Uint8Array(Object.values(v as Record<string, number>));
+            }
+          }
+          if (Object.keys(map).length > 0) return map;
+        }
+      } catch {
+        // Fall through to raw binary if not valid multi-file JSON
+      }
+    }
+
+    return bytes;
+  }
+
   private static hasNonEmptySramData(
     sramData: Uint8Array | Record<string, Uint8Array> | null | undefined
   ): boolean {
@@ -1410,9 +1449,11 @@ export class PlayerBridge {
 
       if (sramData instanceof Uint8Array) {
         body = sramData;
-      } else {
-        body = JSON.stringify(sramData);
+      } else if (sramData) {
+        body = this.encodeSramRecord(sramData);
         contentType = 'application/json';
+      } else {
+        return { ok: false, empty: true };
       }
 
       const resp = await fetch(this.getUrl(`/jellyemu/sram/${itemId}/${userId}`), {
@@ -1448,22 +1489,9 @@ export class PlayerBridge {
       if (!resp.ok) return false;
 
       const contentType = resp.headers.get('content-type') || '';
-      let sramPayload: Uint8Array | Record<string, Uint8Array>;
-      if (contentType.includes('application/json')) {
-        const jsonObj = await resp.json();
-        const map: Record<string, Uint8Array> = {};
-        if (jsonObj && typeof jsonObj === 'object') {
-          for (const [k, v] of Object.entries(jsonObj)) {
-            if (Array.isArray(v)) map[k] = new Uint8Array(v);
-          }
-        }
-        sramPayload = map;
-      } else {
-        const buf = await resp.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        if (bytes.byteLength === 0) return false;
-        sramPayload = bytes;
-      }
+      const buf = await resp.arrayBuffer();
+      const sramPayload = this.decodeSramResponse(buf, contentType);
+      if (!sramPayload) return false;
 
       const ok = await this.emu.sram.setSram(sramPayload as any, { restart: true });
       if (ok) {

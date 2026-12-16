@@ -95,25 +95,6 @@ namespace JellyEmu.Controllers
 
             var cleanCategory = category.ToLowerInvariant();
             var diskCategory = cleanCategory;
-            if (cleanCategory == "cores")
-            {
-                if (version.HasValue && version.Value >= 2)
-                {
-                    diskCategory = $"cores-v{version.Value}";
-                }
-                else
-                {
-                    var reqPath = Request?.Path.Value ?? string.Empty;
-                    var versionMatch = System.Text.RegularExpressions.Regex.Match(
-                        reqPath,
-                        @"^/jellyemu/data-v(\d+)/",
-                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (versionMatch.Success && int.TryParse(versionMatch.Groups[1].Value, out var parsedVersion) && parsedVersion >= 2)
-                    {
-                        diskCategory = $"cores-v{parsedVersion}";
-                    }
-                }
-            }
             var normalizedFilename = filename.Replace('\\', '/').TrimStart('/');
             if (normalizedFilename.Contains("..", StringComparison.Ordinal))
             {
