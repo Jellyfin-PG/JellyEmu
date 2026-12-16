@@ -104,7 +104,7 @@ export function initInjection() {
         page = document.createElement('div');
         page.id = 'jellyemu-saves-page';
         page.className = 'page libraryPage noSecondaryNavPage mainAnimatedPage';
-        page.setAttribute('data-title', 'Save Browser');
+        page.setAttribute('data-title', 'JellyEmu State Browser');
         page.setAttribute('data-backbutton', 'true');
         page.innerHTML = '<div id="je-saves-page-mount"></div>';
         parentContainer.appendChild(page);
@@ -135,9 +135,9 @@ export function initInjection() {
         }
       });
 
-      document.title = 'Save Browser';
+      document.title = 'JellyEmu State Browser';
       const headerTitle = document.querySelector('.skinHeader .pageTitle');
-      if (headerTitle) headerTitle.textContent = 'Save Browser';
+      if (headerTitle) headerTitle.textContent = 'JellyEmu State Browser';
 
       return;
     }

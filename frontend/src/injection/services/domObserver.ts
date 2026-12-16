@@ -496,7 +496,7 @@ export const domObserver = {
         <div class="listItem">
           <span class="material-icons listItemIcon listItemIcon-transparent save" aria-hidden="true"></span>
           <div class="listItemBody">
-            <div class="listItemBodyText">Save Browser</div>
+            <div class="listItemBodyText">JellyEmu State Browser</div>
           </div>
         </div>
       `;

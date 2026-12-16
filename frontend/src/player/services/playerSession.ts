@@ -5,8 +5,11 @@ export class PlayerSessionTracker {
   private static config: PlayerInitialData | null = null;
   private static sessionStarted = false;
   private static isSessionActive = false;
+  private static pausedByEmulator = false;
+  private static pausedByVisibility = false;
   private static totalActivePlaytimeMs = 0;
   private static lastActiveResumeTime = 0;
+  private static lastFlushedSeconds = 0;
   private static pingInterval: any = null;
   private static deviceId = '';
   private static sessionStopped = false;
@@ -33,6 +36,7 @@ export class PlayerSessionTracker {
       if (typeof prevPause === 'function') {
         try { prevPause(); } catch (_) {}
       }
+      this.pausedByEmulator = true;
       this.pause();
     };
 
@@ -41,7 +45,10 @@ export class PlayerSessionTracker {
       if (typeof prevResume === 'function') {
         try { prevResume(); } catch (_) {}
       }
-      this.resume();
+      this.pausedByEmulator = false;
+      if (!this.pausedByVisibility) {
+        this.resume();
+      }
     };
 
     (window as any)._jeStopSessionTracking = () => this.stop();
@@ -58,12 +65,16 @@ export class PlayerSessionTracker {
     };
     window.addEventListener('jellyemu:gamestart', onGameStart);
 
-    // Auto-pause when tab is hidden
+    // Auto-pause when tab is hidden, but don't auto-resume if emulator itself is paused
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        this.pausedByVisibility = true;
         this.pause();
       } else {
-        this.resume();
+        this.pausedByVisibility = false;
+        if (!this.pausedByEmulator) {
+          this.resume();
+        }
       }
     });
 
@@ -89,6 +100,7 @@ export class PlayerSessionTracker {
     (window as any)._jellyEmuSessionStarted = true;
     this.totalActivePlaytimeMs = 0;
     this.lastActiveResumeTime = Date.now();
+    this.lastFlushedSeconds = 0;
     this.isSessionActive = true;
 
     const itemId = this.config.itemId;
@@ -149,6 +161,44 @@ export class PlayerSessionTracker {
     }
   }
 
+  private static flushPlaytimeDelta(keepalive: boolean): void {
+    if (!this.sessionStarted || !this.config?.itemId || !this.config?.userId || this.isLegacyEjs) return;
+    const secs = this.getActivePlaytimeSeconds();
+    const prevFlushed = this.lastFlushedSeconds;
+    const delta = secs - prevFlushed;
+    if (delta <= 0) return;
+
+    this.lastFlushedSeconds = secs;
+    const itemId = this.config.itemId;
+    const userId = this.config.userId;
+
+    try {
+      fetch(PlayerBridge.getUrl(`/jellyemu/playtime/${itemId}/${userId}`), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain',
+          ...PlayerBridge.getAuthHeaders()
+        },
+        body: String(delta),
+        keepalive
+      })
+        .then((res) => {
+          if (!keepalive && !res.ok) {
+            this.lastFlushedSeconds = Math.min(this.lastFlushedSeconds, prevFlushed);
+          }
+        })
+        .catch(() => {
+          if (!keepalive) {
+            this.lastFlushedSeconds = Math.min(this.lastFlushedSeconds, prevFlushed);
+          }
+        });
+    } catch (_) {
+      if (!keepalive) {
+        this.lastFlushedSeconds = Math.min(this.lastFlushedSeconds, prevFlushed);
+      }
+    }
+  }
+
   private static sendPing(isPaused: boolean): void {
     if (!this.sessionStarted || !this.config?.itemId || !this.config?.userId || this.isLegacyEjs) return;
     const secs = this.getActivePlaytimeSeconds();
@@ -157,6 +207,7 @@ export class PlayerSessionTracker {
       method: 'POST',
       headers: PlayerBridge.getAuthHeaders()
     }).catch(() => {});
+    this.flushPlaytimeDelta(false);
   }
 
   public static stop(): void {
@@ -186,20 +237,8 @@ export class PlayerSessionTracker {
       }).catch(() => {});
     } catch (_) {}
 
-    // Flush playtime to SQLite database
-    if (secs > 0) {
-      try {
-        fetch(PlayerBridge.getUrl(`/jellyemu/playtime/${itemId}/${userId}`), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain',
-            ...PlayerBridge.getAuthHeaders()
-          },
-          body: String(secs),
-          keepalive: true
-        }).catch(() => {});
-      } catch (_) {}
-    }
+    // Flush remaining playtime delta to LiteDB
+    this.flushPlaytimeDelta(true);
 
     try {
       window.parent.postMessage({ type: 'jellyemu-session-end', itemId, seconds: secs }, '*');

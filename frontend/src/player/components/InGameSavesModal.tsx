@@ -414,7 +414,7 @@ export const InGameSavesModal: React.FC<InGameSavesModalProps> = ({
                       (configurable in Global Settings).
                     </div>
                     <div>
-                      Downloading, uploading, and deleting SRAM files is available in the <span className="text-neutral-200 font-medium">Save Browser</span>.
+                      Downloading, uploading, and deleting SRAM files is available in the <span className="text-neutral-200 font-medium">JellyEmu State Browser</span>.
                     </div>
                   </div>
                 </div>
