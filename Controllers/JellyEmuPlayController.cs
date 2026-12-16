@@ -111,8 +111,13 @@ namespace JellyEmu.Controllers
             const bool hasNetplay = true;
 
             var biosService = HttpContext.RequestServices.GetService(typeof(JellyEmuBiosService)) as JellyEmuBiosService;
-            var relBios = biosService?.ResolveBiosRelativePath(platformTag, resolvedCore ?? string.Empty);
-            var biosUrl = !string.IsNullOrEmpty(relBios) ? ToAppUrl($"jellyemu/bios/file/{relBios}") : string.Empty;
+            var relBiosList = biosService?.ResolveBiosRelativePaths(platformTag, resolvedCore ?? string.Empty) ?? new List<string>();
+            var biosUrls = relBiosList
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .Select(r => ToAppUrl($"jellyemu/bios/file/{r}"))
+                .ToList();
+            var biosUrl = biosUrls.FirstOrDefault() ?? string.Empty;
+            var biosUrlsJson = System.Text.Json.JsonSerializer.Serialize(biosUrls);
             var dataBaseUrl = ToAppUrl("jellyemu/data");
 
             var availableCores = GetAvailableCoresForItem(item);
@@ -177,6 +182,7 @@ namespace JellyEmu.Controllers
                 core = JsEnc(safeCore),
                 rom_url = JsEnc(romUrl),
                 bios_url = JsEnc(biosUrl),
+                bios_urls_json = biosUrlsJson,
                 data_base_url = JsEnc(dataBaseUrl),
                 available_cores_json = availableCoresJson,
                 input_scheme_json = inputSchemeJson,

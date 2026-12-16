@@ -1,10 +1,57 @@
+import React, { useEffect, useState } from 'react';
 import { Card, CardBody, Button, Chip, Spinner, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Tooltip } from '@heroui/react';
-import { Gamepad2, Clock, Users, Trophy, RefreshCw, Layers, Award, Flame } from 'lucide-react';
+import { Gamepad2, Clock, Users, Trophy, RefreshCw, Layers, Award, Flame, Code2, Copy, Check, ExternalLink } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useStatistics } from '../../hooks/useStatistics';
+import { jellyfinApi } from '../../../shared/apiClient';
 
 export const StatisticsTab: React.FC = () => {
   const { playtimeStats, libraryStats, userGames, loading, reload, formatDuration } = useStatistics();
+  const [embedConfig, setEmbedConfig] = useState<{ publicBaseUrl: string; embedUrl: string; iframeHtml: string } | null>(null);
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
+
+  const previewUrl = jellyfinApi.getApiUrl('jellyemu/embed/showcase');
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadEmbedConfig = async () => {
+      try {
+        const resp = await fetch(jellyfinApi.getApiUrl('jellyemu/embed/showcase/config'), {
+          headers: { ...jellyfinApi.getAuthHeaders() }
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (!cancelled && data?.iframeHtml) {
+            setEmbedConfig(data);
+            return;
+          }
+        }
+      } catch {
+        // Fallback below
+      }
+      if (!cancelled) {
+        const fallbackUrl = new URL(previewUrl, window.location.origin).href;
+        setEmbedConfig({
+          publicBaseUrl: window.location.origin,
+          embedUrl: fallbackUrl,
+          iframeHtml: `<iframe src="${fallbackUrl}" title="JellyEmu cartridge select" style="width:100%;height:850px;border:0" loading="lazy" referrerpolicy="no-referrer"></iframe>`
+        });
+      }
+    };
+    void loadEmbedConfig();
+    return () => { cancelled = true; };
+  }, [previewUrl]);
+
+  const handleCopyEmbed = async () => {
+    if (!embedConfig?.iframeHtml) return;
+    try {
+      await navigator.clipboard.writeText(embedConfig.iframeHtml);
+      setCopiedEmbed(true);
+      setTimeout(() => setCopiedEmbed(false), 2500);
+    } catch {
+      // Clipboard fallback
+    }
+  };
 
   if (loading) {
     return (
@@ -354,6 +401,81 @@ export const StatisticsTab: React.FC = () => {
           </CardBody>
         </Card>
       </div>
+
+      {/* Public Showcase Embed Section */}
+      <Card className="bg-[#18181b]/90 border border-white/10 shadow-md backdrop-blur-sm">
+        <CardBody className="p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <Code2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="font-bold text-white text-base">Public Showcase Embed</h4>
+                <p className="text-xs text-slate-400">
+                  Read-only cartridge select widget for external sites (no login required). Uses your configured public Jellyfin address.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {embedConfig?.embedUrl && (
+                <Button
+                  as="a"
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="sm"
+                  variant="flat"
+                  className="bg-white/10 text-slate-200 hover:bg-white/15 text-xs"
+                  startContent={<ExternalLink className="w-3.5 h-3.5" />}
+                >
+                  Open Widget
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="flat"
+                color={copiedEmbed ? 'success' : 'primary'}
+                onPress={handleCopyEmbed}
+                isDisabled={!embedConfig?.iframeHtml}
+                startContent={copiedEmbed ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                className="text-xs font-semibold"
+              >
+                {copiedEmbed ? 'Copied' : 'Copy Embed Code'}
+              </Button>
+            </div>
+          </div>
+
+          {embedConfig?.iframeHtml && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>Embed HTML Snippet</span>
+                <span className="font-mono text-slate-500 truncate max-w-[60%]" title={embedConfig.embedUrl}>
+                  {embedConfig.embedUrl}
+                </span>
+              </div>
+              <pre className="p-3 rounded-xl bg-black/50 border border-white/10 text-[11px] font-mono text-amber-200 overflow-x-auto whitespace-pre-wrap break-all select-all">
+                {embedConfig.iframeHtml}
+              </pre>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <span className="text-xs font-semibold text-slate-300 block">Live Preview</span>
+            <div className="rounded-xl overflow-hidden border border-white/10 bg-[#f5e8d3]">
+              <iframe
+                src={previewUrl}
+                title="JellyEmu cartridge select preview"
+                className="w-full border-0 block"
+                style={{ height: '720px' }}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          </div>
+        </CardBody>
+      </Card>
     </div>
   );
 };

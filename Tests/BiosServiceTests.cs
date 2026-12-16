@@ -87,6 +87,11 @@ namespace JellyEmu.Tests
                 Assert.Equal(4, gbaItem.SizeBytes);
                 Assert.NotEmpty(gbaItem.Md5);
                 Assert.True(gbaItem.IsActive); // Single GBA BIOS -> active by default
+
+                // Disabling under database group name ("Game Boy Advance") also disables short tag ("GBA")
+                biosService.SetBiosEnabled("Game Boy Advance", "GBA/gba_bios.bin", false);
+                Assert.Empty(biosService.ResolveBiosRelativePaths("GBA", "mgba"));
+                Assert.Empty(biosService.ResolveBiosRelativePaths("Game Boy Advance", "mgba"));
             }
             finally
             {
@@ -127,6 +132,91 @@ namespace JellyEmu.Tests
                 var usItem = list2.Find(i => i.FileName == "scph5501.bin");
                 Assert.True(jpItem!.IsActive);
                 Assert.False(usItem!.IsActive);
+
+                // Enable second BIOS alongside the first (mix-and-match)
+                var enabledList = biosService.SetBiosEnabled("PlayStation", "scph5501.bin", true);
+                Assert.Equal(2, enabledList.Count);
+                Assert.Contains("scph5500.bin", enabledList);
+                Assert.Contains("scph5501.bin", enabledList);
+
+                var resolvedMulti = biosService.ResolveBiosRelativePaths("PlayStation", "pcsx_rearmed");
+                Assert.Equal(2, resolvedMulti.Count);
+                Assert.Contains("scph5500.bin", resolvedMulti);
+                Assert.Contains("scph5501.bin", resolvedMulti);
+
+                // Disable one BIOS while keeping the other active
+                var afterDisableOne = biosService.SetBiosEnabled("PlayStation", "scph5500.bin", false);
+                Assert.Single(afterDisableOne);
+                Assert.Equal("scph5501.bin", afterDisableOne[0]);
+
+                var list3 = biosService.ListInstalledBios();
+                Assert.False(list3.Find(i => i.FileName == "scph5500.bin")!.IsActive);
+                Assert.True(list3.Find(i => i.FileName == "scph5501.bin")!.IsActive);
+
+                // Disable last remaining BIOS -> explicitly empty (does not auto-fallback)
+                var afterDisableAll = biosService.SetBiosEnabled("PlayStation", "scph5501.bin", false);
+                Assert.Empty(afterDisableAll);
+                Assert.Empty(biosService.ResolveBiosRelativePaths("PlayStation", "pcsx_rearmed"));
+                var list4 = biosService.ListInstalledBios();
+                Assert.All(list4, item => Assert.False(item.IsActive));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    try { Directory.Delete(tempDir, true); } catch { }
+                }
+            }
+        }
+
+        [Fact]
+        public void PluginConfiguration_ActiveBiosLists_ReadsLegacySingleStringAndMultiArrayJson()
+        {
+            var cfg = new PluginConfiguration
+            {
+                BiosAssignmentsJson = "{\"PlayStation\":\"scph5501.bin\",\"Dreamcast\":[\"dc_boot.bin\",\"dc_flash.bin\"],\"GBA\":[]}"
+            };
+
+            var lists = cfg.ActiveBiosLists;
+            Assert.True(lists.ContainsKey("PlayStation"));
+            Assert.Single(lists["PlayStation"]);
+            Assert.Equal("scph5501.bin", lists["PlayStation"][0]);
+
+            Assert.True(lists.ContainsKey("Dreamcast"));
+            Assert.Equal(2, lists["Dreamcast"].Count);
+            Assert.Contains("dc_boot.bin", lists["Dreamcast"]);
+            Assert.Contains("dc_flash.bin", lists["Dreamcast"]);
+
+            Assert.True(lists.ContainsKey("GBA"));
+            Assert.Empty(lists["GBA"]);
+        }
+
+        [Fact]
+        public void BiosService_ResolvesAmigaAndOtherAliasedPlatforms()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), "jellyemu_bios_alias_test_" + Path.GetRandomFileName());
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                var appPaths = new MockAppPaths(tempDir);
+                var biosService = new JellyEmuBiosService(appPaths, NullLogger<JellyEmuBiosService>.Instance);
+                var dir = biosService.GetBiosDirectory();
+
+                // Amiga Kickstart ROM recognized under "Amiga" in system_bios.json, launched as "Commodore Amiga" / "puae"
+                File.WriteAllBytes(Path.Combine(dir, "kick34005.A500"), new byte[] { 1, 2, 3, 4 });
+                var amigaResolved = biosService.ResolveBiosRelativePaths("Commodore Amiga", "puae");
+                Assert.Single(amigaResolved);
+                Assert.Equal("kick34005.A500", amigaResolved[0]);
+
+                // Disabling under "Amiga" disables launch under "Commodore Amiga"
+                biosService.SetBiosEnabled("Amiga", "kick34005.A500", false);
+                Assert.Empty(biosService.ResolveBiosRelativePaths("Commodore Amiga", "puae"));
+
+                // TurboGrafx-16 <-> PC Engine / TurboGrafx-16
+                File.WriteAllBytes(Path.Combine(dir, "syscard3.pce"), new byte[] { 5, 6, 7, 8 });
+                var pceResolved = biosService.ResolveBiosRelativePaths("TurboGrafx-16", "mednafen_pce_fast");
+                Assert.Single(pceResolved);
+                Assert.Equal("syscard3.pce", pceResolved[0]);
             }
             finally
             {

@@ -41,6 +41,9 @@ export function initPlayer() {
       core: rawPlayerData.core || (window as any).EJS_core || rawConfig.core || '',
       romUrl: rawPlayerData.romUrl || rawConfig.romUrl || '',
       biosUrl: rawPlayerData.biosUrl || rawConfig.biosUrl || '',
+      biosUrls: Array.isArray(rawPlayerData.biosUrls)
+        ? rawPlayerData.biosUrls
+        : (Array.isArray(rawConfig.biosUrls) ? rawConfig.biosUrls : undefined),
       saveGetUrl: rawPlayerData.saveGetUrl || rawConfig.saveGetUrl || '',
       savePostUrl: rawPlayerData.savePostUrl || rawConfig.savePostUrl || '',
       activeSlot: rawPlayerData.activeSlot ?? rawConfig.activeSlot ?? 1,

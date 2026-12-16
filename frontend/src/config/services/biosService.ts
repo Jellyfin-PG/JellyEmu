@@ -16,6 +16,7 @@ export interface SystemBiosGroup {
   system: string;
   rawSystem?: string;
   activeAssignment?: string;
+  activeAssignments?: string[];
   files: BiosFileEntry[];
 }
 
@@ -41,7 +42,11 @@ export const biosService = {
     }
   },
 
-  setActiveBios: async (system: string, relativePath: string): Promise<boolean> => {
+  setActiveBios: async (
+    system: string,
+    relativePath: string,
+    enabled = true
+  ): Promise<{ ok: boolean; biosAssignmentsJson?: string }> => {
     try {
       const url = jellyfinApi.getApiUrl('jellyemu/bios/active');
       const res = await fetch(url, {
@@ -50,11 +55,16 @@ export const biosService = {
           'Content-Type': 'application/json',
           ...jellyfinApi.getAuthHeaders()
         },
-        body: JSON.stringify({ system, relativePath })
+        body: JSON.stringify({ system, relativePath, enabled })
       });
-      return res.ok;
+      if (!res.ok) return { ok: false };
+      const data = await res.json().catch(() => null);
+      return {
+        ok: true,
+        biosAssignmentsJson: typeof data?.biosAssignmentsJson === 'string' ? data.biosAssignmentsJson : undefined
+      };
     } catch {
-      return false;
+      return { ok: false };
     }
   }
 };

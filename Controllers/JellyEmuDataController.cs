@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using JellyEmu.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -194,6 +195,76 @@ namespace JellyEmu.Controllers
             }
 
             return PhysicalFile(filePath, contentType, enableRangeProcessing: true);
+        }
+
+        /// <summary>
+        /// Clears cached core files from the local JellyEmu data directory so they re-download on next launch.
+        /// </summary>
+        [HttpDelete("/jellyemu/data/cores/{coreId}")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public IActionResult DeleteCachedCore(string coreId)
+        {
+            if (string.IsNullOrWhiteSpace(coreId) || !System.Text.RegularExpressions.Regex.IsMatch(coreId, @"^[a-zA-Z0-9_-]{1,64}$"))
+            {
+                return BadRequest("Invalid core identifier.");
+            }
+
+            var cleanCore = coreId.ToLowerInvariant();
+            var deleted = 0;
+
+            if (cleanCore is "play" or "pico8" or "love" or "ruffle")
+            {
+                var dir = Path.Combine(DataRoot, cleanCore);
+                if (Directory.Exists(dir))
+                {
+                    foreach (var file in Directory.GetFiles(dir))
+                    {
+                        try
+                        {
+                            System.IO.File.Delete(file);
+                            deleted++;
+                        }
+                        catch { }
+                    }
+                }
+            }
+            else
+            {
+                var coresDir = Path.Combine(DataRoot, "cores");
+                if (Directory.Exists(coresDir))
+                {
+                    var candidates = new List<string>
+                    {
+                        $"{cleanCore}_libretro.js",
+                        $"{cleanCore}_libretro.wasm",
+                        $"{cleanCore}_libretro.worker.js",
+                        $"{cleanCore}_libretro.data"
+                    };
+                    if (cleanCore == "ppsspp")
+                    {
+                        candidates.Add("ppsspp-assets.zip");
+                    }
+
+                    foreach (var name in candidates)
+                    {
+                        var path = Path.Combine(coresDir, name);
+                        if (System.IO.File.Exists(path))
+                        {
+                            try
+                            {
+                                System.IO.File.Delete(path);
+                                deleted++;
+                            }
+                            catch { }
+                        }
+                    }
+                }
+            }
+
+            Logger.LogInformation("[JellyEmu] Cleared {Count} cached core file(s) for {CoreId}", deleted, cleanCore);
+            return Ok(new { deleted, core = cleanCore });
         }
 
         private IActionResult ServeBytes(byte[] bytes, string filename)

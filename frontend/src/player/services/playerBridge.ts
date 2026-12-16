@@ -393,18 +393,27 @@ export class PlayerBridge {
     // Slot 1 in UI maps to index 0 in RetroArch/RetroKit
     const slotIndex = config.activeSlot && config.activeSlot > 0 ? config.activeSlot - 1 : 0;
 
-    // Fetch BIOS file if configured for this system
+    // Fetch all active BIOS files configured for this system
     let biosMap: Record<string, Uint8Array> | undefined;
-    if (config.biosUrl && config.biosUrl.trim().length > 0) {
-      try {
-        const biosResp = await fetch(this.getUrl(config.biosUrl), { headers: this.getAuthHeaders() });
-        if (biosResp.ok) {
-          const biosBuf = await biosResp.arrayBuffer();
-          const biosFileName = config.biosUrl.split('?')[0].split('/').pop() || 'bios.bin';
-          biosMap = { [biosFileName]: new Uint8Array(biosBuf) };
+    const biosUrlList = (config.biosUrls && config.biosUrls.length > 0)
+      ? config.biosUrls.filter((u) => typeof u === 'string' && u.trim().length > 0)
+      : (config.biosUrl && config.biosUrl.trim().length > 0 ? [config.biosUrl] : []);
+    if (biosUrlList.length > 0) {
+      const loadedMap: Record<string, Uint8Array> = {};
+      await Promise.all(biosUrlList.map(async (u) => {
+        try {
+          const biosResp = await fetch(this.getUrl(u), { headers: this.getAuthHeaders() });
+          if (biosResp.ok) {
+            const biosBuf = await biosResp.arrayBuffer();
+            const biosFileName = u.split('?')[0].split('/').pop() || 'bios.bin';
+            loadedMap[biosFileName] = new Uint8Array(biosBuf);
+          }
+        } catch (err) {
+          console.warn('[PlayerBridge] Failed to fetch BIOS:', u, err);
         }
-      } catch (err) {
-        console.warn('[PlayerBridge] Failed to fetch BIOS:', err);
+      }));
+      if (Object.keys(loadedMap).length > 0) {
+        biosMap = loadedMap;
       }
     }
 
@@ -860,6 +869,28 @@ export class PlayerBridge {
         }
       }
       return cacheDeleted;
+    } catch {
+      return false;
+    }
+  }
+
+  public static async deleteCachedCore(coreId?: string): Promise<boolean> {
+    const cleanCore = (coreId || this.config?.core || '').trim().toLowerCase();
+    if (!cleanCore) return false;
+    try {
+      const resp = await fetch(this.getUrl(`/jellyemu/data/cores/${encodeURIComponent(cleanCore)}`), {
+        method: 'DELETE',
+        headers: this.getAuthHeaders()
+      });
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        for (const k of keys) {
+          if (k.includes('jellyemu') || k.includes('emulatorjs') || k.includes('retrokit')) {
+            await caches.delete(k);
+          }
+        }
+      }
+      return resp.ok;
     } catch {
       return false;
     }
