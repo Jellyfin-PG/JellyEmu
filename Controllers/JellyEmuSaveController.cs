@@ -940,7 +940,7 @@ namespace JellyEmu.Controllers
                 return NotFound();
 
             var path = info.IsSram
-                ? GetSramPath(info.UserId, info.ItemId, 1)
+                ? ResolveExistingSramPath(info.UserId, info.ItemId)
                 : GetSavePath(info.UserId, info.ItemId, Math.Max(1, info.Slot));
 
             if (!System.IO.File.Exists(path))
@@ -1103,6 +1103,7 @@ namespace JellyEmu.Controllers
                     sizeBytes    = fi.Length,
                     lastModified = fi.LastWriteTimeUtc.ToString("o"),
                     hasArt,
+                    filename     = Path.GetFileName(sramFile),
                     downloadUrl  = ToAppUrl($"jellyemu/download/{IssueDownloadTicket(userId, dirName, isSram: true, 1)}"),
                 });
             }
@@ -1128,6 +1129,7 @@ namespace JellyEmu.Controllers
                         sizeBytes    = fi.Length,
                         lastModified = fi.LastWriteTimeUtc.ToString("o"),
                         hasArt,
+                        filename     = Path.GetFileName(sramFile),
                         downloadUrl  = ToAppUrl($"jellyemu/download/{IssueDownloadTicket(userId, itemId, isSram: true, 1)}"),
                     });
                 }

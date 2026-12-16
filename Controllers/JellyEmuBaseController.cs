@@ -672,6 +672,7 @@ namespace JellyEmu.Controllers
             if (string.IsNullOrWhiteSpace(template))
                 template = "{rom_name}";
 
+            var platformShort = GetShortPlatformName(platform);
             var nowUtc = DateTime.UtcNow;
             var expanded = template
                 .Replace("{rom_name}", romName, StringComparison.OrdinalIgnoreCase)
@@ -679,6 +680,7 @@ namespace JellyEmu.Controllers
                 .Replace("{item_id}", itemId, StringComparison.OrdinalIgnoreCase)
                 .Replace("{user_id}", userId, StringComparison.OrdinalIgnoreCase)
                 .Replace("{platform}", platform, StringComparison.OrdinalIgnoreCase)
+                .Replace("{platform_short}", platformShort, StringComparison.OrdinalIgnoreCase)
                 .Replace("{timestamp}", nowUtc.ToString("yyyyMMdd-HHmmss"), StringComparison.OrdinalIgnoreCase)
                 .Replace("{date}", nowUtc.ToString("yyyy-MM-dd"), StringComparison.OrdinalIgnoreCase);
 
@@ -695,6 +697,74 @@ namespace JellyEmu.Controllers
                 throw new SecurityException("Path traversal detected in SRAM filename.");
 
             return filePath;
+        }
+
+        private static readonly Dictionary<string, string> PlatformShortMap =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                { "NES", "NES" },
+                { "Nintendo Entertainment System", "NES" },
+                { "SNES", "SNES" },
+                { "Super Nintendo", "SNES" },
+                { "Super Nintendo Entertainment System", "SNES" },
+                { "N64", "N64" },
+                { "Nintendo 64", "N64" },
+                { "Game Boy", "GB" },
+                { "Game Boy Color", "GBC" },
+                { "Game Boy Advance", "GBA" },
+                { "Nintendo DS", "NDS" },
+                { "Nintendo 3DS", "3DS" },
+                { "Virtual Boy", "VB" },
+                { "Master System", "SMS" },
+                { "Sega Master System", "SMS" },
+                { "Game Gear", "GG" },
+                { "Sega Game Gear", "GG" },
+                { "Sega Genesis", "GEN" },
+                { "Genesis", "GEN" },
+                { "Mega Drive", "MD" },
+                { "Sega CD", "SCD" },
+                { "Sega 32X", "32X" },
+                { "Sega Saturn", "SAT" },
+                { "Dreamcast", "DC" },
+                { "Sega Dreamcast", "DC" },
+                { "PlayStation", "PS1" },
+                { "PSX", "PSX" },
+                { "PlayStation 2", "PS2" },
+                { "PS2", "PS2" },
+                { "PSP", "PSP" },
+                { "PlayStation Portable", "PSP" },
+                { "3DO", "3DO" },
+                { "Atari 2600", "A2600" },
+                { "Atari 5200", "A5200" },
+                { "Atari 7800", "A7800" },
+                { "Atari Lynx", "LYNX" },
+                { "Atari Jaguar", "JAG" },
+                { "WonderSwan", "WS" },
+                { "TurboGrafx-16", "TG16" },
+                { "PC Engine", "PCE" },
+                { "PC-FX", "PCFX" },
+                { "ColecoVision", "CV" },
+                { "NeoGeo Pocket", "NGP" },
+                { "Commodore 64", "C64" },
+                { "Commodore 128", "C128" },
+                { "Commodore Amiga", "AMIGA" },
+                { "Amiga", "AMIGA" },
+                { "Commodore PET", "PET" },
+                { "Commodore Plus/4", "PLUS4" },
+                { "Commodore VIC-20", "VIC20" },
+                { "Arcade", "ARC" },
+                { "MAME 2003", "MAME" },
+                { "DOS", "DOS" },
+                { "PICO-8", "PICO8" },
+                { "Flash", "FLASH" },
+                { "Adobe Flash", "FLASH" },
+            };
+
+        protected static string GetShortPlatformName(string platform)
+        {
+            if (string.IsNullOrWhiteSpace(platform)) return "Unknown";
+            var trimmed = platform.Trim();
+            return PlatformShortMap.TryGetValue(trimmed, out var shortName) ? shortName : trimmed;
         }
 
         protected string GetSaveScreenshotPath(string userId, string itemId, int slot)

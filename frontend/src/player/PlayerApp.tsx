@@ -193,6 +193,20 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
     initialData.systemName?.toLowerCase().includes('pico')
   );
 
+  // Center canvas by default; align to top when virtual controls are enabled
+  useEffect(() => {
+    const alignTop = Boolean(virtualEnabled && !isPlay);
+    document.body.style.justifyContent = alignTop ? 'flex-start' : 'center';
+    const canvas = (document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') ||
+      document.querySelector('canvas.ejs_canvas') ||
+      document.querySelector('#game canvas') ||
+      document.querySelector('canvas')) as HTMLCanvasElement | null;
+    if (canvas) {
+      canvas.style.margin = '0 auto';
+      canvas.style.objectPosition = alignTop ? 'center top' : 'center center';
+    }
+  }, [virtualEnabled, engineReady, isPlay]);
+
   // Auto-pause active gameplay while a modal is open (unless already paused, Play!, or Netplay)
   const modalPausedRef = useRef(false);
   useEffect(() => {

@@ -10,9 +10,9 @@
     <!-- Plugin Metadata Start -->
     <AssemblyName>JellyEmu</AssemblyName>
     <RootNamespace>JellyEmu</RootNamespace>
-    <Version>0.9.7.13</Version>
-    <AssemblyVersion>0.9.7.13</AssemblyVersion>
-    <FileVersion>0.9.7.13</FileVersion>
+    <Version>0.9.7.14</Version>
+    <AssemblyVersion>0.9.7.14</AssemblyVersion>
+    <FileVersion>0.9.7.14</FileVersion>
     <Authors>Jellyfin-PG</Authors>
     <RepositoryUrl>https://github.com/Jellyfin-PG/JellyEmu</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

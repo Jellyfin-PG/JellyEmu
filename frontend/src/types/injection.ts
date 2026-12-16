@@ -23,6 +23,7 @@ export interface SramSaveEntry {
   lastModified?: string;
   sizeBytes?: number;
   hasArt?: boolean;
+  filename?: string;
   downloadUrl?: string;
 }
 

@@ -180,6 +180,12 @@ export class PlayerBridge {
       const loader = document.getElementById('je-loader');
       if (loader) loader.classList.add('je-dismiss');
 
+      try {
+        window.dispatchEvent(new CustomEvent('jellyemu:gamestart', {
+          detail: { core, itemId: config.itemId, userId: config.userId }
+        }));
+      } catch (_) {}
+
       const isLibretroCore = !['play', 'pico8', 'ruffle', 'love'].includes((core || '').toLowerCase());
       RetroAchievementsService.initializeForGame({
         itemId: config.itemId,

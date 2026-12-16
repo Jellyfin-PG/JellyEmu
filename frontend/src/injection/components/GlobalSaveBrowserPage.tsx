@@ -309,12 +309,13 @@ export const GlobalSaveBrowserPage: React.FC = () => {
     return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   };
 
-  const handleDownloadFile = (url: string, filename: string) => {
+  const handleDownloadFile = (url: string, filename?: string) => {
     const sep = url.includes('?') ? '&' : '?';
-    const downloadHref = `${url}${sep}filename=${encodeURIComponent(filename)}&_t=${Date.now()}`;
+    const filenameParam = filename ? `filename=${encodeURIComponent(filename)}&` : '';
+    const downloadHref = `${url}${sep}${filenameParam}_t=${Date.now()}`;
     const a = document.createElement('a');
     a.href = downloadHref;
-    a.download = filename;
+    if (filename) a.download = filename;
     a.style.display = 'none';
     a.addEventListener('click', (e) => e.stopPropagation());
     document.body.appendChild(a);
@@ -356,7 +357,6 @@ export const GlobalSaveBrowserPage: React.FC = () => {
     return matchesQuery && matchesPlatform;
   });
 
-  const activeCount = activeTab === 'states' ? filtered.length : filteredSrams.length;
 
   if (loading) {
     return (
@@ -389,7 +389,7 @@ export const GlobalSaveBrowserPage: React.FC = () => {
           </motion.div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-              Save Browser
+              JellyEmu State Browser
             </h1>
             <p className="text-xs sm:text-sm text-default-400">
               Manage, download, upload, and launch saves across your retro collection
@@ -443,10 +443,6 @@ export const GlobalSaveBrowserPage: React.FC = () => {
               onChange={e => setFilterQuery(e.target.value)}
               className="pl-8 pr-3 py-2 rounded-xl bg-[#16161a] border border-white/15 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white/25 w-44 sm:w-56 transition-colors"
             />
-          </div>
-
-          <div className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white">
-            {activeCount} {activeCount === 1 ? 'save' : 'saves'}
           </div>
 
           {activeTab === 'sram' && (
@@ -749,7 +745,7 @@ export const GlobalSaveBrowserPage: React.FC = () => {
                           onClick={() =>
                             handleDownloadFile(
                               downloadUrl,
-                              `${title.replace(/[^a-zA-Z0-9 _-]/g, '_')}.sav`
+                              s.filename
                             )
                           }
                           title="Download SRAM (.sav)"
