@@ -72,6 +72,26 @@
 }
 
 /* Centered JellyEmu Card Play Button (Flat Black & White) */
+.card[data-jellyemu-game="1"] .cardScalable {
+  position: relative !important;
+}
+
+.card[data-jellyemu-game="1"] .cardOverlayContainer {
+  z-index: 10 !important;
+  pointer-events: none !important;
+}
+
+.card[data-jellyemu-game="1"] .cardOverlayContainer button,
+.card[data-jellyemu-game="1"] .cardOverlayContainer a {
+  pointer-events: auto !important;
+}
+
+.card[data-jellyemu-game="1"] .cardOverlayContainer button[data-action="resume"],
+.card[data-jellyemu-game="1"] .cardOverlayContainer button[data-action="play"],
+.card[data-jellyemu-game="1"] .cardOverlayFab-primary {
+  display: none !important;
+}
+
 .jellyemu-card-play {
   position: absolute !important;
   top: 50% !important;
@@ -85,14 +105,14 @@
   background: #000 !important;
   color: #fff !important;
   border: 2px solid #fff !important;
-  box-shadow: none !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55) !important;
   padding: 0 !important;
   opacity: 0 !important;
-  transform: translate(-50%, -50%) scale(0.85) !important;
-  transition: transform 0.18s ease, opacity 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
-  z-index: 100 !important;
+  transform: translate(-50%, -50%) !important;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+  z-index: 9999 !important;
   cursor: pointer !important;
-  pointer-events: auto !important;
+  pointer-events: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -105,7 +125,8 @@
   line-height: 1 !important;
   color: inherit !important;
   fill: currentColor !important;
-  z-index: 101 !important;
+  z-index: 10000 !important;
+  pointer-events: none !important;
   text-shadow: none !important;
 }
 
@@ -113,21 +134,20 @@
 .card:focus-within .jellyemu-card-play,
 .group:hover .jellyemu-card-play {
   opacity: 1 !important;
-  transform: translate(-50%, -50%) scale(1) !important;
+  pointer-events: auto !important;
+  transform: translate(-50%, -50%) !important;
 }
 
 .card:hover .jellyemu-card-play:hover,
 .group:hover .jellyemu-card-play:hover {
-  transform: translate(-50%, -50%) scale(1.12) !important;
+  transform: translate(-50%, -50%) !important;
   background: #fff !important;
   color: #000 !important;
   border: 2px solid #fff !important;
   animation: none !important;
-  box-shadow: none !important;
 }
 
 .card:hover .jellyemu-card-play:active,
 .group:hover .jellyemu-card-play:active {
-  transform: translate(-50%, -50%) scale(0.95) !important;
-  transition-duration: 0.1s !important;
+  transform: translate(-50%, -50%) !important;
 }
