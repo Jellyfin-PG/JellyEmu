@@ -31,6 +31,7 @@ export const ROM_EXTENSIONS = new Set([
 export function isPlayableGame(tags?: string[]): boolean {
   if (!tags || !tags.length) return false;
   if (!tags.includes('JellyEmu')) return false;
+  if (tags.includes('Stream')) return true;
   for (const tag of tags) {
     if (tag === 'Unknown') return false;
     if (UNSUPPORTED_PLATFORMS.has(tag)) return false;
@@ -164,19 +165,23 @@ function applyGameCardTreatment(card: HTMLElement) {
           badgeWrap.className = 'jellyemu-card-badge-wrap';
           badgeWrap.style.cssText = 'position:absolute;bottom:4px;left:4px;display:flex;gap:3px;flex-wrap:wrap;z-index:2;pointer-events:none;';
 
+          const hasStreamTag = tags.includes('Stream');
           tags.filter(t => t !== 'JellyEmu' && t !== 'Game' && t !== 'Unsupported').forEach(tag => {
             const badge = document.createElement('span');
             const isRegion = KNOWN_REGIONS.has(tag);
             const isDisc = isDiscTag(tag);
+            const isStream = tag === 'Stream';
             const isUnknown = tag === 'Unknown';
-            const isUnsupported = UNSUPPORTED_PLATFORMS.has(tag);
+            const isUnsupported = !hasStreamTag && UNSUPPORTED_PLATFORMS.has(tag);
 
             badge.style.cssText = 'font-size:9px;font-weight:700;letter-spacing:.03em;padding:1px 5px;border-radius:3px;opacity:.88;' +
-              (isRegion
-                ? 'background:rgba(0,164,220,.85);color:#fff;'
-                : isDisc
-                  ? 'background:rgba(220,140,0,.85);color:#fff;'
-                  : 'background:rgba(0,0,0,.72);color:#e0e0e0;border:1px solid rgba(255,255,255,.18);');
+              (isStream
+                ? 'background:rgba(16,185,129,.88);color:#fff;'
+                : isRegion
+                  ? 'background:rgba(0,164,220,.85);color:#fff;'
+                  : isDisc
+                    ? 'background:rgba(220,140,0,.85);color:#fff;'
+                    : 'background:rgba(0,0,0,.72);color:#e0e0e0;border:1px solid rgba(255,255,255,.18);');
             badge.textContent = tag;
             badgeWrap.appendChild(badge);
 
@@ -496,7 +501,7 @@ export const domObserver = {
         <div class="listItem">
           <span class="material-icons listItemIcon listItemIcon-transparent save" aria-hidden="true"></span>
           <div class="listItemBody">
-            <div class="listItemBodyText">JellyEmu State Browser</div>
+            <div class="listItemBodyText">JellyEmu Save Browser</div>
           </div>
         </div>
       `;

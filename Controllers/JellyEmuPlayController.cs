@@ -71,7 +71,11 @@ namespace JellyEmu.Controllers
                 if (dirFiles.Count > 0)
                 {
                     var primaryDirFile = dirFiles
-                        .OrderBy(p => Path.GetExtension(p).Equals(".cue", StringComparison.OrdinalIgnoreCase) ? 0 : (PlatformResolver.AllRomExtensions.Contains(Path.GetExtension(p)) ? 1 : 2))
+                        .OrderBy(p => Path.GetExtension(p).Equals(".jstream", StringComparison.OrdinalIgnoreCase)
+                            ? 0
+                            : (Path.GetExtension(p).Equals(".cue", StringComparison.OrdinalIgnoreCase)
+                                ? 1
+                                : (PlatformResolver.AllRomExtensions.Contains(Path.GetExtension(p)) ? 2 : 3)))
                         .First();
                     ext = Path.GetExtension(primaryDirFile);
                 }
@@ -201,6 +205,7 @@ namespace JellyEmu.Controllers
                 scale = JsEnc(effectivePrefs.Scale ?? "auto"),
                 video_rotation = videoRotation,
                 show_fps = JsEnc(effectivePrefs.ShowFps ?? "0"),
+                show_debug_overlay = JsEnc(effectivePrefs.ShowDebugOverlay ?? "0"),
                 ffrate = JsEnc(effectivePrefs.FfRate ?? "3"),
                 smrate = JsEnc(effectivePrefs.SmRate ?? "3"),
                 volume = SafeNumericString(effectivePrefs.Volume, "1"),

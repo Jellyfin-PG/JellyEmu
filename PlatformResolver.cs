@@ -120,6 +120,10 @@ namespace JellyEmu
                 { "pc engine - turbografx-16", "TurboGrafx-16" }, { "pc engine cd", "TurboGrafx-16" }, { "pc engine cd - turbografx-cd", "TurboGrafx-16" }, { "turbografx-cd", "TurboGrafx-16" }, { "turbografx cd", "TurboGrafx-16" }, { "supergrafx", "TurboGrafx-16" }, { "pc engine supergrafx", "TurboGrafx-16" },
                 // ColecoVision
                 { "coleco", "ColecoVision" }, { "colecovision", "ColecoVision" },
+                // Magnavox Odyssey 2
+                { "odyssey", "Magnavox Odyssey 2" }, { "odyssey2", "Magnavox Odyssey 2" }, { "odyssey 2", "Magnavox Odyssey 2" },
+                { "magnavox odyssey", "Magnavox Odyssey 2" }, { "magnavox odyssey 2", "Magnavox Odyssey 2" },
+                { "magnavox - odyssey2", "Magnavox Odyssey 2" }, { "videopac", "Magnavox Odyssey 2" }, { "o2em", "Magnavox Odyssey 2" },
                 // NeoGeo Pocket
                 { "ngp", "NeoGeo Pocket" }, { "neogeo pocket", "NeoGeo Pocket" }, { "neo geo pocket", "NeoGeo Pocket" }, { "ngpc", "NeoGeo Pocket" },
                 // DOS / PC
@@ -403,7 +407,7 @@ namespace JellyEmu
                 ".col", ".cv", ".ngp", ".ngc", ".pbp", ".cue", ".iso", ".chd", ".gdi", ".cdi", ".mdf",
                 ".cso", ".zip", ".7z", ".d64", ".t64", ".crt", ".tap", ".prg", ".adf", ".dms", ".ipf",
                 ".adz", ".dsk", ".bin", ".3ds", ".cci", ".cia", ".gcm", ".gcz", ".rvz", ".wbfs", ".wad",
-                ".xex", ".xiso", ".vpk", ".j3u", ".exe", ".msi", ".elf", ".nrg",
+                ".xex", ".xiso", ".vpk", ".j3u", ".jstream", ".exe", ".msi", ".elf", ".nrg",
                 ".nsp", ".xci", ".nsz", ".xcz", ".nup", ".swf", ".spl",
                 ".appimage", ".deb", ".flatpak", ".snap", ".sh", ".x86_64", ".x86",
                 ".app", ".dmg", ".pkg", ".apk", ".xapk"

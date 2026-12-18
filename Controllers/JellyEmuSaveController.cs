@@ -30,6 +30,21 @@ namespace JellyEmu.Controllers
             IHttpClientFactory httpClientFactory)
             : base(libraryManager, appPaths, logger, ejsManager, sessionService, httpClientFactory) { }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _fileWriteLocks = new(StringComparer.OrdinalIgnoreCase);
+
+        private static SemaphoreSlim GetPathLock(string path) =>
+            _fileWriteLocks.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (System.IO.File.Exists(path))
+                    System.IO.File.Delete(path);
+            }
+            catch { }
+        }
+
         /// <summary>
         /// Returns 200 if a save state exists for the given user/item/slot, 404 otherwise.
         /// If slot is omitted, returns 200 if a save state exists in any slot for this item.
@@ -191,7 +206,7 @@ namespace JellyEmu.Controllers
 
             var slotNum = Math.Max(1, slot ?? slotRoute ?? 1);
             var path = GetSavePath(userId, itemId, slotNum);
-            var tempPath = path + ".tmp";
+            var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
 
             try
             {
@@ -202,34 +217,47 @@ namespace JellyEmu.Controllers
                 if (writtenFile.Length < 50)
                 {
                     Logger.LogWarning("Save State too small.");
-                    System.IO.File.Delete(tempPath);
+                    TryDeleteFile(tempPath);
                     return BadRequest("Save state was empty or corrupt.");
                 }
 
-                Logger.LogInformation("[JellyEmu] Pipeline STAGE 2 (Server Receive): Saved state for item {ItemId} user {UserId} slot {Slot} ({Bytes} bytes)",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), slotNum, writtenFile.Length);
-                System.IO.File.Move(tempPath, path, overwrite: true);
+                var pathLock = GetPathLock(path);
+                await pathLock.WaitAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                try
+                {
+                    Logger.LogInformation("[JellyEmu] Pipeline STAGE 2 (Server Receive): Saved state for item {ItemId} user {UserId} slot {Slot} ({Bytes} bytes)",
+                        SanitizeForLog(itemId), SanitizeForLog(userId), slotNum, writtenFile.Length);
+                    System.IO.File.Move(tempPath, path, overwrite: true);
 
-                // Warm cache for fast subsequent loads when under binary cache limit, otherwise evict
-                var saveCacheKey = JellyEmuCacheKeys.Save(itemId, userId, slotNum);
-                if (CacheService.ShouldCacheBinary(writtenFile.Length))
-                {
-                    var cachedBytes = await System.IO.File.ReadAllBytesAsync(path, HttpContext.RequestAborted).ConfigureAwait(false);
-                    CacheService.Set(saveCacheKey, cachedBytes, slidingExpiration: TimeSpan.FromMinutes(60));
+                    // Warm cache for fast subsequent loads when under binary cache limit, otherwise evict
+                    var saveCacheKey = JellyEmuCacheKeys.Save(itemId, userId, slotNum);
+                    if (CacheService.ShouldCacheBinary(writtenFile.Length))
+                    {
+                        var cachedBytes = await System.IO.File.ReadAllBytesAsync(path, HttpContext.RequestAborted).ConfigureAwait(false);
+                        CacheService.Set(saveCacheKey, cachedBytes, slidingExpiration: TimeSpan.FromMinutes(60));
+                    }
+                    else
+                    {
+                        CacheService.Evict(saveCacheKey);
+                    }
                 }
-                else
+                finally
                 {
-                    CacheService.Evict(saveCacheKey);
+                    pathLock.Release();
                 }
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(itemId, userId));
                 CacheService.Evict(JellyEmuCacheKeys.UserSaves(userId));
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                TryDeleteFile(tempPath);
+                return StatusCode(499);
             }
             catch (Exception ex)
             {
                 Logger.LogError(ex, "[JellyEmu] Failed to write save state for item {ItemId} user {UserId} slot {Slot}",
                     SanitizeForLog(itemId), SanitizeForLog(userId), slotNum);
-                if (System.IO.File.Exists(tempPath))
-                    System.IO.File.Delete(tempPath);
+                TryDeleteFile(tempPath);
                 throw;
             }
             return Ok();
@@ -1256,7 +1284,7 @@ namespace JellyEmu.Controllers
 
             const int slotNum = 1;
             var path = BuildSramFilePath(userId, itemId, createDir: true);
-            var tempPath = path + ".tmp";
+            var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
 
             try
             {
@@ -1267,51 +1295,64 @@ namespace JellyEmu.Controllers
                 if (writtenFile.Length < 8)
                 {
                     Logger.LogWarning("SRAM too small.");
-                    System.IO.File.Delete(tempPath);
+                    TryDeleteFile(tempPath);
                     return BadRequest("SRAM was empty or corrupt.");
                 }
 
-                Logger.LogInformation("[JellyEmu] Pipeline: Saved SRAM for item {ItemId} user {UserId} ({Bytes} bytes)",
-                    SanitizeForLog(itemId), SanitizeForLog(userId), writtenFile.Length);
-                System.IO.File.Move(tempPath, path, overwrite: true);
-
-                // Ensure only 1 canonical SRAM file exists per (userId, itemId)
-                var itemDir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(itemDir) && Directory.Exists(itemDir))
+                var pathLock = GetPathLock(path);
+                await pathLock.WaitAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                try
                 {
-                    foreach (var oldSav in Directory.GetFiles(itemDir, "*.sav"))
+                    Logger.LogInformation("[JellyEmu] Pipeline: Saved SRAM for item {ItemId} user {UserId} ({Bytes} bytes)",
+                        SanitizeForLog(itemId), SanitizeForLog(userId), writtenFile.Length);
+                    System.IO.File.Move(tempPath, path, overwrite: true);
+
+                    // Ensure only 1 canonical SRAM file exists per (userId, itemId)
+                    var itemDir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(itemDir) && Directory.Exists(itemDir))
                     {
-                        if (!string.Equals(oldSav, path, StringComparison.OrdinalIgnoreCase))
+                        foreach (var oldSav in Directory.GetFiles(itemDir, "*.sav"))
                         {
-                            try { System.IO.File.Delete(oldSav); } catch { }
+                            if (!string.Equals(oldSav, path, StringComparison.OrdinalIgnoreCase))
+                            {
+                                try { System.IO.File.Delete(oldSav); } catch { }
+                            }
                         }
                     }
-                }
-                var legacyPath = GetSafeSaveFilePath(userId, itemId, 1, "sav");
-                if (!string.Equals(legacyPath, path, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(legacyPath))
-                {
-                    try { System.IO.File.Delete(legacyPath); } catch { }
-                }
+                    var legacyPath = GetSafeSaveFilePath(userId, itemId, 1, "sav");
+                    if (!string.Equals(legacyPath, path, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(legacyPath))
+                    {
+                        try { System.IO.File.Delete(legacyPath); } catch { }
+                    }
 
-                var sramCacheKey = JellyEmuCacheKeys.Sram(itemId, userId, slotNum);
-                if (CacheService.ShouldCacheBinary(writtenFile.Length))
-                {
-                    var cachedBytes = await System.IO.File.ReadAllBytesAsync(path, HttpContext.RequestAborted).ConfigureAwait(false);
-                    CacheService.Set(sramCacheKey, cachedBytes, slidingExpiration: TimeSpan.FromMinutes(60));
+                    var sramCacheKey = JellyEmuCacheKeys.Sram(itemId, userId, slotNum);
+                    if (CacheService.ShouldCacheBinary(writtenFile.Length))
+                    {
+                        var cachedBytes = await System.IO.File.ReadAllBytesAsync(path, HttpContext.RequestAborted).ConfigureAwait(false);
+                        CacheService.Set(sramCacheKey, cachedBytes, slidingExpiration: TimeSpan.FromMinutes(60));
+                    }
+                    else
+                    {
+                        CacheService.Evict(sramCacheKey);
+                    }
                 }
-                else
+                finally
                 {
-                    CacheService.Evict(sramCacheKey);
+                    pathLock.Release();
                 }
                 CacheService.Evict(JellyEmuCacheKeys.SaveSlots(itemId, userId));
                 CacheService.Evict(JellyEmuCacheKeys.UserSrams(userId));
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                TryDeleteFile(tempPath);
+                return StatusCode(499);
             }
             catch (Exception ex)
             {
                 Logger.LogError(ex, "[JellyEmu] Failed to write SRAM for item {ItemId} user {UserId}",
                     SanitizeForLog(itemId), SanitizeForLog(userId));
-                if (System.IO.File.Exists(tempPath))
-                    System.IO.File.Delete(tempPath);
+                TryDeleteFile(tempPath);
                 throw;
             }
             return Ok();

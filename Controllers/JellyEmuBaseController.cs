@@ -377,7 +377,8 @@ namespace JellyEmu.Controllers
                 { "WonderSwan",       "mednafen_wswan"},
                 { "TurboGrafx-16",    "mednafen_pce"  },
                 { "PC-FX",            "mednafen_pcfx" },
-                { "ColecoVision",     "gearcoleco"    },
+                { "ColecoVision",       "gearcoleco"    },
+                { "Magnavox Odyssey 2", "o2em"          },
                 { "NeoGeo Pocket",    "mednafen_ngp"  },
                 { "Commodore 64",     "vice_x64"      },
                 { "Commodore 128",    "vice_x128"     },
@@ -438,6 +439,8 @@ namespace JellyEmu.Controllers
                 { "elf", "play" },
                 // Flash
                 { "swf", "ruffle" }, { "spl", "ruffle" },
+                // Native Streamu manifests
+                { "jstream", "streamu" },
             };
 
         /// <summary>
@@ -744,6 +747,7 @@ namespace JellyEmu.Controllers
                 { "PC Engine", "PCE" },
                 { "PC-FX", "PCFX" },
                 { "ColecoVision", "CV" },
+                { "Magnavox Odyssey 2", "O2" },
                 { "NeoGeo Pocket", "NGP" },
                 { "Commodore 64", "C64" },
                 { "Commodore 128", "C128" },
@@ -1141,6 +1145,12 @@ namespace JellyEmu.Controllers
             {
                 if (item.Path.EndsWith(".p8.png", StringComparison.OrdinalIgnoreCase))
                     return "pico8";
+
+                if (Directory.Exists(item.Path) &&
+                    Directory.EnumerateFiles(item.Path, "*.jstream", SearchOption.TopDirectoryOnly).Any())
+                {
+                    return "streamu";
+                }
 
                 var ext = Path.GetExtension(item.Path).TrimStart('.');
                 if (ExtensionCoreMap.TryGetValue(ext, out var extCore))

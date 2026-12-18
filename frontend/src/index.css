@@ -131,7 +131,6 @@
 }
 
 .card:hover .jellyemu-card-play,
-.card:focus-within .jellyemu-card-play,
 .group:hover .jellyemu-card-play {
   opacity: 1 !important;
   pointer-events: auto !important;

@@ -17,7 +17,8 @@ import {
   Check,
   Tv,
   Gamepad2,
-  Activity
+  Activity,
+  AlertTriangle
 } from 'lucide-react';
 import { PlayerBridge } from '../services/playerBridge';
 import { PlayerInitialData } from '../../types/player';
@@ -72,6 +73,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
   const [screenSize, setScreenSize] = useState<string>(config.scale || 'fit');
   const [rotation, setRotation] = useState<string>(String(config.videoRotation || '0'));
   const [fpsOverlay, setFpsOverlay] = useState<string>(config.showFps || '0');
+  const [debugOverlay, setDebugOverlay] = useState<string>(config.showDebugOverlay || '0');
   const [ffRate, setFfRate] = useState<string>(config.ffrate || '3');
   const [smRate, setSmRate] = useState<string>(config.smrate || '3');
   const [autosave, setAutosave] = useState<boolean>(() => PlayerBridge.isSramAutosaveEnabled());
@@ -85,10 +87,25 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
     if (live.scale) setScreenSize(live.scale);
     if (live.videoRotation !== undefined) setRotation(String(live.videoRotation));
     if (live.showFps !== undefined) setFpsOverlay(String(live.showFps));
+    if (live.showDebugOverlay !== undefined) setDebugOverlay(String(live.showDebugOverlay));
     if (live.ffrate) setFfRate(String(live.ffrate));
     if (live.smrate) setSmRate(String(live.smrate));
     setAutosave(PlayerBridge.isSramAutosaveEnabled());
   }, [isOpen, config]);
+
+  const reloadPlayerTab = () => {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('core')) {
+        url.searchParams.delete('core');
+        window.location.replace(url.toString());
+        return;
+      }
+    } catch {
+      // Fallback to standard reload
+    }
+    window.location.reload();
+  };
 
   const handleSaveSystem = async () => {
     if (!config.userId || !config.platformTag) return;
@@ -97,11 +114,17 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
       const prefs: Record<string, any> = {
         core: selectedCore || null
       };
+      const coreChanged = (selectedCore || '') !== (config.core || '');
 
       await PlayerBridge.saveSystemPreferences(config.userId, config.platformTag, prefs);
 
-      setStatusMessage(`${config.platformTag || 'System'} core preference saved`);
-      setTimeout(() => setStatusMessage(''), 3000);
+      if (coreChanged) {
+        setStatusMessage(`${config.platformTag || 'System'} core preference saved — restarting session...`);
+        setTimeout(reloadPlayerTab, 350);
+      } else {
+        setStatusMessage(`${config.platformTag || 'System'} core preference saved`);
+        setTimeout(() => setStatusMessage(''), 3000);
+      }
     } catch {
       setStatusMessage('Failed to save system settings');
     }
@@ -112,9 +135,17 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
     setStatusMessage('');
     try {
       await PlayerBridge.saveSystemPreferences(config.userId, config.platformTag, {});
-      setSelectedCore(availableCores?.[0]?.id || config.availableCores?.[0]?.id || 'default');
-      setStatusMessage(`${config.platformTag} core reset to default`);
-      setTimeout(() => setStatusMessage(''), 3000);
+      const defaultCore = availableCores?.[0]?.id || config.availableCores?.[0]?.id || 'default';
+      const coreChanged = defaultCore !== (config.core || '');
+      setSelectedCore(defaultCore);
+
+      if (coreChanged) {
+        setStatusMessage(`${config.platformTag} core reset to default — restarting session...`);
+        setTimeout(reloadPlayerTab, 350);
+      } else {
+        setStatusMessage(`${config.platformTag} core reset to default`);
+        setTimeout(() => setStatusMessage(''), 3000);
+      }
     } catch {
       setStatusMessage('Failed to reset system settings');
     }
@@ -129,6 +160,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
         scale: screenSize,
         videoRotation: rotation,
         showFps: fpsOverlay,
+        showDebugOverlay: debugOverlay,
         ffrate: ffRate,
         smrate: smRate,
         autosave: autosave ? '1' : '0',
@@ -142,6 +174,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
         liveCfg.scale = screenSize;
         liveCfg.videoRotation = rotation;
         liveCfg.showFps = fpsOverlay;
+        liveCfg.showDebugOverlay = debugOverlay;
         liveCfg.ffrate = ffRate;
         liveCfg.smrate = smRate;
         liveCfg.autosave = autosave ? '1' : '0';
@@ -153,6 +186,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
       PlayerBridge.applyScaling(screenSize);
       PlayerBridge.applyRotation(parseInt(rotation) || 0);
       PlayerBridge.applyFpsOverlay(fpsOverlay);
+      PlayerBridge.applyDebugOverlay(debugOverlay);
       PlayerBridge.applyFastForwardRate(ffRate);
       PlayerBridge.applySlowMotionRate(smRate);
 
@@ -317,6 +351,17 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                     <span className="text-[11px] text-neutral-400">Select the Libretro core used to emulate {config.platformTag || 'this system'}.</span>
                   </div>
 
+                  {/* Warning about core change restarting the session */}
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-semibold text-amber-300">Session Restart Required</span>
+                      <span className="text-[11px] text-amber-200/85 leading-relaxed">
+                        Changing the emulation core and saving will reload this tab and restart the current emulation session. Any unsaved in-game progress will be lost.
+                      </span>
+                    </div>
+                  </div>
+
                   <div className="flex gap-2 mt-1">
                     <Button
                       size="sm"
@@ -437,6 +482,23 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                           size="sm"
                         />
                       </div>
+
+                      {/* Emulation Debug Window */}
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-neutral-300 font-medium flex items-center gap-1">
+                          <Activity className="w-3.5 h-3.5 text-neutral-400" />
+                          Emulation Debug Window
+                        </label>
+                        <CustomSelect
+                          value={debugOverlay}
+                          onChange={setDebugOverlay}
+                          options={[
+                            { id: '0', label: 'Off' },
+                            { id: '1', label: 'On' },
+                          ]}
+                          size="sm"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -535,6 +597,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                         setScreenSize('fit');
                         setRotation('0');
                         setFpsOverlay('0');
+                        setDebugOverlay('0');
                         setFfRate('3');
                         setSmRate('3');
                         setAutosave(false);

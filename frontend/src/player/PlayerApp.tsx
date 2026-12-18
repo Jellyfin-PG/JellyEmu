@@ -15,10 +15,12 @@ import { InGameAchievementsModal } from './components/InGameAchievementsModal';
 import { RetroAchievementsService } from './services/retroAchievementsService';
 import { PlayerNotification } from './components/PlayerNotification';
 import { PlayerPerformanceOverlay } from './components/PlayerPerformanceOverlay';
+import { PlayerDebugOverlay } from './components/PlayerDebugOverlay';
 import { PlayerBridge } from './services/playerBridge';
 import { DosTouchControls } from './components/DosTouchControls';
 import { i18n } from '../shared/i18n';
 import { VirtualGamepad } from './components/VirtualGamepad';
+import { StreamuClient } from './services/streamuClient';
 
 interface PlayerAppProps {
   initialData: PlayerInitialData;
@@ -53,6 +55,7 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
   const [supportsSaveStates, setSupportsSaveStates] = useState<boolean | undefined>(undefined);
   const [supportsSram, setSupportsSram] = useState<boolean | undefined>(undefined);
   const [engineReady, setEngineReady] = useState(false);
+  const [streamError, setStreamError] = useState<string | null>(null);
   const isRetroKit = Boolean(document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]'));
   const [virtualEnabled, setVirtualEnabled] = useState(
     initialData.virtualGamepad === 'true' || initialData.virtualGamepad === '1'
@@ -65,7 +68,90 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
     PlayerBridge.init(initialData);
 
     let booted = false;
+    let streamClient: StreamuClient | null = null;
+    let activeInstanceId: string | null = null;
+
+    const bootStreamu = async () => {
+      if (booted || !initialData.itemId || !initialData.userId) return;
+      booted = true;
+      try {
+        // Preflight check: verify Streamu is configured and at least one host is online
+        const statusResp = await fetch(PlayerBridge.getUrl('/jellyemu/stream/status'), {
+          headers: PlayerBridge.getAuthHeaders()
+        });
+        if (statusResp.ok) {
+          const status = await statusResp.json();
+          if (!status.ready) {
+            throw new Error(status.message || 'Streamu is not configured or no Streamu host is online.');
+          }
+        }
+
+        const launchResp = await fetch(PlayerBridge.getUrl('/jellyemu/stream/launch'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...PlayerBridge.getAuthHeaders()
+          },
+          body: JSON.stringify({
+            userId: initialData.userId,
+            itemId: initialData.itemId
+          })
+        });
+        if (!launchResp.ok) {
+          let errMsg = `Streamu launch failed (${launchResp.status})`;
+          try {
+            const errJson = await launchResp.json();
+            if (errJson?.error) errMsg = errJson.error;
+          } catch { }
+          throw new Error(errMsg);
+        }
+        const launchData = await launchResp.json();
+        activeInstanceId = launchData.instanceId;
+
+        const canvas = document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]');
+        if (canvas) canvas.style.display = 'none';
+
+        let videoEl = document.getElementById('streamu-video') as HTMLVideoElement | null;
+        if (!videoEl) {
+          videoEl = document.createElement('video');
+          videoEl.id = 'streamu-video';
+          videoEl.autoplay = true;
+          videoEl.playsInline = true;
+          videoEl.style.cssText = 'width:100vw;height:100vh;object-fit:contain;background:#000;outline:none;cursor:crosshair;';
+          videoEl.addEventListener('click', () => {
+            videoEl?.requestPointerLock?.();
+          });
+          document.body.insertBefore(videoEl, document.getElementById('jellyemu-player-root'));
+        }
+
+        streamClient = new StreamuClient();
+        await streamClient.connect({
+          instanceId: activeInstanceId!,
+          wsTicket: launchData.wsTicket || '',
+          iceServers: Array.isArray(launchData.iceServers) ? launchData.iceServers : undefined,
+          videoEl,
+          onConnected: () => {
+            const loader = document.getElementById('je-loader');
+            if (loader) loader.classList.add('je-dismiss');
+            setEngineReady(true);
+            setSupportsCheats(false);
+            setSupportsSaveStates(false);
+            setSupportsSram(false);
+          }
+        });
+      } catch (err: any) {
+        console.error('[PlayerApp] Streamu boot error:', err);
+        const loader = document.getElementById('je-loader');
+        if (loader) loader.classList.add('je-dismiss');
+        setStreamError(err?.message || 'Unable to start Streamu session.');
+      }
+    };
+
     const attemptBoot = async () => {
+      if (initialData.core === 'streamu') {
+        await bootStreamu();
+        return;
+      }
       if (booted || PlayerBridge.getEngine()) return;
       const canvas = (document.querySelector<HTMLCanvasElement>('#retrokit-canvas, canvas[data-retrokit-canvas]') ||
         document.querySelector('canvas.ejs_canvas') ||
@@ -89,9 +175,34 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
       }
     };
 
+    const stopStreamu = () => {
+      if (streamClient) {
+        streamClient.disconnect();
+        streamClient = null;
+      }
+      if (activeInstanceId) {
+        const idToStop = activeInstanceId;
+        activeInstanceId = null;
+        fetch(PlayerBridge.getUrl(`/jellyemu/stream/stop/${idToStop}`), {
+          method: 'POST',
+          headers: PlayerBridge.getAuthHeaders(),
+          keepalive: true
+        }).catch(() => {});
+      }
+    };
+    (window as any)._jeStopStreamuInstance = stopStreamu;
+    window.addEventListener('pagehide', stopStreamu);
+    window.addEventListener('beforeunload', stopStreamu);
+
     attemptBoot();
     const timer = setTimeout(attemptBoot, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', stopStreamu);
+      window.removeEventListener('beforeunload', stopStreamu);
+      delete (window as any)._jeStopStreamuInstance;
+      stopStreamu();
+    };
   }, [initialData]);
 
   const {
@@ -402,9 +513,34 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({ initialData }) => {
       <div className="dark text-foreground pointer-events-none select-none">
         {/* Real-time Performance HUD Overlay */}
         <PlayerPerformanceOverlay initialMode={initialData.showFps} />
+        <PlayerDebugOverlay initialData={initialData} />
 
         {/* In-game OSD Hotkey & Action Notification Pill */}
         <PlayerNotification topBarVisible={visible} />
+
+        {/* Streamu Preflight / Launch Error Overlay */}
+        {streamError && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-6">
+            <div className="max-w-md w-full rounded-2xl bg-[#18181b] border border-amber-500/30 p-6 space-y-4 shadow-2xl">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-amber-300">Streamu Not Ready</h2>
+                <p className="text-xs text-neutral-300 leading-relaxed">{streamError}</p>
+              </div>
+              <p className="text-[11px] text-neutral-400 leading-relaxed">
+                To stream native games, configure a pairing token in Jellyfin Dashboard → Plugins → JellyEmu → Settings → Streamu and connect a Streamu host or Docker sidecar.
+              </p>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => window.history.length > 1 ? window.history.back() : (window.location.href = '/')}
+                  className="px-4 py-2 rounded-lg bg-white text-black text-xs font-semibold hover:bg-neutral-200 cursor-pointer"
+                >
+                  Back to Jellyfin
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Top Bar */}
         <PlayerTopBar

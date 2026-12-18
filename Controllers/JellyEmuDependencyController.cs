@@ -371,14 +371,7 @@ namespace JellyEmu.Controllers
                             string status = "Missing";
                             string? activePath = null;
 
-                            if (!string.IsNullOrEmpty(f.Md5) && installedByMd5.TryGetValue(f.Md5, out var instByMd5))
-                            {
-                                isFound = true;
-                                isActive = instByMd5.IsActive;
-                                status = instByMd5.Status;
-                                activePath = instByMd5.RelativePath;
-                            }
-                            else if (installedByName.TryGetValue(f.FileNameOnly, out var instByName))
+                            if (installedByName.TryGetValue(f.FileNameOnly, out var instByName))
                             {
                                 isFound = true;
                                 isActive = instByName.IsActive;

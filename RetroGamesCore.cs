@@ -108,7 +108,8 @@ namespace JellyEmu
                     if (!string.IsNullOrEmpty(dirName) && !PlatformResolver.Aliases.ContainsKey(dirName) && !PlatformResolver.LibraryOnlyAliases.ContainsKey(dirName))
                     {
                         var consoleTag = _platformResolver.Resolve(trimmedPath);
-                        if (_excludeUnsupportedPlatforms() && PlatformResolver.IsUnsupportedPlatform(consoleTag))
+                        var isStream = RomExtensions.IsStreamManifestPath(args.Path);
+                        if (_excludeUnsupportedPlatforms() && !isStream && PlatformResolver.IsUnsupportedPlatform(consoleTag))
                             return null;
                         if (consoleTag != "Unknown" && RomExtensions.DirectoryContainsRomFiles(args.Path))
                         {
@@ -117,6 +118,7 @@ namespace JellyEmu
 
                             var tags = new List<string> { "JellyEmu", consoleTag };
                             if (!string.IsNullOrEmpty(regionTag)) tags.Add(regionTag);
+                            if (isStream) tags.Add("Stream");
 
                             var parentFolder = Path.GetFileName(Path.GetDirectoryName(trimmedPath));
                             var seriesName = (!string.IsNullOrEmpty(parentFolder) &&
@@ -164,6 +166,7 @@ namespace JellyEmu
 
                 var ext = Path.GetExtension(args.Path);
                 var isJ3u = string.Equals(ext, ".j3u", StringComparison.OrdinalIgnoreCase);
+                var isStream = string.Equals(ext, ".jstream", StringComparison.OrdinalIgnoreCase);
 
                 var consoleTag  = _platformResolver.Resolve(args.Path);
                 if (isJ3u)
@@ -175,7 +178,7 @@ namespace JellyEmu
                     }
                 }
 
-                if (_excludeUnsupportedPlatforms() && PlatformResolver.IsUnsupportedPlatform(consoleTag))
+                if (_excludeUnsupportedPlatforms() && !isStream && PlatformResolver.IsUnsupportedPlatform(consoleTag))
                     return null;
 
                 var regionTag   = PlatformResolver.ResolveRegions(args.Path).FirstOrDefault();
@@ -185,6 +188,7 @@ namespace JellyEmu
                 var tags = new List<string> { "JellyEmu", consoleTag };
                 if (!string.IsNullOrEmpty(regionTag)) tags.Add(regionTag);
                 if (isJ3u) tags.Add("MultiDisc");
+                if (isStream) tags.Add("Stream");
 
                 var parentFolder = Path.GetFileName(Path.GetDirectoryName(args.Path));
                 var seriesName   = (!string.IsNullOrEmpty(parentFolder) &&

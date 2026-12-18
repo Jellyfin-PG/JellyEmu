@@ -28,12 +28,13 @@ export const GameCardOverlay: React.FC<GameCardOverlayProps> = ({
 }) => {
   const tags = meta?.tags || [];
   const systemTags = tags.filter(
-    t => t !== 'Game' && t !== 'JellyEmu' && t !== 'Unsupported' && !KNOWN_REGIONS.has(t) && !/^Dis[ck]\s+[1-9IVX]/i.test(t)
+    t => t !== 'Game' && t !== 'JellyEmu' && t !== 'Unsupported' && t !== 'Stream' && !KNOWN_REGIONS.has(t) && !/^Dis[ck]\s+[1-9IVX]/i.test(t)
   );
   const regionTags = tags.filter(t => KNOWN_REGIONS.has(t));
   const discTags = tags.filter(t => /^Dis[ck]\s+[1-9IVX]/i.test(t));
+  const isStream = tags.includes('Stream');
   const isUnknown = tags.includes('Unknown');
-  const isUnsupported = !isUnknown && tags.some(t => UNSUPPORTED_PLATFORMS.has(t));
+  const isUnsupported = !isUnknown && !isStream && tags.some(t => UNSUPPORTED_PLATFORMS.has(t));
 
   const rating = meta?.communityRating;
   const pids = meta?.providerIds || {};
@@ -128,6 +129,15 @@ export const GameCardOverlay: React.FC<GameCardOverlayProps> = ({
             {tag}
           </span>
         ))}
+
+        {isStream && (
+          <span
+            className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-600/85 border border-emerald-400/40 text-white text-[9px] font-bold backdrop-blur-md shadow"
+            title="Streamable via Streamu"
+          >
+            Stream
+          </span>
+        )}
 
         {(isUnsupported || isUnknown) && (
           <span

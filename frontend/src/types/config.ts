@@ -5,6 +5,8 @@ export interface PluginConfiguration {
   SteamGridDbApiKey?: string;
   TheGamesDbApiKey?: string;
   NetplayIceServers?: string;
+  StreamuPairingToken?: string;
+  StreamuIceServers?: string;
   RommEnabled?: boolean;
   RommInstanceUrl?: string;
   RommUsername?: string;

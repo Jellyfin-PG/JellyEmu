@@ -389,7 +389,7 @@ export const GlobalSaveBrowserPage: React.FC = () => {
           </motion.div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-              JellyEmu State Browser
+              JellyEmu Save Browser
             </h1>
             <p className="text-xs sm:text-sm text-default-400">
               Manage, download, upload, and launch saves across your retro collection

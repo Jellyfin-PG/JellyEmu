@@ -69,6 +69,7 @@ namespace JellyEmu.Controllers
                 ffrate              = prefs.FfRate,
                 smrate              = prefs.SmRate,
                 showFps             = prefs.ShowFps,
+                showDebugOverlay    = prefs.ShowDebugOverlay,
                 audioEq             = prefs.AudioEq
             };
             CacheService.Set(cacheKey, (object)result, slidingExpiration: TimeSpan.FromHours(2));
