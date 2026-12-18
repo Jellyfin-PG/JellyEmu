@@ -25,6 +25,7 @@ export interface PlayerInitialData {
   ffrate?: string;
   smrate?: string;
   showFps?: string;
+  showDebugOverlay?: string;
   scale?: string;
   volume?: string;
   mute?: string;

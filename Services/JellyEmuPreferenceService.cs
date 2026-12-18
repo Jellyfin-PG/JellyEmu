@@ -31,7 +31,8 @@ namespace JellyEmu.Services
         string FfRate,
         string SmRate,
         string ShowFps,
-        string AudioEq);
+        string AudioEq,
+        string ShowDebugOverlay = "0");
 
     public record OverrideSummaryItem(
         string Scope,
@@ -79,7 +80,8 @@ namespace JellyEmu.Services
             FfRate: "3",
             SmRate: "3",
             ShowFps: "0",
-            AudioEq: "{}");
+            AudioEq: "{}",
+            ShowDebugOverlay: "0");
 
         public JellyEmuPreferenceService(IApplicationPaths appPaths, ILogger<JellyEmuPreferenceService>? logger = null, JellyEmuCryptoService? crypto = null)
         {
@@ -249,6 +251,7 @@ namespace JellyEmu.Services
                             Upsert("global", "", "ffrate", Str("ffrate", SystemDefaults.FfRate));
                             Upsert("global", "", "smrate", Str("smrate", SystemDefaults.SmRate));
                             Upsert("global", "", "showFps", Str("showFps", SystemDefaults.ShowFps));
+                            Upsert("global", "", "showDebugOverlay", Str("showDebugOverlay", SystemDefaults.ShowDebugOverlay));
 
                             var platformCoresJson = Str("platformCores", string.Empty);
                             if (!string.IsNullOrWhiteSpace(platformCoresJson))
@@ -405,7 +408,8 @@ namespace JellyEmu.Services
                 FfRate: Get("ffrate", SystemDefaults.FfRate),
                 SmRate: Get("smrate", SystemDefaults.SmRate),
                 ShowFps: Get("showFps", SystemDefaults.ShowFps),
-                AudioEq: Get("audioEq", "{}")));
+                AudioEq: Get("audioEq", "{}"),
+                ShowDebugOverlay: Get("showDebugOverlay", SystemDefaults.ShowDebugOverlay)));
         }
 
         /// <summary>

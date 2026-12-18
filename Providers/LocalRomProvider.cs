@@ -37,10 +37,7 @@ namespace JellyEmu.Providers
                     var isJ3u = string.Equals(Path.GetExtension(info.Path), ".j3u", StringComparison.OrdinalIgnoreCase);
                     var consoleTag = _platformResolver.Resolve(RomExtensions.EffectiveRomPath(info.Path));
                     var nfoTags = new List<string> { "JellyEmu", "Game", consoleTag };
-                    if (string.Equals(consoleTag, "Windows", StringComparison.OrdinalIgnoreCase))
-                    {
-                        nfoTags.Add("Unsupported");
-                    }
+                    RomExtensions.AddPlatformStatusTags(nfoTags, consoleTag, info.Path);
                     nfoTags.AddRange(PlatformResolver.ResolveRegions(RomExtensions.EffectiveRomPath(info.Path)));
                     
                     if (isJ3u)

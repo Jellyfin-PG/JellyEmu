@@ -62,6 +62,7 @@ export function initPlayer() {
       ffrate: rawPlayerData.ffrate || rawConfig.ffrate,
       smrate: rawPlayerData.smrate || rawConfig.smrate,
       showFps: rawPlayerData.showFps || rawConfig.showFps,
+      showDebugOverlay: rawPlayerData.showDebugOverlay || rawConfig.showDebugOverlay,
       scale: rawPlayerData.scale || rawConfig.scale,
       volume: rawPlayerData.volume || rawConfig.volume,
       mute: rawPlayerData.mute || rawConfig.mute,

@@ -73,6 +73,7 @@ export interface GlobalUserPreferences {
   volume?: string;
   mute?: string;
   showFps?: string;
+  showDebugOverlay?: string;
   ffrate?: string;
   smrate?: string;
   autosave?: string;

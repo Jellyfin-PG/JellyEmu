@@ -125,6 +125,18 @@ namespace JellyEmu
         public string NetplayIceServers { get; set; } = "stun:stun.l.google.com:19302\nstun:stun1.l.google.com:19302\nstun:stun2.l.google.com:19302";
 
         /// <summary>
+        /// Pairing token required in the Authorization: Bearer header for Streamu host daemons.
+        /// Auto-generated if unset so host endpoints always fail closed.
+        /// </summary>
+        public string StreamuPairingToken { get; set; } =
+            Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+
+        /// <summary>
+        /// Comma or newline-separated STUN/TURN server URLs dedicated to Streamu WebRTC streaming.
+        /// </summary>
+        public string StreamuIceServers { get; set; } = "stun:stun.l.google.com:19302\nstun:stun1.l.google.com:19302\nstun:stun2.l.google.com:19302";
+
+        /// <summary>
         /// Whether the Romm metadata provider is enabled. Disabled by default.
         /// </summary>
         public bool RommEnabled { get; set; } = false;

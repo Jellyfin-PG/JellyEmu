@@ -42,10 +42,10 @@ export const ConfigApp: React.FC = () => {
             radius="lg"
             size="lg"
             classNames={{
-              base: "w-full overflow-x-auto scrollbar-none pb-1",
-              tabList: "w-full flex items-center gap-1.5 p-1.5 bg-[#141416]/90 border border-white/10 backdrop-blur-2xl rounded-2xl shadow-xl justify-between",
+              base: "w-full max-w-full overflow-x-auto scrollbar-none pb-1",
+              tabList: "w-max min-w-full sm:w-full flex items-center gap-1.5 p-1.5 bg-[#141416]/90 border border-white/10 backdrop-blur-2xl rounded-2xl shadow-xl justify-between",
               cursor: "bg-gradient-to-r from-primary to-primary-600 shadow-lg shadow-primary/30 rounded-xl",
-              tab: "flex-1 min-w-[120px] sm:min-w-[140px] h-11 px-3 text-slate-400 hover:text-white data-[selected=true]:text-white font-semibold text-sm transition-all duration-200 rounded-xl",
+              tab: "flex-1 shrink-0 min-w-[115px] sm:min-w-[140px] h-11 px-3 text-slate-400 hover:text-white data-[selected=true]:text-white font-semibold text-sm transition-all duration-200 rounded-xl",
               tabContent: "font-bold tracking-wide flex items-center justify-center gap-2 text-sm",
               panel: "pt-6 w-full max-w-full"
             }}

@@ -69,6 +69,34 @@ namespace JellyEmu
             return new PlatformResolver(null!).Resolve(EffectiveRomPath(path)) == "Android";
         }
 
+        public static bool IsStreamManifestPath(string? path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            if (path.EndsWith(".jstream", StringComparison.OrdinalIgnoreCase)) return true;
+            try
+            {
+                if (Directory.Exists(path))
+                    return Directory.EnumerateFiles(path, "*.jstream", SearchOption.TopDirectoryOnly).Any();
+            }
+            catch { }
+            return false;
+        }
+
+        public static void AddPlatformStatusTags(List<string> tags, string consoleTag, string? itemPath)
+        {
+            if (IsStreamManifestPath(itemPath))
+            {
+                if (!tags.Contains("Stream", StringComparer.OrdinalIgnoreCase))
+                    tags.Add("Stream");
+                return;
+            }
+
+            if (string.Equals(consoleTag, "Windows", StringComparison.OrdinalIgnoreCase))
+            {
+                tags.Add("Unsupported");
+            }
+        }
+
         public static bool IsModernRom(string? path)
         {
             if (string.IsNullOrEmpty(path)) return false;

@@ -38,6 +38,7 @@ export const DEFAULT_GLOBAL_PREFS: GlobalUserPreferences = {
   volume: '1',
   mute: '0',
   showFps: '0',
+  showDebugOverlay: '0',
   ffrate: '3',
   smrate: '3',
   autosave: '0',
@@ -128,6 +129,9 @@ export const ClientSettingsPage: React.FC = () => {
       showFps: (gPrefs?.showFps !== undefined && gPrefs?.showFps !== null && gPrefs?.showFps !== '')
         ? String(gPrefs.showFps)
         : DEFAULT_GLOBAL_PREFS.showFps,
+      showDebugOverlay: (gPrefs?.showDebugOverlay !== undefined && gPrefs?.showDebugOverlay !== null && gPrefs?.showDebugOverlay !== '')
+        ? String(gPrefs.showDebugOverlay)
+        : DEFAULT_GLOBAL_PREFS.showDebugOverlay,
       ffrate: gPrefs?.ffrate || DEFAULT_GLOBAL_PREFS.ffrate,
       smrate: gPrefs?.smrate || DEFAULT_GLOBAL_PREFS.smrate,
       autosave: (gPrefs?.autosave !== undefined && gPrefs?.autosave !== null && gPrefs?.autosave !== '')
@@ -216,6 +220,7 @@ export const ClientSettingsPage: React.FC = () => {
         volume: globalPrefs.volume !== undefined && globalPrefs.volume !== '' ? globalPrefs.volume : DEFAULT_GLOBAL_PREFS.volume,
         mute: globalPrefs.mute !== undefined && globalPrefs.mute !== '' ? globalPrefs.mute : DEFAULT_GLOBAL_PREFS.mute,
         showFps: globalPrefs.showFps !== undefined && globalPrefs.showFps !== '' ? globalPrefs.showFps : DEFAULT_GLOBAL_PREFS.showFps,
+        showDebugOverlay: globalPrefs.showDebugOverlay !== undefined && globalPrefs.showDebugOverlay !== '' ? globalPrefs.showDebugOverlay : DEFAULT_GLOBAL_PREFS.showDebugOverlay,
         ffrate: globalPrefs.ffrate || DEFAULT_GLOBAL_PREFS.ffrate,
         smrate: globalPrefs.smrate || DEFAULT_GLOBAL_PREFS.smrate,
         autosave: globalPrefs.autosave !== undefined && globalPrefs.autosave !== '' ? globalPrefs.autosave : DEFAULT_GLOBAL_PREFS.autosave,
@@ -487,6 +492,16 @@ export const ClientSettingsPage: React.FC = () => {
                         value={globalPrefs.showFps !== undefined && globalPrefs.showFps !== '' ? globalPrefs.showFps : DEFAULT_GLOBAL_PREFS.showFps}
                         onChange={val => setGlobalPrefs(p => ({ ...p, showFps: val }))}
                         options={options.fps || []}
+                      />
+
+                      <CustomSelect
+                        label="Emulation Debug Window"
+                        value={globalPrefs.showDebugOverlay !== undefined && globalPrefs.showDebugOverlay !== '' ? globalPrefs.showDebugOverlay : DEFAULT_GLOBAL_PREFS.showDebugOverlay}
+                        onChange={val => setGlobalPrefs(p => ({ ...p, showDebugOverlay: val }))}
+                        options={[
+                          { id: '0', label: 'Off' },
+                          { id: '1', label: 'On' },
+                        ]}
                       />
                     </div>
                   </div>

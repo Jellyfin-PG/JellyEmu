@@ -92,7 +92,7 @@ export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
 
   // Tag categorization
   const systemTags = tags.filter(
-    t => t !== 'Game' && t !== 'JellyEmu' && t !== 'Unsupported' && !KNOWN_REGIONS.has(t) && !/^Dis[ck]\s+[1-9IVX]/i.test(t)
+    t => t !== 'Game' && t !== 'JellyEmu' && t !== 'Unsupported' && t !== 'Stream' && !KNOWN_REGIONS.has(t) && !/^Dis[ck]\s+[1-9IVX]/i.test(t)
   );
   const regionTags = tags.filter(t => KNOWN_REGIONS.has(t));
   const discTags = tags.filter(t => /^Dis[ck]\s+[1-9IVX]/i.test(t));
@@ -121,8 +121,9 @@ export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
     return '<1m played';
   };
 
+  const isStream = tags.includes('Stream');
   const isUnknown = tags.includes('Unknown');
-  const isUnsupported = !isUnknown && tags.some(t => UNSUPPORTED_PLATFORMS.has(t));
+  const isUnsupported = !isUnknown && !isStream && tags.some(t => UNSUPPORTED_PLATFORMS.has(t));
 
   return (
     <motion.div
@@ -331,6 +332,17 @@ export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
           <Film className="w-3 h-3 text-rose-400" />
           Trailer
         </motion.a>
+      )}
+
+      {/* Stream Badge */}
+      {isStream && (
+        <motion.span
+          variants={pillVariants}
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-semibold shadow-sm"
+          title="Streamable via Streamu"
+        >
+          Stream
+        </motion.span>
       )}
 
       {/* Unsupported Warning */}

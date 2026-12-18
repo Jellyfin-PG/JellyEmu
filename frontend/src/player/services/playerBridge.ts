@@ -769,6 +769,9 @@ export class PlayerBridge {
     if (this.emu) {
       this.emu.destroy();
     }
+    if (typeof (window as any)._jeStopStreamuInstance === 'function') {
+      try { (window as any)._jeStopStreamuInstance(); } catch (_) {}
+    }
     const e = this.getEmulator();
     if (e && typeof e.exit === 'function') {
       try { e.exit(); return; } catch (_) {}
@@ -2027,6 +2030,13 @@ export class PlayerBridge {
     if (cfg) (cfg as any).showFps = mode;
     localStorage.setItem('jellyemu:fps-overlay-mode', mode);
     window.dispatchEvent(new CustomEvent('jellyemu:fps-changed', { detail: { mode } }));
+  }
+
+  public static applyDebugOverlay(mode: string): void {
+    const cfg = this.getConfig();
+    if (cfg) (cfg as any).showDebugOverlay = mode;
+    localStorage.setItem('jellyemu:debug-overlay', mode);
+    window.dispatchEvent(new CustomEvent('jellyemu:debug-overlay-changed', { detail: { mode } }));
   }
 
   // Core Options

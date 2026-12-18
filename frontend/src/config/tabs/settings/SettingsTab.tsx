@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Input, Button, Tooltip } from '@heroui/react';
-import { Search, Sparkles, HardDrive, Radio, Cpu, Layers, Save, Check } from 'lucide-react';
+import { Search, Sparkles, HardDrive, Radio, Cpu, Layers, Save, Check, MonitorPlay } from 'lucide-react';
 import { PluginConfiguration } from '../../../types/config';
 import { ScrapersSection } from './ScrapersSection';
 import { BiosSection } from './BiosSection';
 import { NetplaySection } from './NetplaySection';
+import { StreamuSection } from './StreamuSection';
 import { SystemSection } from './SystemSection';
 
 interface SettingsTabProps {
@@ -15,7 +16,7 @@ interface SettingsTabProps {
   saveSuccess?: boolean;
 }
 
-type CategoryType = 'all' | 'metadata' | 'emulation' | 'netplay' | 'system';
+type CategoryType = 'all' | 'metadata' | 'emulation' | 'netplay' | 'streamu' | 'system';
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
   config,
@@ -31,6 +32,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     { id: 'all', label: 'All Settings', icon: Layers },
     { id: 'metadata', label: 'Metadata & Scrapers', icon: Sparkles },
     { id: 'netplay', label: 'Netplay', icon: Radio },
+    { id: 'streamu', label: 'Streamu', icon: MonitorPlay },
     { id: 'system', label: 'System & Storage', icon: Cpu },
     { id: 'emulation', label: 'Emulation & BIOS', icon: HardDrive },
   ];
@@ -44,8 +46,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Category Pills & Top Action Toolbar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 p-4 rounded-xl bg-[#18181b]/80 border border-white/10 backdrop-blur-md">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-3 sm:p-4 rounded-xl bg-[#18181b]/80 border border-white/10 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {categories.map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;
@@ -56,8 +58,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 variant={isSelected ? 'solid' : 'light'}
                 color={isSelected ? 'primary' : 'default'}
                 onPress={() => setSelectedCategory(cat.id as CategoryType)}
-                startContent={<Icon className="w-3.5 h-3.5" />}
-                className={`font-semibold whitespace-nowrap text-xs ${
+                startContent={<Icon className="w-3.5 h-3.5 shrink-0" />}
+                className={`shrink-0 font-semibold whitespace-nowrap text-xs px-2.5 sm:px-3 ${
                   isSelected ? 'shadow-md shadow-primary/20 text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -110,6 +112,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
         {shouldShow('netplay') && (
           <NetplaySection config={config} onUpdate={onUpdate} />
+        )}
+
+        {shouldShow('streamu') && (
+          <StreamuSection config={config} onUpdate={onUpdate} />
         )}
 
         {shouldShow('system') && (

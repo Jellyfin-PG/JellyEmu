@@ -416,7 +416,8 @@ namespace JellyEmu.Providers
                     if (!string.IsNullOrEmpty(title))
                     {
                         var isJ3u = string.Equals(Path.GetExtension(info.Path), ".j3u", StringComparison.OrdinalIgnoreCase);
-                        var tags = new List<string> { "JellyEmu", "Game", "Windows", "Unsupported" };
+                        var tags = new List<string> { "JellyEmu", "Game", "Windows" };
+                        RomExtensions.AddPlatformStatusTags(tags, "Windows", info.Path);
                         if (isJ3u)
                         {
                             tags.Add("MultiDisc");
@@ -495,7 +496,8 @@ namespace JellyEmu.Providers
                     }
 
                     var isJ3u = string.Equals(Path.GetExtension(info.Path), ".j3u", StringComparison.OrdinalIgnoreCase);
-                    var tags = new List<string> { "JellyEmu", "Game", "Windows", "Unsupported" };
+                    var tags = new List<string> { "JellyEmu", "Game", "Windows" };
+                    RomExtensions.AddPlatformStatusTags(tags, "Windows", info.Path);
                     if (isJ3u)
                     {
                         tags.Add("MultiDisc");
