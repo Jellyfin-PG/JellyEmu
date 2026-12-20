@@ -1,5 +1,19 @@
 import type { AchievementDefinition, RetroKit } from '@grimmdev/retrokit';
 
+type StandaloneRule = { id: number; memAddr: string };
+type StandaloneActivity = { leaderboards: StandaloneRule[]; richPresence?: string };
+type NativeBoardStream = { overflow: boolean; events: { id: number; type: number; value: number }[] };
+type LocalBoard = { id: number; title: string; status?: 'running' | 'canceled' | 'finished'; value?: number };
+
+type StandaloneAchievementCore = RetroKit & {
+  identifyAchievementMedia?(): Promise<string | null>;
+  configureAchievementRules?(rules: readonly StandaloneRule[], activity?: StandaloneActivity): Promise<boolean>;
+  getRichPresence?(): Promise<string | null>;
+  drainLeaderboardEvents?(): Promise<NativeBoardStream | null>;
+  drainAchievementUnlocks?(): Promise<number[]>;
+  stopAchievementTracking?(): Promise<void>;
+};
+
 export interface PlayerAchievementItem {
   id: number;
   title: string;
@@ -14,6 +28,7 @@ export interface PlayerAchievementItem {
   displayOrder?: number;
   type?: string | null;
   memAddr?: string;
+  awardSubmission?: 'pending' | 'rejected';
   progress?: {
     current: number;
     max: number;
@@ -31,6 +46,11 @@ export interface PlayerAchievementsState {
   progressPercent: number;
   achievements: PlayerAchievementItem[];
   isLibretroCore: boolean;
+  liveUnlocks?: boolean;
+  hardcoreUnavailable?: boolean;
+  localLeaderboards?: LocalBoard[];
+  localLeaderboardError?: boolean;
+  richPresence?: string;
 }
 
 type MemSize =
@@ -604,11 +624,23 @@ export class RcheevosEvaluator {
   }
 }
 
+type StandaloneAwardState = 'pending' | 'rejected';
+type StandaloneAwardScope = {
+  itemId: string;
+  userId: string;
+  username: string;
+  getUrl: (path: string) => string;
+  getAuthHeaders: () => Record<string, string>;
+};
+
 export class RetroAchievementsService {
+  private static volatileAwards = new Map<string, StandaloneAwardState>();
   private static evaluator = new RcheevosEvaluator();
   private static gbFlatBuf = new Uint8Array(0x10000);
   private static rafId: number | null = null;
   private static lastTickMs = 0;
+  private static generation = 0;
+  private static standaloneStop: (() => Promise<void>) | null = null;
   private static activeState: PlayerAchievementsState = {
     hasAchievements: false,
     gameId: null,
@@ -656,6 +688,12 @@ export class RetroAchievementsService {
     hardcore?: boolean;
   }): Promise<PlayerAchievementsState> {
     this.stopLoop();
+    const generation = this.generation;
+    const isStandaloneCore = !params.isLibretroCore && ['play', 'dolphin'].includes(params.core ?? '');
+    const hardcoreUnavailable = isStandaloneCore && params.hardcore === true;
+    const standalone = isStandaloneCore ? params.emu as StandaloneAchievementCore | undefined : undefined;
+    const mediaHash = await standalone?.identifyAchievementMedia?.().catch(() => null);
+    if (generation !== this.generation) return this.activeState;
 
     if (!params.itemId || !params.userId) {
       this.activeState = {
@@ -674,16 +712,20 @@ export class RetroAchievementsService {
 
     try {
       const resp = await fetch(
-        params.getUrl(`/jellyemu/retroachievements/list/${params.itemId}/${params.userId}`),
+        params.getUrl(`/jellyemu/retroachievements/list/${params.itemId}/${params.userId}${mediaHash ? `?mediaHash=${encodeURIComponent(mediaHash)}` : ''}`),
         { headers: params.getAuthHeaders() }
       );
       if (resp.ok) {
         const data = await resp.json();
+        if (generation !== this.generation) return this.activeState;
         const items: PlayerAchievementItem[] = Array.isArray(data.achievements) ? data.achievements : [];
+        const verifiedNative = Boolean(standalone && mediaHash && data.verifiedMediaHash === mediaHash && !params.hardcore);
 
         // If on a Libretro core and logged in, also fetch MemAddr via dorequest.php?r=patch
         const patchToken = params.connectToken || params.token;
-        if (params.isLibretroCore && data.gameId && params.username && patchToken) {
+        let activity: StandaloneActivity | undefined;
+        const boardTitles = new Map<number, string>();
+        if ((params.isLibretroCore || verifiedNative) && data.gameId && params.username && patchToken) {
           try {
             const patchUrl = params.getUrl(
               `/jellyemu/retroachievements/dorequest.php?r=patch&g=${encodeURIComponent(data.gameId)}&u=${encodeURIComponent(params.username)}&t=${encodeURIComponent(patchToken)}`
@@ -691,11 +733,38 @@ export class RetroAchievementsService {
             const patchResp = await fetch(patchUrl, { headers: params.getAuthHeaders() });
             if (patchResp.ok) {
               const patchJson = await patchResp.json();
-              const patchAch = patchJson?.PatchData?.Achievements;
+              const expectedConsole = params.core === 'play' ? 21 : 16;
+              const patchData = patchJson?.PatchData;
+              const patchAch = !verifiedNative || (Number(patchData?.ConsoleID) === expectedConsole && Number(patchData?.ID) === Number(data.gameId))
+                ? patchData?.Achievements
+                : null;
+              if (verifiedNative && patchAch && patchJson?.Success !== false) {
+                const leaderboards: StandaloneRule[] = [];
+                const sizeLimit = 4 * 1024 * 1024;
+                let size = 0;
+                if (standalone?.drainLeaderboardEvents && Array.isArray(patchData?.Leaderboards)) {
+                  for (const board of patchData.Leaderboards) {
+                    const id = board?.ID;
+                    const memAddr = board?.Mem;
+                    if (!Number.isSafeInteger(id) || id <= 0 || id > 0xffffffff ||
+                        board.Hidden === true || board.Hidden === 1 || boardTitles.has(id) ||
+                        typeof memAddr !== 'string' || !memAddr.length ||
+                        memAddr.length > 32768 || !/^[\x20-\x7e]+$/.test(memAddr)) continue;
+                    size += memAddr.length + 16;
+                    if (leaderboards.length >= 256 || size > sizeLimit) break;
+                    leaderboards.push({ id, memAddr });
+                    boardTitles.set(id, typeof board.Title === 'string' ? board.Title.slice(0, 160) : `Leaderboard ${id}`);
+                  }
+                }
+                const script = patchData?.RichPresencePatch;
+                const richPresence = standalone?.getRichPresence && typeof script === 'string' &&
+                  script.length <= 32768 && !script.includes('\0') ? script : undefined;
+                if (leaderboards.length || richPresence) activity = { leaderboards, richPresence };
+              }
               if (Array.isArray(patchAch)) {
                 const memMap = new Map<number, string>();
                 for (const pa of patchAch) {
-                  if (pa?.ID && pa?.MemAddr) {
+                  if (pa?.ID && pa?.MemAddr && (!verifiedNative || Number(pa.Flags) === 3)) {
                     memMap.set(Number(pa.ID), String(pa.MemAddr));
                   }
                 }
@@ -714,9 +783,11 @@ export class RetroAchievementsService {
             console.warn('[RetroAchievements] Skipping r=patch (missing username or token).');
           }
 
+        if (generation !== this.generation) return this.activeState;
         this.activeState = {
           hasAchievements: Boolean(data.hasAchievements),
           requiresAuth: Boolean(data.requiresAuth),
+          hardcoreUnavailable,
           gameId: data.gameId ?? null,
           gameName: data.gameName || params.gameName || '',
           raGameUrl: data.raGameUrl,
@@ -739,6 +810,35 @@ export class RetroAchievementsService {
 
         if (params.isLibretroCore && params.emu && withMem > 0) {
           this.startLoop(params);
+        } else if (verifiedNative && standalone && mediaHash && params.connectToken &&
+            params.username && params.itemId && params.userId && (withMem > 0 || activity)) {
+          const rules = items.flatMap((item) =>
+            !item.unlocked && item.memAddr ? [{ id: item.id, memAddr: item.memAddr }] : []
+          );
+          const session = await fetch(
+            params.getUrl(`/jellyemu/retroachievements/standalone-session/${params.itemId}/${params.userId}?mediaHash=${encodeURIComponent(mediaHash)}&expectedAccount=${encodeURIComponent(params.username)}`),
+            { method: 'POST', headers: params.getAuthHeaders() }
+          );
+          const sessionData = session.ok ? await session.json() : null;
+          if (generation === this.generation && sessionData?.success === true &&
+              Number(sessionData.gameId) === Number(data.gameId)) {
+            let armed = await standalone.configureAchievementRules?.(rules, activity).catch(() => false);
+            if (generation !== this.generation) return this.activeState;
+            if (armed !== true && activity && rules.length) {
+              // Bad activity data must not disable previously supported award rules.
+              activity = undefined;
+              armed = await standalone.configureAchievementRules?.(rules).catch(() => false);
+              if (generation !== this.generation) return this.activeState;
+            }
+            const enabledActivity = armed === true ? activity : undefined;
+            this.activeState.liveUnlocks = armed === true && rules.length > 0;
+            if (enabledActivity) this.activeState.localLeaderboards = enabledActivity.leaderboards.map(({id}) =>
+              ({ id, title: boardTitles.get(id) ?? `Leaderboard ${id}` }));
+            this.startStandaloneLoop(standalone, mediaHash, generation, {
+              ...params, itemId: params.itemId, userId: params.userId, username: params.username,
+            }, items, new Set(rules.map(({ id }) => id)), armed === true, enabledActivity);
+            this.emitState();
+          }
         }
         return this.activeState;
       }
@@ -774,17 +874,20 @@ export class RetroAchievementsService {
     getAuthHeaders: () => Record<string, string>;
     emu?: RetroKit | null;
     onUnlocked?: (achievement: PlayerAchievementItem, hardcore: boolean) => void;
-  }): Promise<{ success: boolean; error?: string }> {
+    mediaHash?: string;
+    expectedAccount?: string;
+  }): Promise<{ success: boolean; error?: string; retryable?: boolean }> {
     const target = this.activeState.achievements.find((a) => a.id === params.achievementId);
     if (!target) return { success: false, error: 'Achievement not found' };
     if (target.unlocked) return { success: true };
+    const generation = this.generation;
 
     // Prefer backend unlock endpoint (avoids CORS & works for non-libretro cores too)
     if (params.itemId && params.userId) {
       try {
         const resp = await fetch(
           params.getUrl(
-            `/jellyemu/retroachievements/unlock/${params.itemId}/${params.userId}/${params.achievementId}?hardcore=${params.hardcore ? 'true' : 'false'}`
+            `/jellyemu/retroachievements/unlock/${params.itemId}/${params.userId}/${params.achievementId}?hardcore=${params.hardcore ? 'true' : 'false'}${params.mediaHash ? `&standalone=true&hash=${encodeURIComponent(params.mediaHash)}&expectedAccount=${encodeURIComponent(params.expectedAccount ?? '')}` : ''}`
           ),
           {
             method: 'POST',
@@ -792,8 +895,12 @@ export class RetroAchievementsService {
           }
         );
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || data.success === false) {
-          return { success: false, error: data.error || 'RetroAchievements rejected unlock' };
+        if (!resp.ok || data.success === false || (params.mediaHash && data.success !== true)) {
+          return {
+            success: false,
+            error: data.error || 'RetroAchievements rejected unlock',
+            retryable: params.mediaHash ? data.retryable !== false : undefined,
+          };
         }
       } catch (err: any) {
         return { success: false, error: err?.message || 'Network error unlocking achievement' };
@@ -805,8 +912,11 @@ export class RetroAchievementsService {
       );
     }
 
+    // The remote success still counts if the player switched games while it was in flight.
+    if (generation !== this.generation) return { success: true };
     this.evaluator.markUnlocked(params.achievementId);
     target.unlocked = true;
+    delete target.awardSubmission;
     if (params.hardcore) target.unlockedHardcore = true;
     target.dateEarned = new Date().toISOString();
 
@@ -1001,7 +1111,148 @@ export class RetroAchievementsService {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  private static startStandaloneLoop(
+    core: StandaloneAchievementCore,
+    mediaHash: string,
+    generation: number,
+    params: StandaloneAwardScope,
+    items: PlayerAchievementItem[],
+    eligible: Set<number>,
+    armed: boolean,
+    activity?: StandaloneActivity
+  ): void {
+    const scope = JSON.stringify([params.getUrl('/jellyemu/retroachievements'), params.userId,
+      params.username.toLowerCase(), params.itemId, mediaHash]);
+    const keyFor = (id: number) => `jellyemu:ra-award:v1:${scope}:${id}`;
+    const read = (id: number): StandaloneAwardState | undefined => {
+      const key = keyFor(id);
+      if (this.volatileAwards.has(key)) return this.volatileAwards.get(key);
+      try {
+        const state = globalThis.localStorage?.getItem(key);
+        return state === 'pending' || state === 'rejected' ? state : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const write = (id: number, state?: StandaloneAwardState) => {
+      const key = keyFor(id);
+      try {
+        if (!globalThis.localStorage) throw new Error('Storage unavailable');
+        if (state) globalThis.localStorage.setItem(key, state);
+        else globalThis.localStorage.removeItem(key);
+        this.volatileAwards.delete(key);
+      } catch {
+        // Keep the in-memory retry alive even if browser storage is unavailable.
+        if (state) this.volatileAwards.set(key, state);
+        else this.volatileAwards.delete(key);
+      }
+    };
+    const byId = new Map(items.map(item => [item.id, item]));
+    const pending = new Map<number, { failures: number; next: number }>();
+    for (const item of items) {
+      const status = read(item.id);
+      if (!status) continue;
+      if (item.unlocked) write(item.id);
+      else if (eligible.has(item.id)) {
+        item.awardSubmission = status;
+        if (status === 'pending') pending.set(item.id, { failures: 0, next: 0 });
+      }
+    }
+
+    let timer: ReturnType<typeof setTimeout>;
+    let nextActivityRead = 0;
+    const poll = async () => {
+      if (generation !== this.generation) return;
+      try {
+        const ids = armed ? await core.drainAchievementUnlocks?.() ?? [] : [];
+        for (const id of ids) {
+          const item = byId.get(id);
+          if (eligible.has(id) && item && !item.unlocked && !pending.has(id) &&
+              item.awardSubmission !== 'rejected') {
+            // Persist before any HTTP request or UI update so a reload can resume the award.
+            write(id, 'pending');
+            pending.set(id, { failures: 0, next: 0 });
+            item.awardSubmission = 'pending';
+            if (generation === this.generation) this.emitState();
+          }
+        }
+        if (generation !== this.generation) return;
+        for (const [achievementId, retry] of pending) {
+          if (generation !== this.generation) return;
+          if (retry.next > Date.now()) continue;
+          const result = await this.unlockAchievement({
+            ...params, mediaHash, expectedAccount: params.username, achievementId, hardcore: false,
+            onUnlocked: (achievement, hardcore) => core.emit('achievementUnlocked', { achievement, hardcore }),
+          });
+          if (result.success) {
+            pending.delete(achievementId);
+            write(achievementId);
+          } else if (result.retryable === false) {
+            pending.delete(achievementId);
+            write(achievementId, 'rejected');
+            const item = byId.get(achievementId);
+            if (item) item.awardSubmission = 'rejected';
+            if (generation === this.generation) this.emitState();
+          } else {
+            retry.failures = Math.min(retry.failures + 1, 6);
+            retry.next = Date.now() + Math.min(60_000, 1000 * 2 ** retry.failures);
+          }
+        }
+        if (activity && generation === this.generation && Date.now() >= nextActivityRead) {
+          nextActivityRead = Date.now() + 1000;
+          const boards = activity.leaderboards.length ? await core.drainLeaderboardEvents?.() : null;
+          if (generation !== this.generation) return;
+          const presence = activity.richPresence ? await core.getRichPresence?.() : null;
+          if (generation !== this.generation) return;
+          let changed = false;
+          if (typeof presence === 'string' && presence !== (this.activeState.richPresence ?? '')) {
+            this.activeState.richPresence = presence.slice(0, 256);
+            changed = true;
+          }
+          if (boards?.overflow && !this.activeState.localLeaderboardError) {
+            this.activeState.localLeaderboardError = true;
+            for (const board of this.activeState.localLeaderboards ?? []) {
+              delete board.status;
+              delete board.value;
+            }
+            changed = true;
+          }
+          if (!this.activeState.localLeaderboardError) {
+            for (const event of boards?.events ?? []) {
+              const board = this.activeState.localLeaderboards?.find(({ id }) => id === event.id);
+              if (!board || ![0, 1, 2].includes(event.type) || !Number.isInteger(event.value) ||
+                  event.value < -2147483648 || event.value > 2147483647) continue;
+              board.status = event.type === 0 ? 'running' : event.type === 1 ? 'canceled' : 'finished';
+              board.value = event.type === 2 ? event.value : undefined;
+              changed = true;
+            }
+          }
+          if (changed) this.emitState();
+        }
+      } catch (error) {
+        console.warn('[RetroAchievements] Native unlock polling failed:', error);
+      }
+      if (generation === this.generation) timer = setTimeout(poll, 250);
+    };
+    this.standaloneStop = async () => {
+      clearTimeout(timer);
+      await core.stopAchievementTracking?.();
+    };
+    timer = setTimeout(poll, 250);
+  }
+
   public static stopLoop(): void {
+    ++this.generation;
+    const stop = this.standaloneStop;
+    this.standaloneStop = null;
+    void stop?.().catch(() => {});
+    if (this.activeState.liveUnlocks || this.activeState.localLeaderboards || this.activeState.richPresence) {
+      this.activeState.liveUnlocks = false;
+      delete this.activeState.localLeaderboards;
+      delete this.activeState.localLeaderboardError;
+      delete this.activeState.richPresence;
+      this.emitState();
+    }
     this.lastRamLen = 0;
     this.ramInitialized = false;
     if (this.rafId !== null) {

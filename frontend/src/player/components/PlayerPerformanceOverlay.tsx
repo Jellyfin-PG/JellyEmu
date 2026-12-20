@@ -8,7 +8,7 @@ export const PlayerPerformanceOverlay: React.FC<PlayerPerformanceOverlayProps> =
   const [mode, setMode] = useState<string>(() => {
     return localStorage.getItem('jellyemu:fps-overlay-mode') || initialMode || '0';
   });
-  const [fps, setFps] = useState<number>(60);
+  const [fps, setFps] = useState<number | null>(null);
   const [frameTimeMs, setFrameTimeMs] = useState<number>(16.6);
   const [onePercentLow, setOnePercentLow] = useState<number>(60);
   const [resolution, setResolution] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
@@ -36,9 +36,8 @@ export const PlayerPerformanceOverlay: React.FC<PlayerPerformanceOverlayProps> =
   // Sync incoming FPS from RetroKit event
   useEffect(() => {
     const handleFpsUpdate = (e: CustomEvent<{ fps: number }>) => {
-      if (typeof e.detail?.fps === 'number') {
-        setFps(Math.round(e.detail.fps * 10) / 10);
-      }
+      const value = e.detail?.fps;
+      setFps(typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
     };
     window.addEventListener('jellyemu:fps-update' as any, handleFpsUpdate);
     return () => {
@@ -152,13 +151,15 @@ export const PlayerPerformanceOverlay: React.FC<PlayerPerformanceOverlayProps> =
 
   if (mode === '0') return null;
 
-  const fpsColor = fps >= 55 ? 'text-emerald-400' : fps >= 30 ? 'text-amber-400' : 'text-rose-400';
+  const fpsText = fps === null ? '—' : fps.toFixed(1);
+  const fpsColor = fps === null ? 'text-neutral-400' :
+    fps >= 55 ? 'text-emerald-400' : fps >= 30 ? 'text-amber-400' : 'text-rose-400';
 
   if (mode === '1') {
     return (
       <div className="fixed top-14 left-4 z-30 pointer-events-none select-none flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-950/95 backdrop-blur-md border border-white/15 font-mono text-xs font-semibold text-white shadow-lg">
         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-        <span className={fpsColor}>{fps.toFixed(1)}</span>
+        <span className={fpsColor}>{fpsText}</span>
         <span className="text-white/80 text-[10px]">FPS</span>
       </div>
     );
@@ -175,7 +176,7 @@ export const PlayerPerformanceOverlay: React.FC<PlayerPerformanceOverlayProps> =
       <div className="grid grid-cols-2 gap-2 text-[11px] py-1">
         <div>
           <div className="text-white/70 text-[10px]">AVG FPS</div>
-          <div className={`text-base font-bold ${fpsColor}`}>{fps.toFixed(1)}</div>
+          <div className={`text-base font-bold ${fpsColor}`}>{fpsText}</div>
         </div>
         <div>
           <div className="text-white/70 text-[10px]">1% LOW</div>

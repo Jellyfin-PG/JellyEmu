@@ -201,6 +201,8 @@ namespace JellyEmu.Controllers
                 netplay_server = JsEnc(netplayServer),
                 netplay_ice_servers_json = netplayIceServersJson,
                 game_id = numericGameId,
+                retro_achievements_game_id_json = System.Text.Json.JsonSerializer.Serialize(
+                    ParseRetroAchievementsGameId(item.GetProviderId("RetroAchievements"))),
                 active_shader = JsEnc(activeShader),
                 scale = JsEnc(effectivePrefs.Scale ?? "auto"),
                 video_rotation = videoRotation,
@@ -251,6 +253,10 @@ namespace JellyEmu.Controllers
 
             return "cartridge";
         }
+
+        internal static int? ParseRetroAchievementsGameId(string? providerId)
+            => int.TryParse(providerId?.Trim(), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
 
         private static string JsEnc(string? value)
             => JavaScriptEncoder.Default.Encode(value ?? string.Empty);

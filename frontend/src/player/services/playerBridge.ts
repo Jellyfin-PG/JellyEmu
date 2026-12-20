@@ -14,8 +14,20 @@ import { RetroAchievementsService, PlayerAchievementItem } from './retroAchievem
 import { ClipRecorder, ClipQualityPreset } from './clipRecorder';
 import { downloadRomWithProgress, mapWithConcurrency } from './romDownloader';
 
+type DisplayScaleOption = { value: string; label: string };
+type DisplayScaleVideo = RetroKit['video'] & {
+  setDisplayScale?: (scale: string | number) => boolean;
+  getDisplayScaleOptions?: () => DisplayScaleOption[];
+};
+
+const LEGACY_DISPLAY_SCALE_OPTIONS: readonly DisplayScaleOption[] = [
+  { value: 'fit', label: 'Fit Screen (Aspect Ratio)' },
+  { value: 'integer', label: 'Automatic Integer Scale' }
+];
+
 export class PlayerBridge {
   private static emu: RetroKit | null = null;
+  private static restartStandaloneAchievements: (() => void) | null = null;
   private static config: PlayerInitialData | null = null;
   private static sramSyncTimer: any = null;
   private static _sramAutosaveEnabled = false;
@@ -72,15 +84,16 @@ export class PlayerBridge {
   public static async boot(canvas: HTMLCanvasElement, config: PlayerInitialData): Promise<RetroKit> {
     this.config = config;
     this.init(config);
+    this.restartStandaloneAchievements = null;
 
     // Determine custom data directory in JellyEmu for WASM cores and engine assets
     const dataBase = this.getUrl('/jellyemu/data-v4').replace(/\/$/, '');
     const ejsBase = this.getUrl('/jellyemu/ejs/cores').replace(/\/$/, '');
-    const playBase = this.getUrl('/jellyemu/play/runtime').replace(/\/$/, '');
     const assetPaths = {
       libretro: `${dataBase}/cores`,
       emulatorjs: ejsBase,
-      play: playBase,
+      play: `${dataBase}/play`,
+      dolphin: `${dataBase}/gamecube`,
       pico8: `${dataBase}/pico8`,
       love: `${dataBase}/love`,
       ruffle: `${dataBase}/ruffle`
@@ -88,10 +101,11 @@ export class PlayerBridge {
     const coreLower = (config.core || '').toLowerCase();
     let assetSubdir = 'cores';
     if (coreLower === 'play') assetSubdir = 'play';
+    else if (coreLower === 'dolphin' || coreLower === 'gamecube') assetSubdir = 'gamecube';
     else if (coreLower === 'pico8') assetSubdir = 'pico8';
     else if (coreLower === 'love') assetSubdir = 'love';
     else if (coreLower === 'ruffle') assetSubdir = 'ruffle';
-    const assetBaseUrl = coreLower === 'play' ? playBase : `${dataBase}/${assetSubdir}`;
+    const assetBaseUrl = `${dataBase}/${assetSubdir}`;
 
     // Ensure any WebGL/WebGL2 context preserves its drawing buffer for screenshots and uses low-latency desynchronized presentation
     if (typeof HTMLCanvasElement !== 'undefined' && !(HTMLCanvasElement.prototype as any).__jePreserveDrawingBufferPatched) {
@@ -150,10 +164,9 @@ export class PlayerBridge {
       assetPaths,
       fetchHeaders: this.getAuthHeaders(),
       debug: this.isDebugEnabled(),
-      useWorker: !(
-        CoreRegistry.getCore(coreLower)?.needsThreads ||
-        CoreRegistry.getCore(coreLower)?.needsWebGL2
-      )
+      // Browser support for OffscreenCanvas does not guarantee libretro core compatibility.
+      // Keep RetroKit's opt-in worker out of JellyEmu's player path.
+      useWorker: false
     });
     if (this.emu.achievements) {
       (this.emu.achievements as any)._defaultApi = this.getUrl('/jellyemu/retroachievements/dorequest.php');
@@ -186,8 +199,9 @@ export class PlayerBridge {
         }));
       } catch (_) {}
 
-      const isLibretroCore = !['play', 'pico8', 'ruffle', 'love'].includes((core || '').toLowerCase());
-      RetroAchievementsService.initializeForGame({
+      const isLibretroCore = !['play', 'dolphin', 'pico8', 'ruffle', 'love'].includes((core || '').toLowerCase());
+      const activeEmu = this.emu;
+      const initializeAchievements = () => void RetroAchievementsService.initializeForGame({
         itemId: config.itemId,
         userId: config.userId,
         gameName: config.gameName,
@@ -195,12 +209,16 @@ export class PlayerBridge {
         isLibretroCore,
         getUrl: (p) => this.getUrl(p),
         getAuthHeaders: () => this.getAuthHeaders(),
-        emu: this.emu,
+        emu: activeEmu,
         username: retroAchievements?.username,
         token: retroAchievements?.token,
         connectToken: retroAchievements?.connectToken,
         hardcore: retroAchievements?.hardcore
       }).catch(() => {});
+      if (core === 'play' || core === 'dolphin') {
+        this.restartStandaloneAchievements = initializeAchievements;
+      }
+      initializeAchievements();
 
       if (launchSlot > 0 && config.itemId && config.userId) {
         setTimeout(() => {
@@ -495,14 +513,49 @@ export class PlayerBridge {
       this.emu.options.setOption(k, v);
     }
 
+    // The server keeps the old bundle until the new GitHub revision is verified.
+    // Give each revision its own URL so a same-tab import cannot reuse old JS.
+    let coreRevisionAssetBase: string | undefined;
+    if (coreLower && (assetSubdir === 'cores' || assetSubdir === 'play' || assetSubdir === 'gamecube')) {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 32000);
+      try {
+        const syncResp = await fetch(
+          this.getUrl(`/jellyemu/data/cores/${encodeURIComponent(coreLower)}/sync`),
+          {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            cache: 'no-store',
+            signal: controller.signal
+          }
+        );
+        if (syncResp.ok) {
+          const syncData = await syncResp.json();
+          const revision = syncData?.revision;
+          if (typeof revision === 'string' && /^[a-f0-9]{32}$/.test(revision)) {
+            coreRevisionAssetBase = `${dataBase}/rev/${encodeURIComponent(coreLower)}/${revision}/${assetSubdir}`;
+          }
+        }
+      } catch {
+        // Offline or timeout: the base URL continues to serve cached assets.
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
     // Load Game via RetroKit
     await this.emu.load(romInput, {
       core: config.core,
+      assetBaseUrl: coreRevisionAssetBase,
       system: config.platformTag,
       platformTag: config.platformTag,
       preserveCanvas: config.inputScheme?.id === 'dos' ? true : undefined,
       fileName: resolvedFileName,
       gameId: config.itemId,
+      // Older RetroKit versions ignore this optional metadata hint.
+      ...(config.retroAchievementsGameId === undefined ? {} : {
+        retroAchievementsGameId: config.retroAchievementsGameId
+      }),
       bios: biosMap,
       additionalFiles,
       initialSram,
@@ -688,7 +741,12 @@ export class PlayerBridge {
   public static restart(): void {
     this.notify({ message: 'Restarting Game...', subtext: 'Resetting emulator core', icon: 'restart', variant: 'warning' });
     if (this.emu) {
-      this.emu.restart();
+      const emu = this.emu;
+      const reinitialize = this.restartStandaloneAchievements;
+      if (reinitialize) RetroAchievementsService.stopLoop();
+      void emu.restart().then(() => {
+        if (this.emu === emu && this.restartStandaloneAchievements === reinitialize) reinitialize?.();
+      }).catch((error) => console.warn('[PlayerBridge] restart failed:', error));
       return;
     }
     const gm = this.getGameManager();
@@ -764,6 +822,7 @@ export class PlayerBridge {
       ClipRecorder.stop().catch(() => {});
     }
     PlayerSessionTracker.stop();
+    this.restartStandaloneAchievements = null;
     RetroAchievementsService.stopLoop();
 
     if (this.emu) {
@@ -2009,20 +2068,70 @@ export class PlayerBridge {
     }
   }
 
+  public static normalizeDisplayScale(scale: string): string {
+    const mode = scale.trim().toLowerCase();
+    switch (mode) {
+      case 'auto':
+      case 'aspect':
+      case 'stretch':
+      case 'fill':
+      case '':
+        return 'fit';
+      case 'pixel-perfect':
+        return 'integer';
+      case 'native':
+        return '1';
+      default:
+        return mode;
+    }
+  }
+
+  private static isFixedDisplayScale(scale: string): boolean {
+    return /^[1-9][0-9]*$/.test(scale);
+  }
+
+  public static getDisplayScaleOptions(): DisplayScaleOption[] {
+    const video = this.emu?.video as DisplayScaleVideo | undefined;
+    const options = video?.setDisplayScale ? video.getDisplayScaleOptions?.() : undefined;
+    return (options ?? LEGACY_DISPLAY_SCALE_OPTIONS).filter(({ value }) => value !== 'stretch');
+  }
+
+  public static getDisplayScaleSelection(
+    scale: string,
+    options = this.getDisplayScaleOptions()
+  ): { value: string; approximated: boolean } {
+    const normalized = this.normalizeDisplayScale(scale);
+    if (options.some(option => option.value === normalized)) {
+      return { value: normalized, approximated: false };
+    }
+    const approximated = normalized === 'integer' || this.isFixedDisplayScale(normalized);
+    if (!approximated) return { value: '', approximated: false };
+    return {
+      value: options.some(option => option.value === 'integer') ? 'integer' : 'fit',
+      approximated: true
+    };
+  }
+
   public static applyScaling(scale: string): void {
-    if (this.emu) {
-      const normalized =
-        scale === 'fit'
-          ? 'auto'
-          : scale === 'fill'
-            ? 'stretch'
-            : scale === '1' || scale === '2' || scale === '3' || scale === '4' || scale === 'integer'
-              ? 'pixel-perfect'
-              : scale;
-      this.emu.video.setAspectRatio(normalized as any);
+    const mode = this.normalizeDisplayScale(scale);
+    const video = this.emu?.video as DisplayScaleVideo | undefined;
+    if (video) {
+      const integer = mode === 'integer' || this.isFixedDisplayScale(mode);
+      if (video.setDisplayScale) {
+        if (!video.setDisplayScale(mode)
+          && !(integer && mode !== 'integer' && video.setDisplayScale('integer'))) {
+          if (mode === '4:3' || mode === '16:9') video.setAspectRatio(mode);
+          else video.setDisplayScale('fit');
+        }
+      } else {
+        const legacyMode = mode === '4:3' || mode === '16:9'
+          ? mode
+          : integer ? 'pixel-perfect' : 'auto';
+        video.setAspectRatio(legacyMode);
+      }
     }
     const cfg = this.getConfig();
-    if (cfg) (cfg as any).scale = scale;
+    if (cfg) cfg.scale = mode;
   }
 
   public static applyFpsOverlay(mode: string): void {

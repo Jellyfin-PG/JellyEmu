@@ -129,7 +129,6 @@ namespace JellyEmu.Controllers
         public static readonly List<SelectOption> AvailableScaling = new()
         {
             new("fit", "Fit Screen (Aspect Ratio)"),
-            new("stretch", "Stretch to Fill"),
             new("1", "1x Native Resolution (Original Size)"),
             new("2", "2x Integer Scale"),
             new("3", "3x Integer Scale"),

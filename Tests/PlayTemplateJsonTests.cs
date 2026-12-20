@@ -43,6 +43,32 @@ namespace JellyEmu.Tests
                 JsonDocument.Parse(output).RootElement));
         }
 
+        [Theory]
+        [InlineData(" 4242 ", 4242)]
+        [InlineData("1", 1)]
+        [InlineData(null, null)]
+        [InlineData("", null)]
+        [InlineData("0", null)]
+        [InlineData("-1", null)]
+        [InlineData("12.5", null)]
+        [InlineData("1e3", null)]
+        [InlineData("2147483648", null)]
+        [InlineData("</script>", null)]
+        public void PlayerTemplate_RendersOnlyAValidRetroAchievementsGameId(string? input, int? expected)
+        {
+            var id = JellyEmuPlayController.ParseRetroAchievementsGameId(input);
+            Assert.Equal(expected, id);
+
+            using var resource = typeof(JellyEmuPlayController).Assembly
+                .GetManifestResourceStream("JellyEmu.Templates.player.html");
+            Assert.NotNull(resource);
+            using var reader = new System.IO.StreamReader(resource!);
+            var template = Scriban.Template.Parse(reader.ReadToEnd());
+            Assert.False(template.HasErrors);
+            var html = template.Render(new { retro_achievements_game_id_json = JsonSerializer.Serialize(id) });
+            Assert.Contains($"retroAchievementsGameId: {JsonSerializer.Serialize(expected)},", html);
+        }
+
         [Fact]
         public void SafeJsonObject_PreservesLegitimateObjects()
         {

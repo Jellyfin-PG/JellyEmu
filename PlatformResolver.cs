@@ -148,6 +148,8 @@ namespace JellyEmu
                 { "pico-8", "PICO-8" }, { "pico8", "PICO-8" }, { "pico 8", "PICO-8" }, { "pico", "PICO-8" },
                 // Flash
                 { "flash", "Flash" }, { "adobe flash", "Flash" }, { "macromedia flash", "Flash" }, { "swf", "Flash" },
+                // GameCube
+                { "gamecube", "GameCube" }, { "nintendo gamecube", "GameCube" }, { "gc", "GameCube" },
             };
 
         private static readonly Dictionary<string, string> UnambiguousExtensions =
@@ -165,6 +167,7 @@ namespace JellyEmu
                 { ".ngp", "NeoGeo Pocket" }, { ".ngc", "NeoGeo Pocket" }, { ".cso", "PSP" }, { ".p8", "PICO-8" },
                 { ".3ds", "Nintendo 3DS" }, { ".cci", "Nintendo 3DS" }, { ".cia", "Nintendo 3DS" },
                 { ".swf", "Flash" }, { ".spl", "Flash" },
+                { ".gcm", "GameCube" }, { ".gcz", "GameCube" },
             };
 
         public static readonly Dictionary<string, string> LibraryOnlyAliases =
@@ -173,7 +176,6 @@ namespace JellyEmu
                 { "dreamcast", "Dreamcast" }, { "dc", "Dreamcast" }, { "sega dreamcast", "Dreamcast" },
                 { "ps3", "PlayStation 3" }, { "playstation 3", "PlayStation 3" }, { "play station 3", "PlayStation 3" },
                 { "xbox", "Xbox" }, { "xbox 360", "Xbox 360" }, { "x360", "Xbox 360" },
-                { "gamecube", "GameCube" }, { "nintendo gamecube", "GameCube" }, { "gc", "GameCube" },
                 { "wii", "Wii" }, { "nintendo wii", "Wii" }, { "wii u", "Wii U" }, { "wiiu", "Wii U" },
                 // Nintendo Switch
                 { "switch", "Nintendo Switch" }, { "nintendo switch", "Nintendo Switch" },
@@ -194,7 +196,7 @@ namespace JellyEmu
         internal static readonly Dictionary<string, string> LibraryOnlyExtensions =
             new(StringComparer.OrdinalIgnoreCase)
             {
-                { ".gcm", "GameCube" }, { ".gcz", "GameCube" }, { ".rvz", "Wii" },
+                { ".rvz", "Wii" },
                 { ".wbfs", "Wii" }, { ".wad", "Wii" }, { ".xex", "Xbox 360" },
                 { ".xiso", "Xbox" }, { ".vpk", "PlayStation Vita" },
                 { ".nsp", "Nintendo Switch" }, { ".xci", "Nintendo Switch" }, { ".nsz", "Nintendo Switch" }, { ".xcz", "Nintendo Switch" },

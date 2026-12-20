@@ -254,7 +254,7 @@ namespace JellyEmu.Tests
 
         [Theory]
         [InlineData("Nintendo Switch", true)]
-        [InlineData("GameCube", true)]
+        [InlineData("GameCube", false)]
         [InlineData("Windows", true)]
         [InlineData("Flash", false)]
         [InlineData("SNES", false)]
