@@ -108,7 +108,9 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                     {!state.isLibretroCore && (
                       <>
                         <span>•</span>
-                        <span className="text-amber-300/90">Manual UI Mode</span>
+                        <span className={state.liveUnlocks ? 'text-emerald-300/90' : 'text-amber-300/90'}>
+                          {state.liveUnlocks ? 'Live unlocks (Casual)' : 'List only'}
+                        </span>
                       </>
                     )}
                   </div>
@@ -138,6 +140,28 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                   indicator: 'bg-gradient-to-r from-amber-500 to-yellow-400'
                 }}
               />
+
+              {(state.richPresence || Boolean(state.localLeaderboards?.length)) && (
+                <section className="space-y-1 text-xs text-neutral-300" aria-label="Local game activity">
+                  {state.richPresence && <p>{state.richPresence}</p>}
+                  {Boolean(state.localLeaderboards?.length) && (
+                    <>
+                      <p className="font-semibold">Leaderboards (local only)</p>
+                      {state.localLeaderboardError ? <p>Results unavailable for this session.</p> :
+                        state.localLeaderboards?.filter(board => board.status).map(board => (
+                          <p key={board.id}>{board.title}: {board.status === 'finished' ? board.value : board.status}</p>
+                        ))}
+                    </>
+                  )}
+                </section>
+              )}
+
+              {state.hardcoreUnavailable && (
+                <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs">
+                  Hardcore unlocks are not enabled for this core. To earn Casual achievements, turn off
+                  Hardcore in JellyEmu Client Settings, then relaunch the game.
+                </div>
+              )}
 
               {state.requiresAuth && (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center gap-2">
@@ -231,6 +255,11 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                           >
                             {ach.points} pts
                           </Chip>
+                          {!ach.unlocked && ach.awardSubmission && (
+                            <span className={ach.awardSubmission === 'pending' ? 'text-[10px] text-amber-300' : 'text-[10px] text-danger-400'}>
+                              {ach.awardSubmission === 'pending' ? 'Earned · awaiting sync' : 'RetroAchievements rejected award'}
+                            </span>
+                          )}
                           {ach.unlockedHardcore && (
                             <Chip
                               size="sm"

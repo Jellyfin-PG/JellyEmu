@@ -127,14 +127,7 @@
     }
 
     function applyLiveScreenSize() {
-        var size = getEffectivePref('scale', 'fit');
-
-        // Normalize legacy aliases
-        if (size === 'aspect') size = 'fit';
-        if (size === 'native') size = '1';
-        if (size === '2x') size = '2';
-        if (size === '3x') size = '3';
-        if (size === '4x') size = '4';
+        var size = normalizeScale(getEffectivePref('scale', 'fit')) || 'fit';
 
         var gameEl = document.getElementById('game');
         var ejsParent = document.querySelector('.ejs_parent');
@@ -170,13 +163,6 @@
                 el.style.setProperty('max-width', '100vw', 'important');
                 el.style.setProperty('max-height', '100vh', 'important');
                 el.style.setProperty('object-fit', 'contain', 'important');
-                el.style.setProperty('image-rendering', 'auto', 'important');
-            } else if (size === 'stretch') {
-                el.style.setProperty('width', '100vw', 'important');
-                el.style.setProperty('height', '100vh', 'important');
-                el.style.setProperty('max-width', '100vw', 'important');
-                el.style.setProperty('max-height', '100vh', 'important');
-                el.style.setProperty('object-fit', 'fill', 'important');
                 el.style.setProperty('image-rendering', 'auto', 'important');
             } else {
                 var mult = parseInt(size) || 1;
@@ -479,7 +465,7 @@
     function normalizeScale(val) {
         if (!val) return '';
         var s = String(val).trim().toLowerCase();
-        if (s === 'aspect') return 'fit';
+        if (s === 'aspect' || s === 'stretch' || s === 'fill') return 'fit';
         if (s === 'native') return '1';
         if (s === '2x') return '2';
         if (s === '3x') return '3';

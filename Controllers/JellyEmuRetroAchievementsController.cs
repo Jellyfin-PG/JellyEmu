@@ -430,14 +430,17 @@ namespace JellyEmu.Controllers
         [HttpGet("/jellyemu/retroachievements/list/{itemId}/{userId}")]
         [Produces(MediaTypeNames.Application.Json)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetAchievementsList(string itemId, string userId)
+        public async Task<IActionResult> GetAchievementsList(string itemId, string userId, [FromQuery] string? mediaHash = null)
         {
             if (!VerifyUser(userId)) return Forbid();
 
             var item = LibraryManager.GetItemById(itemId);
             if (item == null) return NotFound();
 
-            string? raGameId = item.GetProviderId("RetroAchievements");
+            var verifiedGameId = IsAchievementMediaHash(mediaHash)
+                ? await ResolveRaGameIdFromHash(mediaHash!.ToLowerInvariant()).ConfigureAwait(false)
+                : null;
+            string? raGameId = verifiedGameId ?? item.GetProviderId("RetroAchievements");
             if (string.IsNullOrEmpty(raGameId))
             {
                 var md5 = item.GetProviderId("MD5");
@@ -548,6 +551,7 @@ namespace JellyEmu.Controllers
                 {
                     hasAchievements = numTotal > 0,
                     gameId = raGameId,
+                    verifiedMediaHash = verifiedGameId != null ? mediaHash!.ToLowerInvariant() : null,
                     gameName = root.TryGetProperty("Title", out var titleEl) ? titleEl.GetString() ?? item.Name : item.Name,
                     raGameUrl = $"https://retroachievements.org/game/{raGameId}",
                     numUnlocked,
@@ -563,13 +567,51 @@ namespace JellyEmu.Controllers
             }
         }
 
+        [HttpPost("/jellyemu/retroachievements/standalone-session/{itemId}/{userId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        public async Task<IActionResult> StartStandaloneSession(string itemId, string userId, [FromQuery] string? mediaHash, [FromQuery] string? expectedAccount = null)
+        {
+            if (!VerifyUser(userId)) return Forbid();
+            if (LibraryManager.GetItemById(itemId) == null) return NotFound();
+            if (!IsAchievementMediaHash(mediaHash)) return BadRequest();
+            var hash = mediaHash!.ToLowerInvariant();
+            var gameId = await ResolveRaGameIdFromHash(hash).ConfigureAwait(false);
+            if (gameId == null) return BadRequest();
+
+            var (username, _, token) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(token)) return Unauthorized();
+            if (!string.Equals(username, expectedAccount, StringComparison.OrdinalIgnoreCase))
+                return Conflict(new { success = false, error = "The RetroAchievements account changed." });
+
+            try
+            {
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+                using var request = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["r"] = "startsession", ["u"] = username, ["t"] = token,
+                    ["g"] = gameId, ["h"] = "0", ["m"] = hash, ["l"] = "12.5.0"
+                });
+                using var response = await client.PostAsync("https://retroachievements.org/dorequest.php", request).ConfigureAwait(false);
+                using var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                var success = response.IsSuccessStatusCode
+                    && data.RootElement.TryGetProperty("Success", out var result)
+                    && result.ValueKind == JsonValueKind.True;
+                return Ok(new { success, gameId });
+            }
+            catch (Exception)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new { success = false });
+            }
+        }
+
         /// <summary>
         /// Manually unlocks an achievement on RetroAchievements for the given item and user.
         /// Path: POST /jellyemu/retroachievements/unlock/{itemId}/{userId}/{achievementId}
         /// </summary>
         [HttpPost("/jellyemu/retroachievements/unlock/{itemId}/{userId}/{achievementId}")]
         [Produces(MediaTypeNames.Application.Json)]
-        public async Task<IActionResult> UnlockAchievement(string itemId, string userId, int achievementId, [FromQuery] bool hardcore = false, [FromQuery] string? hash = null)
+        public async Task<IActionResult> UnlockAchievement(string itemId, string userId, int achievementId, [FromQuery] bool hardcore = false, [FromQuery] string? hash = null, [FromQuery] bool standalone = false, [FromQuery] string? expectedAccount = null)
         {
             if (!VerifyUser(userId)) return Forbid();
 
@@ -583,6 +625,18 @@ namespace JellyEmu.Controllers
                 return Unauthorized(new { success = false, error = "RetroAchievements credentials not configured." });
             }
 
+            if (standalone)
+            {
+                if (hardcore || achievementId <= 0 || !IsAchievementMediaHash(hash))
+                    return BadRequest(new { success = false, retryable = false, error = "Standalone achievements require a matched disc and softcore mode." });
+
+                if (string.IsNullOrEmpty(raConnectToken) || !string.Equals(expectedAccount, raUsername, StringComparison.OrdinalIgnoreCase))
+                    return Conflict(new { success = false, retryable = true, error = "Reconnect the RetroAchievements account that earned this achievement." });
+
+                if (await ResolveRaGameIdFromHash(hash!.ToLowerInvariant()).ConfigureAwait(false) == null)
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable, new { success = false, retryable = true, error = "Could not verify the disc with RetroAchievements. The award is still pending." });
+            }
+
             var md5 = !string.IsNullOrEmpty(hash) ? hash : (item.GetProviderId("MD5") ?? string.Empty);
             try
             {
@@ -590,14 +644,24 @@ namespace JellyEmu.Controllers
                 var client = HttpClientFactory.CreateClient();
                 client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
 
-                var response = await client.GetAsync(url).ConfigureAwait(false);
+                using var standaloneRequest = standalone
+                    ? new FormUrlEncodedContent(BuildStandaloneAwardRequest(achievementId, raUsername, raConnectToken, md5.ToLowerInvariant()))
+                    : null;
+                using var response = standaloneRequest != null
+                    ? await client.PostAsync("https://retroachievements.org/dorequest.php", standaloneRequest).ConfigureAwait(false)
+                    : await client.GetAsync(url).ConfigureAwait(false);
                 var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 using var doc = JsonDocument.Parse(content);
                 var root = doc.RootElement;
 
-                var success = root.TryGetProperty("Success", out var sEl) && sEl.ValueKind == JsonValueKind.True;
                 var error = root.TryGetProperty("Error", out var eEl) ? eEl.GetString() : null;
                 var code = root.TryGetProperty("Code", out var cEl) ? cEl.GetString() : null;
+                var success = response.IsSuccessStatusCode
+                    && root.TryGetProperty("Success", out var sEl)
+                    && (sEl.ValueKind == JsonValueKind.True ||
+                        (standalone && sEl.ValueKind == JsonValueKind.False && IsAlreadyAwarded(error)));
+                var retryable = standalone && !success &&
+                    IsRetryableAwardResponse((int)response.StatusCode, sElKind: root.TryGetProperty("Success", out var status) ? status.ValueKind : JsonValueKind.Undefined, code);
                 if (!success && string.Equals(code, "invalid_credentials", StringComparison.OrdinalIgnoreCase))
                 {
                     error = "RetroAchievements requires a Connect Token (from password login) rather than a Web API Key to award achievements on retroachievements.org.";
@@ -607,7 +671,8 @@ namespace JellyEmu.Controllers
                     success,
                     achievementId,
                     hardcore,
-                    error,
+                    error = success ? null : error,
+                    retryable = standalone ? (bool?)retryable : null,
                     raw = root.Clone()
                 });
             }
@@ -617,6 +682,31 @@ namespace JellyEmu.Controllers
                 return StatusCode(StatusCodes.Status502BadGateway, new { success = false, error = "Failed to unlock achievement." });
             }
         }
+
+        // Matches rcheevos' idempotent handling when an earlier request succeeded but its reply was lost.
+        internal static bool IsAlreadyAwarded(string? error)
+            => error?.StartsWith("User already has", StringComparison.Ordinal) == true;
+
+        internal static bool IsRetryableAwardResponse(int statusCode, JsonValueKind sElKind, string? code)
+            => statusCode is 401 or 403 or 408 or 425 or 429 or >= 500
+                || sElKind != JsonValueKind.False
+                || code?.ToLowerInvariant() is "invalid_credentials" or "invalid_token" or "access_denied" or "rate_limited";
+
+        // Interoperate with the official rcheevos award request format (softcore, no time offset).
+        internal static Dictionary<string, string> BuildStandaloneAwardRequest(int id, string username, string token, string hash)
+        {
+            var achievement = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var checksum = System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(achievement + username + "0"));
+            return new Dictionary<string, string>
+            {
+                ["r"] = "awardachievement", ["u"] = username, ["t"] = token,
+                ["a"] = achievement, ["h"] = "0", ["m"] = hash,
+                ["v"] = Convert.ToHexString(checksum).ToLowerInvariant()
+            };
+        }
+
+        internal static bool IsAchievementMediaHash(string? hash)
+            => hash is { Length: 32 } && hash.All(Uri.IsHexDigit);
 
         private async Task<string?> ResolveRaGameIdFromHash(string md5)
         {
@@ -638,7 +728,9 @@ namespace JellyEmu.Controllers
                 if (root.TryGetProperty("GameID", out var gid))
                 {
                     var id = gid.ValueKind == JsonValueKind.Number ? gid.GetInt32().ToString() : gid.GetString();
-                    return id == "0" ? null : id;
+                    return int.TryParse(id, out var gameId) && gameId > 0
+                        ? gameId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        : null;
                 }
                 else
                 {

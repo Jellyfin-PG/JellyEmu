@@ -333,6 +333,11 @@ namespace JellyEmu.Controllers
                         new("play", "Play! (WASM)", true)
                     }
                 },
+                { "GameCube", new List<CoreOption>
+                    {
+                        new("dolphin", "Dolphin (GameCube WebGPU)", true)
+                    }
+                },
                 { "Flash", new List<CoreOption>
                     {
                         new("ruffle", "Ruffle", false)
@@ -367,6 +372,8 @@ namespace JellyEmu.Controllers
                 { "PlayStation",      "pcsx_rearmed"  },
                 { "PlayStation 2",    "play"          },
                 { "PS2",              "play"          },
+                { "GameCube",         "dolphin"       },
+                { "GC",               "dolphin"       },
                 { "PSP",              "ppsspp"        },
                 { "3DO",              "opera"         },
                 { "Atari 2600",       "stella2014"    },
@@ -437,6 +444,8 @@ namespace JellyEmu.Controllers
                 { "p8", "pico8" },
                 // PS2
                 { "elf", "play" },
+                // GameCube
+                { "gcm", "dolphin" }, { "gcz", "dolphin" },
                 // Flash
                 { "swf", "ruffle" }, { "spl", "ruffle" },
                 // Native Streamu manifests

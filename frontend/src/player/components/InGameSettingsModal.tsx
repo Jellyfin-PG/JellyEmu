@@ -70,7 +70,7 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
 
   // Global Settings State
   const [shader, setShader] = useState<string>(config.activeShader || 'crt-easymode.glslp');
-  const [screenSize, setScreenSize] = useState<string>(config.scale || 'fit');
+  const [screenSize, setScreenSize] = useState<string>(() => PlayerBridge.normalizeDisplayScale(config.scale || 'fit'));
   const [rotation, setRotation] = useState<string>(String(config.videoRotation || '0'));
   const [fpsOverlay, setFpsOverlay] = useState<string>(config.showFps || '0');
   const [debugOverlay, setDebugOverlay] = useState<string>(config.showDebugOverlay || '0');
@@ -232,14 +232,8 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
     { value: 'mix-frames', label: 'Mix Frames' }
   ];
 
-  const scaleOptions = [
-    { value: 'fit', label: 'Fit Screen (Aspect Ratio)' },
-    { value: 'stretch', label: 'Stretch to Fill' },
-    { value: '1', label: '1x Native Resolution' },
-    { value: '2', label: '2x Integer Scale' },
-    { value: '3', label: '3x Integer Scale' },
-    { value: '4', label: '4x Integer Scale' }
-  ];
+  const scaleOptions = PlayerBridge.getDisplayScaleOptions();
+  const scaleSelection = PlayerBridge.getDisplayScaleSelection(screenSize, scaleOptions);
 
   const rotationOptions = [
     { value: '0', label: '0° (Standard Landscape)' },
@@ -451,11 +445,18 @@ export const InGameSettingsModal: React.FC<InGameSettingsModalProps> = ({
                       <div className="flex flex-col gap-1.5">
                         <label className="text-xs text-neutral-300 font-medium">Screen Scaling Mode</label>
                         <CustomSelect
-                          value={screenSize}
+                          value={scaleSelection.value}
                           onChange={setScreenSize}
                           options={scaleOptions}
                           size="sm"
                         />
+                        {scaleSelection.approximated && (
+                          <p className="text-xs text-neutral-400">
+                            {scaleSelection.value === 'integer'
+                              ? 'This runtime uses automatic integer scaling. Your saved multiplier is kept.'
+                              : 'This runtime uses Fit Screen. Your saved scaling preference is kept.'}
+                          </p>
+                        )}
                       </div>
 
                       {/* Rotation */}

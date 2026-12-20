@@ -36,7 +36,7 @@
     function normalizeScaleId(id) {
         if (!id) return 'fit';
         var s = String(id).trim().toLowerCase();
-        if (s === 'aspect') return 'fit';
+        if (s === 'aspect' || s === 'stretch' || s === 'fill') return 'fit';
         if (s === 'native') return '1';
         if (s === '2x') return '2';
         if (s === '3x') return '3';

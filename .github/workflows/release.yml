@@ -33,6 +33,10 @@ jobs:
         working-directory: frontend
         run: npm ci --legacy-peer-deps
 
+      - name: Check standalone RetroAchievements flow
+        working-directory: frontend
+        run: node --test test/standalone-achievements.test.mjs
+
       - name: Restore dependencies
         run: dotnet restore
 

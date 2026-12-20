@@ -17,6 +17,7 @@ export interface PlayerInitialData {
   netplayServer?: string;
   netplayIceServers?: string[];
   gameId?: number;
+  retroAchievementsGameId?: number;
   isM3u?: boolean;
   hasAdditionalFiles?: boolean;
   activeShader?: string;

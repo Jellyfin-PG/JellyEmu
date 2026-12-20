@@ -32,6 +32,7 @@ export function initPlayer() {
       rawConfig.systemName?.toLowerCase().includes('pico') ||
       rawPlayerData.isPico8 === true;
 
+    const retroAchievementsGameId = rawPlayerData.retroAchievementsGameId ?? rawConfig.retroAchievementsGameId;
     const data: PlayerInitialData = {
       itemId: rawPlayerData.itemId || rawConfig.itemId || '',
       userId: rawPlayerData.userId || rawConfig.userId || '',
@@ -55,6 +56,9 @@ export function initPlayer() {
       netplayServer: rawPlayerData.netplayServer || rawConfig.netplayServer || '',
       netplayIceServers: rawPlayerData.netplayIceServers || rawConfig.netplayIceServers || [],
       gameId: rawPlayerData.gameId ?? rawConfig.gameId,
+      retroAchievementsGameId: Number.isSafeInteger(retroAchievementsGameId) && retroAchievementsGameId > 0
+        ? retroAchievementsGameId
+        : undefined,
       isM3u: rawPlayerData.isM3u ?? rawConfig.isM3u ?? false,
       activeShader: rawPlayerData.activeShader || rawConfig.activeShader,
       videoRotation: rawPlayerData.videoRotation ?? rawConfig.videoRotation ?? 0,

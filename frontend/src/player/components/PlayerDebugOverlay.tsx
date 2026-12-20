@@ -37,6 +37,7 @@ export const PlayerDebugOverlay: React.FC<PlayerDebugOverlayProps> = ({ initialD
   const prevSnapRef = useRef<DebugSnapshot | null>(null);
   const prevScaleMaxRef = useRef<number>(128);
   const [memScaleMaxMb, setMemScaleMaxMb] = useState<number>(128);
+  const [coreMd5, setCoreMd5] = useState<string>('—');
 
   const [snap, setSnap] = useState<DebugSnapshot>({
     core: initialData.core || 'unknown',
@@ -69,6 +70,36 @@ export const PlayerDebugOverlay: React.FC<PlayerDebugOverlayProps> = ({ initialD
       window.removeEventListener('jellyemu:debug-overlay-changed' as any, handleChange);
     };
   }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const coreId = (PlayerBridge.getConfig()?.core || initialData.core || '').trim();
+    if (!coreId || coreId === 'streamu') {
+      setCoreMd5('—');
+      return;
+    }
+    let cancelled = false;
+    const fetchHash = async () => {
+      try {
+        const resp = await fetch(PlayerBridge.getUrl(`/jellyemu/data/cores/${encodeURIComponent(coreId)}/hash`), {
+          headers: PlayerBridge.getAuthHeaders()
+        });
+        if (!resp.ok || cancelled) return;
+        const data = await resp.json();
+        if (!cancelled) {
+          setCoreMd5(typeof data?.md5 === 'string' && data.md5 ? data.md5 : '—');
+        }
+      } catch {
+        if (!cancelled) setCoreMd5('—');
+      }
+    };
+    void fetchHash();
+    const retryId = window.setTimeout(fetchHash, 4000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(retryId);
+    };
+  }, [enabled, initialData.core]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -280,6 +311,11 @@ export const PlayerDebugOverlay: React.FC<PlayerDebugOverlayProps> = ({ initialD
           <div className="text-white/60">SRAM AUTOSAVE</div>
           <div className="text-white font-medium">{snap.sramAutosave ? 'Enabled' : 'Disabled'}</div>
         </div>
+      </div>
+
+      <div className="border-t border-white/10 pt-1.5 text-[10px]">
+        <div className="text-white/60">CORE MD5</div>
+        <div className="text-white/90 font-mono truncate" title={coreMd5}>{coreMd5}</div>
       </div>
 
       <div className="border-t border-white/10 pt-1.5 text-[10px]">
