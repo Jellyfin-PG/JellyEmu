@@ -738,7 +738,9 @@ export class RetroAchievementsService {
       return this.activeState;
     }
 
-    void this.refreshServerLeaderboards(params.itemId, params.getUrl, params.getAuthHeaders);
+    if (!params.hardcore) {
+      void this.refreshServerLeaderboards(params.itemId, params.getUrl, params.getAuthHeaders);
+    }
 
     try {
       const resp = await fetch(

@@ -15,6 +15,7 @@ function makeFixture({ core = 'play', verified = true, hardcore = false, awardSu
   flags = 3, storage = new Map(), nativeTrigger = true, username = 'test', retryable = true,
   activity = false, session = true, validConsole = true, rejectActivity = false, overflow = false } = {}) {
   const calls = [];
+  const boardCalls = [];
   const timers = new Map();
   const configured = [];
   const configuredActivity = [];
@@ -50,6 +51,13 @@ function makeFixture({ core = 'play', verified = true, hardcore = false, awardSu
   };
   const fetch = async (url, options) => {
     const p = new URL(url, 'https://jellyemu.test');
+    if (p.pathname.includes('/jellyemu/leaderboards/')) {
+      boardCalls.push([p, options?.method ?? 'GET']);
+      if ((options?.method ?? 'GET') === 'POST') {
+        return Response.json({ success: true, isNewBest: true, rank: 1, formattedScore: '42' });
+      }
+      return Response.json({ leaderboards: [] });
+    }
     calls.push([p, options?.method ?? 'GET']);
     if (p.pathname.includes('/list/')) {
       return Response.json({ hasAchievements: true, gameId: '41', verifiedMediaHash: verified ? hash : null, achievements: items });
@@ -90,7 +98,7 @@ function makeFixture({ core = 'play', verified = true, hardcore = false, awardSu
     itemId: 'item', userId: 'user', core, hardcore, isLibretroCore: false, emu,
     getUrl: (p) => p, getAuthHeaders: () => ({}), username, connectToken: 'fixture-token',
   };
-  return { service, params, calls, configured, configuredActivity, toasts, timers, storage, getStops: () => stops,
+  return { service, params, calls, boardCalls, configured, configuredActivity, toasts, timers, storage, getStops: () => stops,
     allowAward: () => { succeeds = true; }, poll: async (advance = 60_001) => {
     now += advance;
     const [id, run] = timers.entries().next().value;
@@ -200,7 +208,9 @@ for (const core of ['play', 'dolphin']) {
     assert.equal(state.richPresence, 'Score 42');
     assert.equal(state.localLeaderboards.length, 1);
     assert.equal(state.localLeaderboards[0].value, 42);
-    assert.equal(f.calls.length, 3, 'a leaderboard result must not leave the player');
+    assert.equal(f.calls.length, 3, 'a leaderboard result must not be sent to RetroAchievements');
+    assert.ok(f.boardCalls.some(([p, method]) => method === 'POST' && p.pathname.includes('/jellyemu/leaderboards/')),
+      'a finished leaderboard result should submit to the local Jellyfin instance');
     f.service.stopLoop();
     assert.equal(f.service.getState().localLeaderboards, undefined);
     assert.equal(f.service.getState().richPresence, undefined);
