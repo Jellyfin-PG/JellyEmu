@@ -61,11 +61,6 @@ export const GameDetailAchievements: React.FC<GameDetailAchievementsProps> = ({
     [achievements]
   );
 
-  const hardcoreCount = useMemo(
-    () => achievements.filter((a) => a.unlockedHardcore).length,
-    [achievements]
-  );
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return achievements.filter((a) => {
@@ -216,14 +211,6 @@ export const GameDetailAchievements: React.FC<GameDetailAchievementsProps> = ({
                 <span>
                   <strong className="text-amber-300">{earnedPoints}</strong> / {totalPoints} pts
                 </span>
-                {hardcoreCount > 0 && (
-                  <>
-                    <span className="text-white/25">•</span>
-                    <span className="text-amber-400 font-medium">
-                      {hardcoreCount} Hardcore
-                    </span>
-                  </>
-                )}
               </div>
               <span className="text-xs font-semibold text-amber-300">{data.progressPercent}%</span>
             </div>
@@ -317,15 +304,6 @@ export const GameDetailAchievements: React.FC<GameDetailAchievementsProps> = ({
                         >
                           {ach.points} pts
                         </Chip>
-                        {ach.unlockedHardcore && (
-                          <Chip
-                            size="sm"
-                            variant="flat"
-                            className="h-4 text-[10px] bg-amber-400/20 text-amber-200 border border-amber-400/30"
-                          >
-                            Hardcore
-                          </Chip>
-                        )}
                       </div>
 
                       {ach.description && (

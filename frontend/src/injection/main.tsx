@@ -4,6 +4,7 @@ import { domObserver } from './services/domObserver';
 import { GameDetailActionRow } from './components/GameDetailActionRow';
 import { GameDetailMiscInfo } from './components/GameDetailMiscInfo';
 import { GameDetailAchievements } from './components/GameDetailAchievements';
+import { GameDetailSaveSlots } from './components/GameDetailSaveSlots';
 import { ClientSettingsPage } from './components/ClientSettingsPage';
 import { GlobalSaveBrowserPage } from './components/GlobalSaveBrowserPage';
 import { ProfilePage } from './components/ProfilePage';
@@ -292,21 +293,42 @@ export function initInjection() {
           );
         }
 
-        // Mount RetroAchievements Group after .itemDetailsGroup when RetroAchievements provider ID exists
-        const raGameId = item?.ProviderIds?.RetroAchievements || item?.ProviderIds?.retroachievements || '';
+        // Mount Save States (1x5 row) and RetroAchievements Group after .itemDetailsGroup
         const detailsGroup = page.querySelector('.itemDetailsGroup') as HTMLElement | null;
-        if (raGameId && detailsGroup && detailsGroup.parentElement && !page.querySelector('.je-ra-group-mounted')) {
-          const raMountPoint = document.createElement('div');
-          raMountPoint.className = 'je-ra-group-mounted je-react-mounted';
-          detailsGroup.parentElement.insertBefore(raMountPoint, detailsGroup.nextSibling);
+        if (detailsGroup && detailsGroup.parentElement) {
+          let insertAfter: Element = detailsGroup;
 
-          createRoot(raMountPoint).render(
-            <HeroUIProvider>
-              <div className="dark text-foreground">
-                <GameDetailAchievements itemId={itemId} raGameId={raGameId} />
-              </div>
-            </HeroUIProvider>
-          );
+          if (!page.querySelector('.je-save-slots-group-mounted')) {
+            const slotsMountPoint = document.createElement('div');
+            slotsMountPoint.className = 'je-save-slots-group-mounted je-react-mounted';
+            detailsGroup.parentElement.insertBefore(slotsMountPoint, insertAfter.nextSibling);
+            insertAfter = slotsMountPoint;
+
+            createRoot(slotsMountPoint).render(
+              <HeroUIProvider>
+                <div className="dark text-foreground">
+                  <GameDetailSaveSlots itemId={itemId} />
+                </div>
+              </HeroUIProvider>
+            );
+          } else {
+            insertAfter = page.querySelector('.je-save-slots-group-mounted') || detailsGroup;
+          }
+
+          const raGameId = item?.ProviderIds?.RetroAchievements || item?.ProviderIds?.retroachievements || '';
+          if (raGameId && !page.querySelector('.je-ra-group-mounted')) {
+            const raMountPoint = document.createElement('div');
+            raMountPoint.className = 'je-ra-group-mounted je-react-mounted';
+            detailsGroup.parentElement.insertBefore(raMountPoint, insertAfter.nextSibling);
+
+            createRoot(raMountPoint).render(
+              <HeroUIProvider>
+                <div className="dark text-foreground">
+                  <GameDetailAchievements itemId={itemId} raGameId={raGameId} />
+                </div>
+              </HeroUIProvider>
+            );
+          }
         }
       }).catch(() => {});
     }

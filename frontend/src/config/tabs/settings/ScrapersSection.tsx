@@ -2,7 +2,6 @@ import React from 'react';
 import { Card, CardBody, Input, Chip } from '@heroui/react';
 import { Key, Globe, Image as ImageIcon, ShieldCheck, Sparkles } from 'lucide-react';
 import { PluginConfiguration } from '../../../types/config';
-import { CustomSelect } from '../../../shared/CustomSelect';
 
 interface ScrapersSectionProps {
   config: PluginConfiguration;
@@ -62,80 +61,6 @@ export const ScrapersSection: React.FC<ScrapersSectionProps> = ({ config, onUpda
                 <p className="text-[11px] text-slate-400">OAuth secret used for automated token renewal.</p>
               </div>
             </div>
-          </CardBody>
-        </Card>
-
-        {/* ScreenScraper.fr */}
-        <Card className="bg-[#18181b]/90 border border-white/10 shadow-md backdrop-blur-sm">
-          <CardBody className="p-5 space-y-5">
-            <div className="flex items-center justify-between">
-              <h4 className="font-semibold text-white text-sm flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                ScreenScraper.fr
-              </h4>
-              <Chip size="sm" color="success" variant="flat">Retro Specialist</Chip>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">SS Username</label>
-                <Input
-                  size="sm"
-                  placeholder="Your username"
-                  value={config.ScreenScraperUser || ''}
-                  onValueChange={(val) => onUpdate('ScreenScraperUser', val)}
-                  variant="bordered"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">SS Password</label>
-                <Input
-                  type="password"
-                  size="sm"
-                  placeholder="••••••••"
-                  value={config.ScreenScraperPassword || ''}
-                  onValueChange={(val) => onUpdate('ScreenScraperPassword', val)}
-                  variant="bordered"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 block">Region Preference</label>
-                <CustomSelect
-                  value={config.ScreenScraperRegionPreference || 'auto'}
-                  onChange={(val) => onUpdate('ScreenScraperRegionPreference', val as any)}
-                  options={[
-                    { value: 'auto', label: 'Auto / Worldwide' },
-                    { value: 'us', label: 'North America (US)' },
-                    { value: 'eu', label: 'Europe (EU)' },
-                    { value: 'jp', label: 'Japan (JP)' }
-                  ]}
-                  size="sm"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 block">Language Preference</label>
-                <CustomSelect
-                  value={config.ScreenScraperLanguagePreference || 'en'}
-                  onChange={(val) => onUpdate('ScreenScraperLanguagePreference', val as any)}
-                  options={[
-                    { value: 'en', label: 'English (en)' },
-                    { value: 'fr', label: 'French (fr)' },
-                    { value: 'de', label: 'German (de)' },
-                    { value: 'es', label: 'Spanish (es)' },
-                    { value: 'ja', label: 'Japanese (ja)' }
-                  ]}
-                  size="sm"
-                />
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-400">
-              Retro wheels, 3D boxart, titles, and screenshots from ScreenScraper.
-            </p>
           </CardBody>
         </Card>
 

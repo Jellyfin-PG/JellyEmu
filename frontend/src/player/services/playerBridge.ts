@@ -148,7 +148,6 @@ export class PlayerBridge {
               username,
               token,
               connectToken,
-              hardcore: prefs?.raHardcore === true || prefs?.raHardcore === 'true' || prefs?.hardcore === true,
               apiEndpoint: this.getUrl('/jellyemu/retroachievements/dorequest.php')
             };
           }
@@ -213,8 +212,7 @@ export class PlayerBridge {
         emu: activeEmu,
         username: retroAchievements?.username,
         token: retroAchievements?.token,
-        connectToken: retroAchievements?.connectToken,
-        hardcore: retroAchievements?.hardcore
+        connectToken: retroAchievements?.connectToken
       }).catch(() => {});
       if (core === 'play' || core === 'dolphin') {
         this.restartStandaloneAchievements = initializeAchievements;
@@ -256,11 +254,11 @@ export class PlayerBridge {
       RetroAchievementsService.syncFromRetroKitLoaded(achievements);
     });
 
-    this.emu.on('achievementUnlocked', ({ achievement, hardcore }) => {
+    this.emu.on('achievementUnlocked', ({ achievement }) => {
       this.playAchievementSound();
       this.notify({
         message: `Achievement Unlocked: ${achievement.title}`,
-        subtext: `${achievement.points} Points${hardcore ? ' [Hardcore]' : ''} - ${achievement.description}`,
+        subtext: `${achievement.points} Points - ${achievement.description}`,
         icon: 'trophy',
         variant: 'warning',
         duration: 6000
@@ -794,20 +792,19 @@ export class PlayerBridge {
   }
 
   public static async unlockRetroAchievement(achievementId: number): Promise<{ success: boolean; error?: string }> {
-    const hardcore = Boolean((this.emu?.achievements as any)?.hardcore);
     return RetroAchievementsService.unlockAchievement({
       achievementId,
       itemId: this.config?.itemId,
       userId: this.config?.userId,
-      hardcore,
+      hardcore: false,
       getUrl: (p) => this.getUrl(p),
       getAuthHeaders: () => this.getAuthHeaders(),
       emu: this.emu,
-      onUnlocked: (ach: PlayerAchievementItem, hc: boolean) => {
+      onUnlocked: (ach: PlayerAchievementItem) => {
         this.playAchievementSound();
         this.notify({
           message: `Achievement Unlocked: ${ach.title}`,
-          subtext: `${ach.points} Points${hc ? ' [Hardcore]' : ''} - ${ach.description}`,
+          subtext: `${ach.points} Points - ${ach.description}`,
           icon: 'trophy',
           variant: 'warning',
           duration: 6000

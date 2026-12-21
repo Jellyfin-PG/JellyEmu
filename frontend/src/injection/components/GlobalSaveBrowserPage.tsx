@@ -411,7 +411,14 @@ export const GlobalSaveBrowserPage: React.FC = () => {
           variant="flat"
           isIconOnly
           isDisabled={loading}
-          onPress={loadSaves}
+          onPress={async () => {
+            setLoading(true);
+            try {
+              await loadSaves();
+            } finally {
+              setLoading(false);
+            }
+          }}
           title="Refresh Saves"
           aria-label="Refresh Saves"
           className="w-10 h-10 min-w-10 rounded-xl bg-white/10 text-white hover:bg-white/20 border border-white/15 shadow-md cursor-pointer shrink-0"

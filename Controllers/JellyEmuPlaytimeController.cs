@@ -62,17 +62,34 @@ namespace JellyEmu.Controllers
             {
                 using var db = new LiteDatabase(GetPlaytimeConnectionString());
                 var col = db.GetCollection<PlaytimeEntry>("Playtime");
+                var rawGames = new List<(string ItemId, string ItemName, long Seconds, DateTime? LastPlayedUtc, string Platform, bool HasArt)>();
                 foreach (var entry in col.Find(x => x.UserId == userId))
                 {
                     var item = LibraryManager.GetItemById(entry.ItemId);
                     if (item == null || string.IsNullOrWhiteSpace(item.Name)) continue;
 
                     totalSeconds += entry.Seconds;
+                    var resolvedPlatform = ResolvePlatformTag(item);
+                    var platform = !string.IsNullOrWhiteSpace(resolvedPlatform) && !resolvedPlatform.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
+                        ? resolvedPlatform
+                        : string.Empty;
+                    var hasArt = item.HasImage(MediaBrowser.Model.Entities.ImageType.Primary, 0);
+
+                    rawGames.Add((entry.ItemId, item.Name, entry.Seconds, entry.LastPlayedUtc, platform, hasArt));
+                }
+
+                foreach (var g in rawGames
+                    .OrderByDescending(x => x.LastPlayedUtc ?? DateTime.MinValue)
+                    .ThenByDescending(x => x.Seconds))
+                {
                     games.Add(new
                     {
-                        itemId = entry.ItemId,
-                        itemName = item.Name,
-                        seconds = entry.Seconds
+                        itemId = g.ItemId,
+                        itemName = g.ItemName,
+                        seconds = g.Seconds,
+                        lastPlayedUtc = g.LastPlayedUtc,
+                        platform = g.Platform,
+                        hasArt = g.HasArt
                     });
                 }
             }

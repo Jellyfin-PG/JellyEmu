@@ -59,6 +59,7 @@ namespace JellyEmu
             serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, StreamuStartupFilter>();
 
             serviceCollection.AddHostedService<JellyEmuInjectorService>();
+            serviceCollection.AddHostedService<JellyEmuCosmeticsSyncService>();
         }
     }
 }

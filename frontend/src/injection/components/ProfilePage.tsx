@@ -8,6 +8,7 @@ import {
   Clock,
   ExternalLink,
   Gamepad2,
+  RefreshCw,
   Save,
   Settings,
   Sparkles,
@@ -19,7 +20,8 @@ import {
   AVATAR_PRESETS,
   AvatarPreset,
   getAvatarBorder,
-  getAvatarPreset
+  getAvatarPreset,
+  loadRemoteCosmeticsCatalog
 } from '../../shared/avatarCatalog';
 import { jellyfinApi } from '../../shared/apiClient';
 import {
@@ -95,6 +97,27 @@ function formatTotalPlaytime(seconds: number): string {
   return `${m}m`;
 }
 
+function formatRelativeTime(iso?: string | null): string {
+  if (!iso) return '';
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  const days = Math.floor(diffSec / 86400);
+  return days === 1 ? '1d ago' : `${days}d ago`;
+}
+
+interface RecentGameItem {
+  itemId: string;
+  itemName: string;
+  seconds: number;
+  lastPlayedUtc?: string | null;
+  platform?: string;
+  hasArt?: boolean;
+}
+
 export const ProfilePage: React.FC = () => {
   const [userId] = useState<string>(() => injectionService.getCurrentUserId() || '');
   const [avatarPreset, setAvatarPreset] = useState<string>(() => getCurrentAppearance().avatarPreset);
@@ -105,6 +128,25 @@ export const ProfilePage: React.FC = () => {
   const [raProfile, setRaProfile] = useState<RetroAchievementsProfileResponse | null>(null);
   const [playtimeSec, setPlaytimeSec] = useState<number>(0);
   const [gamesPlayed, setGamesPlayed] = useState<number>(0);
+  const [recentGames, setRecentGames] = useState<RecentGameItem[]>([]);
+  const [refreshingCatalog, setRefreshingCatalog] = useState(false);
+  const [, setCatalogRev] = useState(0);
+
+  const handleRefreshCatalog = async () => {
+    setRefreshingCatalog(true);
+    try {
+      await loadRemoteCosmeticsCatalog(jellyfinApi.getApiUrl('jellyemu/avatars/catalog'), true);
+      setCatalogRev((v) => v + 1);
+    } finally {
+      setRefreshingCatalog(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRemoteCosmeticsCatalog(jellyfinApi.getApiUrl('jellyemu/avatars/catalog')).then((changed) => {
+      if (changed) setCatalogRev((v) => v + 1);
+    });
+  }, []);
 
   useEffect(() => {
     if (!userId) {
@@ -135,6 +177,7 @@ export const ProfilePage: React.FC = () => {
       }
       if (pt && Array.isArray(pt.games)) {
         setGamesPlayed(pt.games.length);
+        setRecentGames(pt.games.slice(0, 6));
       }
       setLoading(false);
     });
@@ -340,16 +383,10 @@ export const ProfilePage: React.FC = () => {
                 {raProfile.motto && (
                   <p className="text-xs italic text-neutral-400">&ldquo;{raProfile.motto}&rdquo;</p>
                 )}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="p-3 rounded-xl bg-black/30 border border-white/10">
-                    <div className="text-[11px] text-neutral-400">Hardcore Points</div>
+                    <div className="text-[11px] text-neutral-400">Points</div>
                     <div className="text-lg font-bold text-amber-300">
-                      {(raProfile.totalPoints ?? 0).toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-black/30 border border-white/10">
-                    <div className="text-[11px] text-neutral-400">Softcore Points</div>
-                    <div className="text-lg font-bold text-white">
                       {(raProfile.totalSoftcorePoints ?? 0).toLocaleString()}
                     </div>
                   </div>
@@ -381,14 +418,82 @@ export const ProfilePage: React.FC = () => {
         </Card>
       </div>
 
+      {/* Recently Played Games (Current User Only) */}
+      <Card className="bg-[#121216]/90 border border-white/10 shadow-2xl backdrop-blur-md">
+        <CardBody className="p-5 space-y-3">
+          <h2 className="text-sm font-bold text-white flex items-center gap-2">
+            <Clock className="w-4 h-4 text-cyan-400" />
+            Recently Played
+          </h2>
+          {recentGames.length === 0 ? (
+            <p className="text-xs text-neutral-400 py-4 text-center">
+              No recently played games yet. Launch a game to start tracking your history.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {recentGames.map((g) => {
+                const rel = formatRelativeTime(g.lastPlayedUtc);
+                const artUrl = g.hasArt
+                  ? jellyfinApi.getApiUrl(`Items/${g.itemId}/Images/Primary?maxWidth=120&quality=85`)
+                  : '';
+                return (
+                  <a
+                    key={g.itemId}
+                    href={`#/details?id=${encodeURIComponent(g.itemId)}`}
+                    className="p-2.5 rounded-xl bg-black/30 border border-white/10 hover:bg-white/5 hover:border-white/20 transition-all flex items-center gap-3 no-underline"
+                  >
+                    {artUrl ? (
+                      <img
+                        src={artUrl}
+                        alt={g.itemName}
+                        className="w-11 h-14 rounded-lg object-cover border border-white/10 shrink-0 bg-neutral-900"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-11 h-14 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                        <Gamepad2 className="w-5 h-5 text-neutral-400" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-white truncate" title={g.itemName}>
+                        {g.itemName}
+                      </div>
+                      <div className="text-[11px] text-neutral-400 truncate mt-0.5">
+                        {g.platform ? `${g.platform} • ` : ''}
+                        {formatTotalPlaytime(g.seconds)}
+                        {rel ? ` • ${rel}` : ''}
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
       {/* Avatar & Frame Selectors */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="bg-[#121216]/90 border border-white/10 shadow-2xl backdrop-blur-md">
           <CardBody className="p-5 space-y-3">
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              Avatar
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary" />
+                Avatar
+              </h2>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="flat"
+                isDisabled={refreshingCatalog}
+                onPress={handleRefreshCatalog}
+                title="Refresh Avatars"
+                aria-label="Refresh Avatars"
+                className="w-8 h-8 min-w-8 rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshingCatalog ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {AVATAR_PRESETS.map((preset) => {
                 const selected = avatarPreset === preset.id;
@@ -433,10 +538,24 @@ export const ProfilePage: React.FC = () => {
 
         <Card className="bg-[#121216]/90 border border-white/10 shadow-2xl backdrop-blur-md">
           <CardBody className="p-5 space-y-3">
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <Award className="w-4 h-4 text-amber-400" />
-              Frame
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Award className="w-4 h-4 text-amber-400" />
+                Frame
+              </h2>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="flat"
+                isDisabled={refreshingCatalog}
+                onPress={handleRefreshCatalog}
+                title="Refresh Frames"
+                aria-label="Refresh Frames"
+                className="w-8 h-8 min-w-8 rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshingCatalog ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {AVATAR_BORDERS.map((border) => {
                 const selected = avatarBorder === border.id;

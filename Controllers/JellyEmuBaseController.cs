@@ -386,6 +386,10 @@ namespace JellyEmu.Controllers
                 { "PC-FX",            "mednafen_pcfx" },
                 { "ColecoVision",       "gearcoleco"    },
                 { "Magnavox Odyssey 2", "o2em"          },
+                { "Fairchild Channel F", "freechaf"     },
+                { "Intellivision",      "freeintv"      },
+                { "Vectrex",            "vecx"          },
+                { "Game & Watch",       "gw"            },
                 { "NeoGeo Pocket",    "mednafen_ngp"  },
                 { "Commodore 64",     "vice_x64"      },
                 { "Commodore 128",    "vice_x128"     },
@@ -393,6 +397,43 @@ namespace JellyEmu.Controllers
                 { "Commodore PET",    "vice_xpet"     },
                 { "Commodore Plus/4", "vice_xplus4"   },
                 { "Commodore VIC-20", "vice_xvic"     },
+                { "Commodore SuperCPU", "vice_xscpu64" },
+                { "Philips CD-i",     "same_cdi"      },
+                { "Neo Geo CD",       "neocd"         },
+                { "WASM-4",           "wasm4"         },
+                { "Arduboy",          "ardens"        },
+                { "Tamagotchi",       "tamalibretro"  },
+                { "Elektronika BK",   "bk"            },
+                { "Macintosh II",     "minivmac"      },
+                { "Wolfenstein 3D",   "ecwolf"        },
+                { "Cave Story",       "nxengine"      },
+                { "Doom",             "prboom"        },
+                { "Quake",            "tyrquake"      },
+                { "Quake II",         "vitaquake2"    },
+                { "Rick Dangerous",   "xrick"         },
+                { "Mr.Boom",          "mrboom"        },
+                { "Jump 'n Bump",     "jumpnbump"     },
+                { "Anarch",           "anarch"        },
+                { "Craft",            "craft"         },
+                { "Gong",             "gong"          },
+                { "2048",             "2048"          },
+                { "PC-88",            "quasi88"       },
+                { "Thomson MO/TO",    "theodore"      },
+                { "Sharp X1",         "x1"            },
+                { "Palm OS",          "mu"            },
+                { "TI-83",            "numero"        },
+                { "Galaksija",        "galaksija"     },
+                { "Philips P2000T",   "m2000"         },
+                { "TIC-80",           "tic80"         },
+                { "CHIP-8",           "jaxe"          },
+                { "LowRes NX",        "lowresnx"      },
+                { "MicroW8",          "uw8"           },
+                { "VaporSpec",        "vaporspec"     },
+                { "Uzebox",           "uzem"          },
+                { "ChaiLove",         "chailove"      },
+                { "Lutro",            "lutro"         },
+                { "LÖVE",             "love"          },
+                { "ScummVM",          "scummvm"       },
                 { "Arcade",           "fbneo"         },
                 { "MAME 2003",        "mame2003_plus" },
                 { "DOS",              "dosbox_pure"   },
@@ -435,17 +476,34 @@ namespace JellyEmu.Controllers
                 // PSP
                 { "cso", "ppsspp" },
                 // Atari
-                { "a26", "stella2014" }, { "a78", "prosystem" }, { "lnx", "handy" }, { "jag", "virtualjaguar" }, { "j64", "virtualjaguar" },
+                { "a26", "stella2014" }, { "a52", "a5200" }, { "a78", "prosystem" }, { "lnx", "handy" }, { "jag", "virtualjaguar" }, { "j64", "virtualjaguar" },
+                // Fairchild / Classic consoles
+                { "chf", "freechaf" }, { "int", "freeintv" }, { "vec", "vecx" }, { "vboy", "beetle_vb" }, { "sgx", "mednafen_pce" }, { "sg", "genesis_plus_gx" },
+                // Game & Watch
+                { "mgw", "gw" },
                 // Commodore
-                { "d64", "vice_x64" }, { "t64", "vice_x64" }, { "crt", "vice_x64" }, { "prg", "vice_x64" }, { "adf", "puae" },
+                { "d64", "vice_x64" }, { "t64", "vice_x64" }, { "crt", "vice_x64" }, { "prg", "vice_x64" }, { "g64", "vice_x64" }, { "d81", "vice_x128" },
+                { "adf", "puae" }, { "lha", "puae" }, { "hsp", "puae" },
+                // Retro computers & handhelds
+                { "d88", "quasi88" }, { "t88", "quasi88" },
+                { "fd", "theodore" }, { "k7", "theodore" }, { "sap", "theodore" },
+                { "2d", "x1" }, { "2hd", "x1" },
+                { "prc", "mu" }, { "pqa", "mu" },
+                { "83p", "numero" }, { "8xp", "numero" },
+                { "gtp", "galaksija" }, { "cas", "m2000" },
+                // Fantasy consoles & engines
+                { "tic", "tic80" }, { "ch8", "jaxe" }, { "nx", "lowresnx" }, { "uw8", "uw8" }, { "vaporspec", "vaporspec" }, { "uze", "uzem" },
+                { "chai", "chailove" }, { "chailove", "chailove" }, { "lutro", "lutro" }, { "love", "love" }, { "scummvm", "scummvm" },
                 // DOS
-                { "exe", "dosbox_pure" }, { "com", "dosbox_pure" }, { "bat", "dosbox_pure" },
+                { "exe", "dosbox_pure" }, { "com", "dosbox_pure" }, { "bat", "dosbox_pure" }, { "dos", "dosbox_pure" },
                 // PICO-8
                 { "p8", "pico8" },
                 // PS2
                 { "elf", "play" },
                 // GameCube
-                { "gcm", "dolphin" }, { "gcz", "dolphin" },
+                { "gcm", "dolphin" }, { "gcz", "dolphin" }, { "wia", "dolphin" }, { "dol", "dolphin" },
+                // Nintendo 3DS
+                { "3dsx", "azahar" }, { "cxi", "azahar" }, { "axf", "azahar" },
                 // Flash
                 { "swf", "ruffle" }, { "spl", "ruffle" },
                 // Native Streamu manifests
@@ -801,6 +859,7 @@ namespace JellyEmu.Controllers
             public string UserId { get; set; } = string.Empty;
             public string ItemId { get; set; } = string.Empty;
             public long Seconds { get; set; }
+            public DateTime? LastPlayedUtc { get; set; }
         }
 
         private static readonly object _dbLock = new object();
@@ -967,7 +1026,8 @@ namespace JellyEmu.Controllers
                         Id = id,
                         UserId = userId,
                         ItemId = itemId,
-                        Seconds = (existing?.Seconds ?? 0) + seconds
+                        Seconds = (existing?.Seconds ?? 0) + seconds,
+                        LastPlayedUtc = DateTime.UtcNow
                     });
                 }
             }

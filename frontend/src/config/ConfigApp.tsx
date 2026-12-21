@@ -59,7 +59,13 @@ export const ConfigApp: React.FC = () => {
                 </div>
               }
             >
-              <StatisticsTab />
+              <StatisticsTab
+                showcaseEnabled={config.EnablePublicShowcase ?? true}
+                onToggleShowcase={(enabled) => {
+                  updateField('EnablePublicShowcase', enabled);
+                  void updateConfig({ ...config, EnablePublicShowcase: enabled });
+                }}
+              />
             </Tab>
 
             <Tab

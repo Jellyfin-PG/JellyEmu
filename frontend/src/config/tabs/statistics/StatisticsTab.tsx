@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Card, CardBody, Button, Chip, Spinner, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Tooltip } from '@heroui/react';
+import { Card, CardBody, Button, Chip, Spinner, Switch, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Tooltip } from '@heroui/react';
 import { Gamepad2, Clock, Users, Trophy, RefreshCw, Layers, Award, Flame, Code2, Copy, Check, ExternalLink } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useStatistics } from '../../hooks/useStatistics';
 import { jellyfinApi } from '../../../shared/apiClient';
 
-export const StatisticsTab: React.FC = () => {
+interface StatisticsTabProps {
+  showcaseEnabled?: boolean;
+  onToggleShowcase?: (enabled: boolean) => void;
+}
+
+export const StatisticsTab: React.FC<StatisticsTabProps> = ({
+  showcaseEnabled = true,
+  onToggleShowcase
+}) => {
   const { playtimeStats, libraryStats, userGames, loading, reload, formatDuration } = useStatistics();
   const [embedConfig, setEmbedConfig] = useState<{ publicBaseUrl: string; embedUrl: string; iframeHtml: string } | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
@@ -417,75 +425,104 @@ export const StatisticsTab: React.FC = () => {
       {/* Public Showcase Embed Section */}
       <Card className="bg-[#18181b]/90 border border-white/10 shadow-md backdrop-blur-sm">
         <CardBody className="p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                 <Code2 className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h4 className="font-bold text-white text-base">Public Showcase Embed</h4>
-                <p className="text-xs text-slate-400">
-                  Read-only cartridge select widget for external sites (no login required). Uses your configured public Jellyfin address.
+                <p className="hidden sm:block text-xs text-slate-400">
+                  Embed a public widget of your top games on another site. Read only.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {embedConfig?.embedUrl && (
-                <Button
-                  as="a"
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  size="sm"
-                  variant="flat"
-                  className="bg-white/10 text-slate-200 hover:bg-white/15 text-xs"
-                  startContent={<ExternalLink className="w-3.5 h-3.5" />}
-                >
-                  Open Widget
-                </Button>
+              {onToggleShowcase && (
+                <Tooltip content={showcaseEnabled ? 'Disable public showcase' : 'Enable public showcase'}>
+                  <Switch
+                    size="sm"
+                    color="warning"
+                    isSelected={showcaseEnabled}
+                    onValueChange={onToggleShowcase}
+                    aria-label="Enable public showcase"
+                  />
+                </Tooltip>
               )}
-              <Button
-                size="sm"
-                variant="flat"
-                color={copiedEmbed ? 'success' : 'primary'}
-                onPress={handleCopyEmbed}
-                isDisabled={!embedConfig?.iframeHtml}
-                startContent={copiedEmbed ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                className="text-xs font-semibold"
-              >
-                {copiedEmbed ? 'Copied' : 'Copy Embed Code'}
-              </Button>
+              {showcaseEnabled && embedConfig?.embedUrl && (
+                <Tooltip content="Open Widget">
+                  <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }}>
+                    <Button
+                      as="a"
+                      href={previewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      isIconOnly
+                      variant="flat"
+                      aria-label="Open Widget"
+                      className="w-10 h-10 min-w-10 rounded-xl bg-white/10 text-slate-200 hover:bg-white/15 cursor-pointer"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </Button>
+                  </motion.div>
+                </Tooltip>
+              )}
+              {showcaseEnabled && (
+                <Tooltip content={copiedEmbed ? 'Copied' : 'Copy Embed Code'}>
+                  <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }}>
+                    <Button
+                      isIconOnly
+                      variant="flat"
+                      color={copiedEmbed ? 'success' : 'primary'}
+                      onPress={handleCopyEmbed}
+                      isDisabled={!embedConfig?.iframeHtml}
+                      aria-label={copiedEmbed ? 'Copied' : 'Copy Embed Code'}
+                      className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
+                    >
+                      {copiedEmbed ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    </Button>
+                  </motion.div>
+                </Tooltip>
+              )}
             </div>
           </div>
 
-          {embedConfig?.iframeHtml && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>Embed HTML Snippet</span>
-                <span className="font-mono text-slate-500 truncate max-w-[60%]" title={embedConfig.embedUrl}>
-                  {embedConfig.embedUrl}
-                </span>
+          {showcaseEnabled ? (
+            <>
+              {embedConfig?.iframeHtml && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Embed HTML Snippet</span>
+                    <span className="font-mono text-slate-500 truncate max-w-[60%]" title={embedConfig.embedUrl}>
+                      {embedConfig.embedUrl}
+                    </span>
+                  </div>
+                  <pre className="p-3 rounded-xl bg-black/50 border border-white/10 text-[11px] font-mono text-amber-200 overflow-x-auto whitespace-pre-wrap break-all select-all">
+                    {embedConfig.iframeHtml}
+                  </pre>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-slate-300 block">Live Preview</span>
+                <div className="rounded-xl overflow-hidden border border-white/10 bg-[#f5e8d3]">
+                  <iframe
+                    src={previewUrl}
+                    title="JellyEmu cartridge select preview"
+                    className="w-full border-0 block"
+                    style={{ height: '720px' }}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
               </div>
-              <pre className="p-3 rounded-xl bg-black/50 border border-white/10 text-[11px] font-mono text-amber-200 overflow-x-auto whitespace-pre-wrap break-all select-all">
-                {embedConfig.iframeHtml}
-              </pre>
-            </div>
+            </>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Public showcase embed is currently disabled. Toggle it on to expose the read-only widget and preview.
+            </p>
           )}
-
-          <div className="space-y-2">
-            <span className="text-xs font-semibold text-slate-300 block">Live Preview</span>
-            <div className="rounded-xl overflow-hidden border border-white/10 bg-[#f5e8d3]">
-              <iframe
-                src={previewUrl}
-                title="JellyEmu cartridge select preview"
-                className="w-full border-0 block"
-                style={{ height: '720px' }}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          </div>
         </CardBody>
       </Card>
     </div>
