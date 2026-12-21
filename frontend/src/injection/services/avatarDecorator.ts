@@ -1,4 +1,4 @@
-import { getAvatarBorder, getAvatarPreset } from '../../shared/avatarCatalog';
+import { getAvatarBorder, getAvatarPreset, loadRemoteCosmeticsCatalog } from '../../shared/avatarCatalog';
 import { jellyfinApi } from '../../shared/apiClient';
 import { injectionService } from './injectionService';
 
@@ -229,6 +229,9 @@ export const avatarDecorator = {
     _initialized = true;
 
     const ensureSync = () => {
+      void loadRemoteCosmeticsCatalog(jellyfinApi.getApiUrl('jellyemu/avatars/catalog')).then((changed) => {
+        if (changed) applyToAllAvatars();
+      });
       void fetchPublicAppearanceMap();
       const uid = injectionService.getCurrentUserId();
       if (uid && uid !== _loadedUserId) {

@@ -392,5 +392,14 @@ namespace JellyEmu
                 ActiveBiosLists = lists;
             }
         }
+        /// <summary>
+        /// Enables or disables the public, unauthenticated showcase embed widget.
+        /// </summary>
+        public bool EnablePublicShowcase { get; set; } = true;
+
+        /// <summary>
+        /// URL to a JellyEmu Cosmetics Pack release zip for startup offline sync.
+        /// </summary>
+        public string CosmeticsPackUrl { get; set; } = "https://github.com/Jellyfin-PG/JellyEmu-Cosmetics/releases/latest/download/jellyemu-core-pack.zip";
     }
 }

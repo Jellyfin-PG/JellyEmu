@@ -74,6 +74,11 @@ namespace JellyEmu.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public IActionResult GetShowcaseEmbed()
         {
+            if (!(Plugin.Instance?.Configuration.EnablePublicShowcase ?? true))
+            {
+                return NotFound("Public showcase embed is disabled.");
+            }
+
             var assembly = typeof(JellyEmuShowcaseController).Assembly;
             using var stream = assembly.GetManifestResourceStream(TemplateResourceName);
             if (stream == null)
@@ -139,6 +144,11 @@ namespace JellyEmu.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public IActionResult GetShowcaseArtwork(string slot)
         {
+            if (!(Plugin.Instance?.Configuration.EnablePublicShowcase ?? true))
+            {
+                return NotFound();
+            }
+
             if (string.IsNullOrWhiteSpace(slot) || !SlotNames.Contains(slot, StringComparer.OrdinalIgnoreCase))
             {
                 return NotFound();
@@ -186,6 +196,7 @@ namespace JellyEmu.Controllers
 
             return Ok(new
             {
+                enabled = Plugin.Instance?.Configuration.EnablePublicShowcase ?? true,
                 publicBaseUrl,
                 embedUrl,
                 iframeHtml

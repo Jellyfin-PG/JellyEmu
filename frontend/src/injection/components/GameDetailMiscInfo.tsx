@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Clock,
-  Save,
-  Trophy,
   BookOpen,
   Map as MapIcon,
   Compass,
@@ -13,8 +11,6 @@ import {
 import { motion } from 'framer-motion';
 import { injectionService } from '../services/injectionService';
 import {
-  SaveStateEntry,
-  RetroAchievementsProgress,
   GameGuideData
 } from '../../types/injection';
 import { getConsoleColor, getRegionColorClasses } from '../../shared/colors';
@@ -60,20 +56,14 @@ const pillVariants = {
 export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
   itemId,
   tags,
-  providerIds,
-  onOpenSettings
+  providerIds
 }) => {
-  const [saveSlots, setSaveSlots] = useState<SaveStateEntry[]>([]);
   const [playtimeSeconds, setPlaytimeSeconds] = useState<number | null>(null);
-  const [raProgress, setRaProgress] = useState<RetroAchievementsProgress | null>(null);
   const [guides, setGuides] = useState<GameGuideData | null>(null);
 
   useEffect(() => {
     const userId = injectionService.getCurrentUserId();
     if (!userId || !itemId) return;
-
-    // Fetch save slots
-    injectionService.getSaveSlots(itemId, userId).then(setSaveSlots);
 
     // Fetch playtime
     injectionService.getPlaytime(itemId, userId).then(res => {
@@ -81,9 +71,6 @@ export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
         setPlaytimeSeconds(res.seconds);
       }
     });
-
-    // Fetch RetroAchievements
-    injectionService.getRetroAchievementsProgress(itemId, userId).then(setRaProgress);
 
     // Fetch ScreenScraper guides
     const ssId = providerIds.ScreenScraper || providerIds.screenscraper || '';
@@ -199,71 +186,6 @@ export const GameDetailMiscInfo: React.FC<GameDetailMiscInfoProps> = ({
           <Clock className="w-3 h-3 text-emerald-400" />
           {formatPlaytime(playtimeSeconds)}
         </motion.span>
-      )}
-
-      {/* Save Slots */}
-      {saveSlots.map(s => (
-        <motion.button
-          key={s.slot}
-          variants={pillVariants}
-          whileHover={{ scale: 1.06, y: -1 }}
-          whileTap={{ scale: 0.94 }}
-          type="button"
-          onClick={() => injectionService.launchEmulator(itemId, s.slot)}
-          title={`Slot ${s.slot} (${s.lastModified ? new Date(s.lastModified).toLocaleDateString() : 'Ready'}) — Click to load`}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-blue-300 text-[11px] font-semibold transition-colors cursor-pointer shadow-sm"
-        >
-          <Save className="w-3 h-3 text-blue-400" />
-          Slot {s.slot}
-        </motion.button>
-      ))}
-
-      {/* RetroAchievements */}
-      {raProgress && (
-        raProgress.error === 'unauthorized' ? (
-          <motion.button
-            variants={pillVariants}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            type="button"
-            onClick={() => {
-              if (onOpenSettings) {
-                onOpenSettings('ra');
-              } else {
-                const userId = injectionService.getCurrentUserId();
-                const userParam = userId ? `userId=${userId}&` : '';
-                window.location.hash = `#/jellyemu-settings?${userParam}tab=ra`;
-              }
-            }}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-default-100/60 hover:bg-default-200/70 border border-divider/35 text-default-400 text-[11px] transition-colors cursor-pointer"
-            title="Click to sign in to RetroAchievements"
-          >
-            <Trophy className="w-3 h-3 opacity-50" />
-            RA: Sign In
-          </motion.button>
-        ) : (
-          <motion.a
-            variants={pillVariants}
-            whileHover={{ scale: 1.05, y: -1 }}
-            whileTap={{ scale: 0.95 }}
-            href={raProgress.raGameUrl || 'https://retroachievements.org'}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`RetroAchievements: ${raProgress.numUnlocked || 0}/${raProgress.numTotal || 0} Unlocked (${raProgress.progressPercent || 0}%)`}
-            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 text-[11px] font-semibold transition-colors shadow-sm"
-          >
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
-            <span>{raProgress.numUnlocked || 0}/{raProgress.numTotal || 0}</span>
-            {typeof raProgress.progressPercent === 'number' && (
-              <div className="w-8 h-1.5 rounded-full bg-black/40 overflow-hidden ml-0.5">
-                <div
-                  className="h-full bg-amber-400 transition-all duration-300"
-                  style={{ width: `${Math.min(100, Math.max(0, raProgress.progressPercent))}%` }}
-                />
-              </div>
-            )}
-          </motion.a>
-        )
       )}
 
       {/* ScreenScraper Manual */}

@@ -115,6 +115,7 @@ namespace JellyEmu
                 { "lynx", "Atari Lynx" }, { "atari lynx", "Atari Lynx" }, { "jaguar", "Atari Jaguar" }, { "atari jaguar", "Atari Jaguar" },
                 // WonderSwan
                 { "ws", "WonderSwan" }, { "wonderswan", "WonderSwan" }, { "wonder swan", "WonderSwan" },
+                { "wsc", "WonderSwan" }, { "wonderswan color", "WonderSwan" }, { "wonder swan color", "WonderSwan" },
                 // TurboGrafx
                 { "pce", "TurboGrafx-16" }, { "turbografx", "TurboGrafx-16" }, { "turbografx-16", "TurboGrafx-16" }, { "turbografx 16", "TurboGrafx-16" }, { "pc engine", "TurboGrafx-16" }, { "pcengine", "TurboGrafx-16" },
                 { "pc engine - turbografx-16", "TurboGrafx-16" }, { "pc engine cd", "TurboGrafx-16" }, { "pc engine cd - turbografx-cd", "TurboGrafx-16" }, { "turbografx-cd", "TurboGrafx-16" }, { "turbografx cd", "TurboGrafx-16" }, { "supergrafx", "TurboGrafx-16" }, { "pc engine supergrafx", "TurboGrafx-16" },
@@ -138,8 +139,13 @@ namespace JellyEmu
                 // Atari 5200
                 { "atari 5200", "Atari 5200" }, { "5200", "Atari 5200" },
                 // Commodore
-                { "amiga", "Commodore Amiga" }, { "commodore amiga", "Commodore Amiga" },
+                { "amiga", "Commodore Amiga" }, { "commodore amiga", "Commodore Amiga" }, { "cd32", "Commodore Amiga" }, { "puae", "Commodore Amiga" },
                 { "c64", "Commodore 64" }, { "commodore 64", "Commodore 64" },
+                { "c128", "Commodore 128" }, { "commodore 128", "Commodore 128" },
+                { "pet", "Commodore PET" }, { "commodore pet", "Commodore PET" },
+                { "plus4", "Commodore Plus/4" }, { "plus/4", "Commodore Plus/4" }, { "commodore plus/4", "Commodore Plus/4" },
+                { "vic20", "Commodore VIC-20" }, { "vic-20", "Commodore VIC-20" }, { "commodore vic-20", "Commodore VIC-20" },
+                { "scpu64", "Commodore SuperCPU" }, { "commodore supercpu", "Commodore SuperCPU" },
                 // PC-FX
                 { "pc-fx", "PC-FX" }, { "pcfx", "PC-FX" }, { "nec pc-fx", "PC-FX" }, { "pc-fx & pc-fxga", "PC-FX" },
                 // Nintendo 3DS
@@ -148,6 +154,53 @@ namespace JellyEmu
                 { "pico-8", "PICO-8" }, { "pico8", "PICO-8" }, { "pico 8", "PICO-8" }, { "pico", "PICO-8" },
                 // Flash
                 { "flash", "Flash" }, { "adobe flash", "Flash" }, { "macromedia flash", "Flash" }, { "swf", "Flash" },
+                // Fairchild Channel F
+                { "fairchild channel f", "Fairchild Channel F" }, { "channel f", "Fairchild Channel F" },
+                { "channelf", "Fairchild Channel F" }, { "fairchild", "Fairchild Channel F" }, { "freechaf", "Fairchild Channel F" },
+                // Intellivision / Vectrex / Game & Watch
+                { "intellivision", "Intellivision" }, { "intv", "Intellivision" }, { "freeintv", "Intellivision" },
+                { "vectrex", "Vectrex" }, { "vecx", "Vectrex" },
+                { "game and watch", "Game & Watch" }, { "game & watch", "Game & Watch" }, { "gw", "Game & Watch" },
+                // Retro Computers & Handhelds
+                { "pc-88", "PC-88" }, { "pc88", "PC-88" }, { "pc-8800", "PC-88" }, { "quasi88", "PC-88" },
+                { "thomson", "Thomson MO/TO" }, { "thomson mo/to", "Thomson MO/TO" }, { "theodore", "Thomson MO/TO" },
+                { "sharp x1", "Sharp X1" }, { "x1", "Sharp X1" },
+                { "palmos", "Palm OS" }, { "palm os", "Palm OS" },
+                { "ti83", "TI-83" }, { "ti-83", "TI-83" },
+                { "galaksija", "Galaksija" },
+                { "p2000", "Philips P2000T" }, { "philips p2000t", "Philips P2000T" },
+                // Fantasy Consoles & Engines
+                { "tic80", "TIC-80" }, { "tic-80", "TIC-80" },
+                { "chip8", "CHIP-8" }, { "chip-8", "CHIP-8" },
+                { "lowresnx", "LowRes NX" }, { "lowres nx", "LowRes NX" },
+                { "microw8", "MicroW8" }, { "uw8", "MicroW8" },
+                { "vaporspec", "VaporSpec" },
+                { "uzebox", "Uzebox" }, { "uzem", "Uzebox" },
+                { "chailove", "ChaiLove" },
+                { "lutro", "Lutro" },
+                { "love", "LÖVE" }, { "love2d", "LÖVE" },
+                { "scummvm", "ScummVM" },
+                // CD-i / Neo Geo CD / Other RetroKit Systems
+                { "cdi", "Philips CD-i" }, { "cd-i", "Philips CD-i" }, { "philips cdi", "Philips CD-i" }, { "philips cd-i", "Philips CD-i" }, { "same_cdi", "Philips CD-i" },
+                { "neocd", "Neo Geo CD" }, { "neogeocd", "Neo Geo CD" }, { "neo geo cd", "Neo Geo CD" }, { "snk neo geo cd", "Neo Geo CD" },
+                { "wasm4", "WASM-4" }, { "wasm-4", "WASM-4" },
+                { "arduboy", "Arduboy" }, { "ardens", "Arduboy" }, { "arduous", "Arduboy" },
+                { "tamagotchi", "Tamagotchi" }, { "tamalibretro", "Tamagotchi" },
+                { "bk", "Elektronika BK" }, { "bk-0010", "Elektronika BK" }, { "elektronika bk", "Elektronika BK" },
+                { "mac ii", "Macintosh II" }, { "macintosh ii", "Macintosh II" }, { "macintosh", "Macintosh II" }, { "minivmac", "Macintosh II" },
+                // Standalone Game Engines / Ports
+                { "wolf3d", "Wolfenstein 3D" }, { "wolfenstein 3d", "Wolfenstein 3D" }, { "ecwolf", "Wolfenstein 3D" },
+                { "cavestory", "Cave Story" }, { "cave story", "Cave Story" }, { "nxengine", "Cave Story" },
+                { "prboom", "Doom" },
+                { "tyrquake", "Quake" },
+                { "vitaquake2", "Quake II" },
+                { "xrick", "Rick Dangerous" }, { "rick dangerous", "Rick Dangerous" },
+                { "mrboom", "Mr.Boom" },
+                { "jumpnbump", "Jump 'n Bump" },
+                { "anarch", "Anarch" },
+                { "craft", "Craft" },
+                { "gong", "Gong" },
+                { "2048", "2048" },
                 // GameCube
                 { "gamecube", "GameCube" }, { "nintendo gamecube", "GameCube" }, { "gc", "GameCube" },
             };
@@ -165,9 +218,46 @@ namespace JellyEmu
                 { ".jag", "Atari Jaguar" }, { ".j64", "Atari Jaguar" }, { ".ws",  "WonderSwan" }, { ".wsc", "WonderSwan" },
                 { ".pce", "TurboGrafx-16" }, { ".col", "ColecoVision" }, { ".cv", "ColecoVision" },
                 { ".ngp", "NeoGeo Pocket" }, { ".ngc", "NeoGeo Pocket" }, { ".cso", "PSP" }, { ".p8", "PICO-8" },
-                { ".3ds", "Nintendo 3DS" }, { ".cci", "Nintendo 3DS" }, { ".cia", "Nintendo 3DS" },
+                { ".3ds", "Nintendo 3DS" }, { ".cci", "Nintendo 3DS" }, { ".cia", "Nintendo 3DS" }, { ".3dsx", "Nintendo 3DS" }, { ".cxi", "Nintendo 3DS" }, { ".axf", "Nintendo 3DS" },
                 { ".swf", "Flash" }, { ".spl", "Flash" },
-                { ".gcm", "GameCube" }, { ".gcz", "GameCube" },
+                { ".gcm", "GameCube" }, { ".gcz", "GameCube" }, { ".wia", "GameCube" }, { ".dol", "GameCube" }, { ".ciso", "GameCube" },
+                { ".isz", "PlayStation 2" },
+                { ".prx", "PSP" },
+                { ".chf", "Fairchild Channel F" },
+                { ".a52", "Atari 5200" },
+                { ".int", "Intellivision" },
+                { ".vec", "Vectrex" },
+                { ".vboy", "Virtual Boy" },
+                { ".sgx", "TurboGrafx-16" }, { ".ccd", "TurboGrafx-16" },
+                { ".sg", "Master System" },
+                { ".lha", "Commodore Amiga" }, { ".hsp", "Commodore Amiga" },
+                { ".g64", "Commodore 64" }, { ".d81", "Commodore 64" },
+                { ".mgw", "Game & Watch" },
+                { ".d88", "PC-88" }, { ".t88", "PC-88" },
+                { ".fd", "Thomson MO/TO" }, { ".k7", "Thomson MO/TO" }, { ".sap", "Thomson MO/TO" },
+                { ".2d", "Sharp X1" }, { ".2hd", "Sharp X1" },
+                { ".prc", "Palm OS" }, { ".pqa", "Palm OS" },
+                { ".83p", "TI-83" }, { ".8xp", "TI-83" },
+                { ".gtp", "Galaksija" },
+                { ".cas", "Philips P2000T" },
+                { ".tic", "TIC-80" },
+                { ".ch8", "CHIP-8" },
+                { ".nx", "LowRes NX" },
+                { ".uw8", "MicroW8" },
+                { ".vaporspec", "VaporSpec" },
+                { ".uze", "Uzebox" },
+                { ".chai", "ChaiLove" }, { ".chailove", "ChaiLove" },
+                { ".lutro", "Lutro" },
+                { ".love", "LÖVE" },
+                { ".scummvm", "ScummVM" },
+                { ".dos", "DOS" },
+                { ".wl6", "Wolfenstein 3D" }, { ".n3d", "Wolfenstein 3D" }, { ".sod", "Wolfenstein 3D" },
+                { ".doukutsu", "Cave Story" },
+                { ".mrboom", "Mr.Boom" },
+                { ".anarch", "Anarch" },
+                { ".craft", "Craft" },
+                { ".gong", "Gong" },
+                { ".2048", "2048" },
             };
 
         public static readonly Dictionary<string, string> LibraryOnlyAliases =
@@ -412,7 +502,14 @@ namespace JellyEmu
                 ".xex", ".xiso", ".vpk", ".j3u", ".jstream", ".exe", ".msi", ".elf", ".nrg",
                 ".nsp", ".xci", ".nsz", ".xcz", ".nup", ".swf", ".spl",
                 ".appimage", ".deb", ".flatpak", ".snap", ".sh", ".x86_64", ".x86",
-                ".app", ".dmg", ".pkg", ".apk", ".xapk"
+                ".app", ".dmg", ".pkg", ".apk", ".xapk",
+                ".3dsx", ".cxi", ".axf", ".wia", ".dol", ".ciso", ".isz", ".prx",
+                ".chf", ".a52", ".int", ".vec", ".vboy", ".sgx", ".ccd", ".sg",
+                ".lha", ".hsp", ".g64", ".d81", ".mgw", ".d88", ".t88",
+                ".fd", ".k7", ".sap", ".2d", ".2hd", ".prc", ".pqa", ".83p", ".8xp",
+                ".gtp", ".cas", ".tic", ".ch8", ".nx", ".uw8", ".vaporspec", ".uze",
+                ".chai", ".chailove", ".lutro", ".love", ".scummvm", ".dos",
+                ".wl6", ".n3d", ".sod", ".doukutsu", ".mrboom", ".anarch", ".craft", ".gong", ".2048"
             };
     }
 

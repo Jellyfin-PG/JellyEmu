@@ -180,13 +180,6 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                 </section>
               )}
 
-              {state.hardcoreUnavailable && (
-                <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs">
-                  Hardcore unlocks are not enabled for this core. To earn Casual achievements, turn off
-                  Hardcore in JellyEmu Client Settings, then relaunch the game.
-                </div>
-              )}
-
               {state.requiresAuth && (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
@@ -283,15 +276,6 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                             <span className={ach.awardSubmission === 'pending' ? 'text-[10px] text-amber-300' : 'text-[10px] text-danger-400'}>
                               {ach.awardSubmission === 'pending' ? 'Earned · awaiting sync' : 'RetroAchievements rejected award'}
                             </span>
-                          )}
-                          {ach.unlockedHardcore && (
-                            <Chip
-                              size="sm"
-                              variant="flat"
-                              className="h-4 text-[10px] bg-amber-400/20 text-amber-200"
-                            >
-                              Hardcore
-                            </Chip>
                           )}
                         </div>
                         <p className="text-[11px] text-neutral-400 leading-snug">

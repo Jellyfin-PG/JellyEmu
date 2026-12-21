@@ -18,6 +18,8 @@ export interface PluginConfiguration {
   MarketplaceProviders?: string[];
   MarketplaceConfigured?: boolean;
   MarketplaceFeedUrl?: string;
+  EnablePublicShowcase?: boolean;
+  CosmeticsPackUrl?: string;
   GamesLibraryPath?: string;
   ScreenshotsFolder?: string;
   ClipsFolder?: string;
@@ -30,13 +32,6 @@ export interface PluginConfiguration {
   BiosAssignmentsJson?: string;
   BiosAssignments?: Record<string, string>;
   CommunityWorkerUrl?: string;
-  ScreenScraperDevId?: string;
-  ScreenScraperDevPassword?: string;
-  ScreenScraperSoftName?: string;
-  ScreenScraperUser?: string;
-  ScreenScraperPassword?: string;
-  ScreenScraperRegionPreference?: 'auto' | 'us' | 'eu' | 'jp' | 'wor';
-  ScreenScraperLanguagePreference?: 'en' | 'fr' | 'de' | 'es' | 'it' | 'ja' | 'pt';
 }
 
 export interface SystemBiosDefinition {
