@@ -3,8 +3,11 @@ import { HeroUIProvider } from '@heroui/react';
 import { domObserver } from './services/domObserver';
 import { GameDetailActionRow } from './components/GameDetailActionRow';
 import { GameDetailMiscInfo } from './components/GameDetailMiscInfo';
+import { GameDetailAchievements } from './components/GameDetailAchievements';
 import { ClientSettingsPage } from './components/ClientSettingsPage';
 import { GlobalSaveBrowserPage } from './components/GlobalSaveBrowserPage';
+import { ProfilePage } from './components/ProfilePage';
+import { avatarDecorator } from './services/avatarDecorator';
 import { injectionService } from './services/injectionService';
 import { playbackInterceptor } from './services/playbackInterceptor';
 import { initSafeWakeLock } from '../shared/wakeLock';
@@ -19,10 +22,11 @@ export function initInjection() {
   // Initialize global playback interceptor
   playbackInterceptor.init();
 
-  // Preferences menu navigation integration
+  // Preferences menu navigation integration & MuiAvatar decorator
   domObserver.observePreferencesMenu();
+  avatarDecorator.init();
 
-  // Full page navigation integration for #/jellyemu-settings and #/jellyemu-saves
+  // Full page navigation integration for #/jellyemu-profile, #/jellyemu-settings and #/jellyemu-saves
   // Track which elements JellyEmu has hidden so we only restore those — never touch
   // .hide on elements Jellyfin's ring buffer is managing.
   const jellyemuHiddenElements = new Set<Element>();
@@ -32,9 +36,71 @@ export function initInjection() {
 
     const settingsPage = document.getElementById('jellyemu-settings-page');
     const savesPage = document.getElementById('jellyemu-saves-page');
+    const profilePage = document.getElementById('jellyemu-profile-page');
+
+    // JellyEmu profile page (#/jellyemu-profile)
+    if (hash.startsWith('#/jellyemu-profile')) {
+      if (settingsPage) {
+        settingsPage.classList.add('hide');
+        settingsPage.style.display = 'none';
+      }
+      if (savesPage) {
+        savesPage.classList.add('hide');
+        savesPage.style.display = 'none';
+      }
+
+      const parentContainer = document.querySelector('.view-manager') ||
+                              document.querySelector('.mainAnimatedPages') ||
+                              document.querySelector('.skinBody') ||
+                              document.body;
+
+      let page = profilePage as HTMLElement | null;
+      if (!page) {
+        page = document.createElement('div');
+        page.id = 'jellyemu-profile-page';
+        page.className = 'page libraryPage noSecondaryNavPage mainAnimatedPage';
+        page.setAttribute('data-title', 'JellyEmu Profile');
+        page.setAttribute('data-backbutton', 'true');
+        page.innerHTML = '<div id="je-profile-page-mount"></div>';
+        parentContainer.appendChild(page);
+
+        const mountPoint = page.querySelector('#je-profile-page-mount');
+        if (mountPoint) {
+          createRoot(mountPoint).render(
+            <HeroUIProvider>
+              <div className="dark text-foreground min-h-screen">
+                <ProfilePage />
+              </div>
+            </HeroUIProvider>
+          );
+        }
+      }
+
+      page.classList.remove('hide');
+      page.style.display = 'block';
+
+      document.querySelectorAll('.mainAnimatedPages > .page, .skinBody > .page').forEach(p => {
+        if (p.id !== 'jellyemu-profile-page' && p.id !== 'jellyemu-settings-page' && p.id !== 'jellyemu-saves-page') {
+          if (!p.classList.contains('hide')) {
+            p.classList.add('hide');
+            jellyemuHiddenElements.add(p);
+          }
+        }
+      });
+
+      document.title = 'JellyEmu Profile';
+      const headerTitle = document.querySelector('.skinHeader .pageTitle');
+      if (headerTitle) headerTitle.textContent = 'JellyEmu Profile';
+
+      return;
+    }
 
     // JellyEmu settings page (#/jellyemu-settings)
     if (hash.startsWith('#/jellyemu-settings')) {
+      if (profilePage) {
+        profilePage.classList.add('hide');
+        profilePage.style.display = 'none';
+      }
       if (savesPage) {
         savesPage.classList.add('hide');
         savesPage.style.display = 'none';
@@ -72,7 +138,7 @@ export function initInjection() {
 
       // Hide non-JellyEmu pages, tracking what WE hid
       document.querySelectorAll('.mainAnimatedPages > .page, .skinBody > .page').forEach(p => {
-        if (p.id !== 'jellyemu-settings-page' && p.id !== 'jellyemu-saves-page') {
+        if (p.id !== 'jellyemu-profile-page' && p.id !== 'jellyemu-settings-page' && p.id !== 'jellyemu-saves-page') {
           if (!p.classList.contains('hide')) {
             p.classList.add('hide');
             jellyemuHiddenElements.add(p);
@@ -89,6 +155,10 @@ export function initInjection() {
 
     // B. Save State Browser Page (#/jellyemu-saves)
     if (hash.startsWith('#/jellyemu-saves')) {
+      if (profilePage) {
+        profilePage.classList.add('hide');
+        profilePage.style.display = 'none';
+      }
       if (settingsPage) {
         settingsPage.classList.add('hide');
         settingsPage.style.display = 'none';
@@ -127,7 +197,7 @@ export function initInjection() {
 
       // Hide non-JellyEmu pages, tracking what WE hid
       document.querySelectorAll('.mainAnimatedPages > .page, .skinBody > .page').forEach(p => {
-        if (p.id !== 'jellyemu-saves-page' && p.id !== 'jellyemu-settings-page') {
+        if (p.id !== 'jellyemu-profile-page' && p.id !== 'jellyemu-saves-page' && p.id !== 'jellyemu-settings-page') {
           if (!p.classList.contains('hide')) {
             p.classList.add('hide');
             jellyemuHiddenElements.add(p);
@@ -143,6 +213,10 @@ export function initInjection() {
     }
 
     // C. Non-JellyEmu routes: Hide our custom pages and restore only what WE hid
+    if (profilePage) {
+      profilePage.classList.add('hide');
+      profilePage.style.display = 'none';
+    }
     if (settingsPage) {
       settingsPage.classList.add('hide');
       settingsPage.style.display = 'none';
@@ -213,6 +287,23 @@ export function initInjection() {
                   tags={tags}
                   providerIds={item?.ProviderIds || {}}
                 />
+              </div>
+            </HeroUIProvider>
+          );
+        }
+
+        // Mount RetroAchievements Group after .itemDetailsGroup when RetroAchievements provider ID exists
+        const raGameId = item?.ProviderIds?.RetroAchievements || item?.ProviderIds?.retroachievements || '';
+        const detailsGroup = page.querySelector('.itemDetailsGroup') as HTMLElement | null;
+        if (raGameId && detailsGroup && detailsGroup.parentElement && !page.querySelector('.je-ra-group-mounted')) {
+          const raMountPoint = document.createElement('div');
+          raMountPoint.className = 'je-ra-group-mounted je-react-mounted';
+          detailsGroup.parentElement.insertBefore(raMountPoint, detailsGroup.nextSibling);
+
+          createRoot(raMountPoint).render(
+            <HeroUIProvider>
+              <div className="dark text-foreground">
+                <GameDetailAchievements itemId={itemId} raGameId={raGameId} />
               </div>
             </HeroUIProvider>
           );

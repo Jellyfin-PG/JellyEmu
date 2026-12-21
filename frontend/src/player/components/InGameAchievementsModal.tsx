@@ -121,10 +121,11 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                   href={state.raGameUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mr-8 text-xs text-neutral-300 hover:text-white flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 shrink-0"
+                  title="Open on RetroAchievements"
+                  aria-label="Open on RetroAchievements"
+                  className="mr-8 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-300 hover:text-white transition-colors shrink-0"
                 >
-                  <span>RA Page</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
             </ModalHeader>
@@ -141,17 +142,40 @@ export const InGameAchievementsModal: React.FC<InGameAchievementsModalProps> = (
                 }}
               />
 
-              {(state.richPresence || Boolean(state.localLeaderboards?.length)) && (
-                <section className="space-y-1 text-xs text-neutral-300" aria-label="Local game activity">
+              {(state.richPresence || Boolean(state.localLeaderboards?.length) || Boolean(state.serverLeaderboards?.length)) && (
+                <section className="space-y-2 text-xs text-neutral-300" aria-label="Local game activity">
                   {state.richPresence && <p>{state.richPresence}</p>}
                   {Boolean(state.localLeaderboards?.length) && (
                     <>
-                      <p className="font-semibold">Leaderboards (local only)</p>
+                      <p className="font-semibold">Leaderboards (current session)</p>
                       {state.localLeaderboardError ? <p>Results unavailable for this session.</p> :
                         state.localLeaderboards?.filter(board => board.status).map(board => (
                           <p key={board.id}>{board.title}: {board.status === 'finished' ? board.value : board.status}</p>
                         ))}
                     </>
+                  )}
+                  {Boolean(state.serverLeaderboards?.length) && (
+                    <div className="space-y-2 pt-1">
+                      <p className="font-semibold text-amber-300">Jellyfin Server Leaderboards</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {state.serverLeaderboards?.map((board) => (
+                          <div key={board.leaderboardId} className="p-2.5 rounded-lg bg-white/[0.03] border border-white/10 space-y-1.5">
+                            <div className="font-semibold text-white truncate">{board.title}</div>
+                            <div className="space-y-1">
+                              {board.entries.slice(0, 5).map((entry) => (
+                                <div key={`${board.leaderboardId}-${entry.userId}`} className="flex items-center justify-between gap-2 text-[11px]">
+                                  <span className="text-neutral-300 truncate">
+                                    <span className="text-amber-400 font-semibold mr-1.5">#{entry.rank}</span>
+                                    {entry.username}
+                                  </span>
+                                  <span className="font-mono text-white shrink-0">{entry.formattedScore}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </section>
               )}

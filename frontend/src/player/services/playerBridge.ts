@@ -56,6 +56,7 @@ export class PlayerBridge {
       this._activeSlot = config.activeSlot;
     }
     (window as any).jeNotify = this.notify.bind(this);
+    (window as any)._jeExitPlayer = () => this.exit();
     PlayerSessionTracker.init(config);
 
     if (typeof window !== 'undefined') {

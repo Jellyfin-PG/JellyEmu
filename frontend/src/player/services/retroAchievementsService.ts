@@ -3,7 +3,32 @@ import type { AchievementDefinition, RetroKit } from '@grimmdev/retrokit';
 type StandaloneRule = { id: number; memAddr: string };
 type StandaloneActivity = { leaderboards: StandaloneRule[]; richPresence?: string };
 type NativeBoardStream = { overflow: boolean; events: { id: number; type: number; value: number }[] };
-type LocalBoard = { id: number; title: string; status?: 'running' | 'canceled' | 'finished'; value?: number };
+type LocalBoard = {
+  id: number;
+  title: string;
+  format?: string;
+  lowerIsBetter?: boolean;
+  status?: 'running' | 'canceled' | 'finished';
+  value?: number;
+};
+
+export interface ServerLeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  score: number;
+  formattedScore: string;
+  core?: string;
+  updatedAt?: string;
+}
+
+export interface ServerLeaderboard {
+  leaderboardId: number;
+  title: string;
+  format: string;
+  lowerIsBetter: boolean;
+  entries: ServerLeaderboardEntry[];
+}
 
 type StandaloneAchievementCore = RetroKit & {
   identifyAchievementMedia?(): Promise<string | null>;
@@ -50,6 +75,7 @@ export interface PlayerAchievementsState {
   hardcoreUnavailable?: boolean;
   localLeaderboards?: LocalBoard[];
   localLeaderboardError?: boolean;
+  serverLeaderboards?: ServerLeaderboard[];
   richPresence?: string;
 }
 
@@ -629,8 +655,10 @@ type StandaloneAwardScope = {
   itemId: string;
   userId: string;
   username: string;
+  core?: string;
   getUrl: (path: string) => string;
   getAuthHeaders: () => Record<string, string>;
+  notify?: (n: any) => void;
 };
 
 export class RetroAchievementsService {
@@ -710,6 +738,8 @@ export class RetroAchievementsService {
       return this.activeState;
     }
 
+    void this.refreshServerLeaderboards(params.itemId, params.getUrl, params.getAuthHeaders);
+
     try {
       const resp = await fetch(
         params.getUrl(`/jellyemu/retroachievements/list/${params.itemId}/${params.userId}${mediaHash ? `?mediaHash=${encodeURIComponent(mediaHash)}` : ''}`),
@@ -724,7 +754,7 @@ export class RetroAchievementsService {
         // If on a Libretro core and logged in, also fetch MemAddr via dorequest.php?r=patch
         const patchToken = params.connectToken || params.token;
         let activity: StandaloneActivity | undefined;
-        const boardTitles = new Map<number, string>();
+        const boardMeta = new Map<number, { title: string; format: string; lowerIsBetter: boolean }>();
         if ((params.isLibretroCore || verifiedNative) && data.gameId && params.username && patchToken) {
           try {
             const patchUrl = params.getUrl(
@@ -747,13 +777,17 @@ export class RetroAchievementsService {
                     const id = board?.ID;
                     const memAddr = board?.Mem;
                     if (!Number.isSafeInteger(id) || id <= 0 || id > 0xffffffff ||
-                        board.Hidden === true || board.Hidden === 1 || boardTitles.has(id) ||
+                        board.Hidden === true || board.Hidden === 1 || boardMeta.has(id) ||
                         typeof memAddr !== 'string' || !memAddr.length ||
                         memAddr.length > 32768 || !/^[\x20-\x7e]+$/.test(memAddr)) continue;
                     size += memAddr.length + 16;
                     if (leaderboards.length >= 256 || size > sizeLimit) break;
                     leaderboards.push({ id, memAddr });
-                    boardTitles.set(id, typeof board.Title === 'string' ? board.Title.slice(0, 160) : `Leaderboard ${id}`);
+                    boardMeta.set(id, {
+                      title: typeof board.Title === 'string' ? board.Title.slice(0, 160) : `Leaderboard ${id}`,
+                      format: typeof board.Format === 'string' ? board.Format : 'VALUE',
+                      lowerIsBetter: Boolean(board.LowerIsBetter),
+                    });
                   }
                 }
                 const script = patchData?.RichPresencePatch;
@@ -832,8 +866,16 @@ export class RetroAchievementsService {
             }
             const enabledActivity = armed === true ? activity : undefined;
             this.activeState.liveUnlocks = armed === true && rules.length > 0;
-            if (enabledActivity) this.activeState.localLeaderboards = enabledActivity.leaderboards.map(({id}) =>
-              ({ id, title: boardTitles.get(id) ?? `Leaderboard ${id}` }));
+            if (enabledActivity) this.activeState.localLeaderboards = enabledActivity.leaderboards.map(({ id }) => {
+              const meta = boardMeta.get(id);
+              return {
+                id,
+                title: meta?.title ?? `Leaderboard ${id}`,
+                format: meta?.format ?? 'VALUE',
+                lowerIsBetter: meta?.lowerIsBetter ?? false,
+              };
+            });
+            void this.refreshServerLeaderboards(params.itemId, params.getUrl, params.getAuthHeaders);
             this.startStandaloneLoop(standalone, mediaHash, generation, {
               ...params, itemId: params.itemId, userId: params.userId, username: params.username,
             }, items, new Set(rules.map(({ id }) => id)), armed === true, enabledActivity);
@@ -1225,6 +1267,18 @@ export class RetroAchievementsService {
               board.status = event.type === 0 ? 'running' : event.type === 1 ? 'canceled' : 'finished';
               board.value = event.type === 2 ? event.value : undefined;
               changed = true;
+              if (event.type === 2 && params.itemId && params.userId) {
+                void this.submitServerLeaderboardScore({
+                  itemId: params.itemId,
+                  userId: params.userId,
+                  core: params.core,
+                  board,
+                  score: event.value,
+                  getUrl: params.getUrl,
+                  getAuthHeaders: params.getAuthHeaders,
+                  notify: params.notify
+                });
+              }
             }
           }
           if (changed) this.emitState();
@@ -1239,6 +1293,73 @@ export class RetroAchievementsService {
       await core.stopAchievementTracking?.();
     };
     timer = setTimeout(poll, 250);
+  }
+
+  private static async refreshServerLeaderboards(
+    itemId: string | undefined,
+    getUrl: (path: string) => string,
+    getAuthHeaders: () => Record<string, string>
+  ): Promise<void> {
+    if (!itemId) return;
+    try {
+      const resp = await fetch(getUrl(`/jellyemu/leaderboards/${encodeURIComponent(itemId)}`), {
+        headers: getAuthHeaders()
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (Array.isArray(data?.leaderboards)) {
+        this.activeState.serverLeaderboards = data.leaderboards;
+        this.emitState();
+      }
+    } catch {
+      // Ignore network errors for optional leaderboard sync
+    }
+  }
+
+  private static async submitServerLeaderboardScore(params: {
+    itemId: string;
+    userId: string;
+    core?: string;
+    board: LocalBoard;
+    score: number;
+    getUrl: (path: string) => string;
+    getAuthHeaders: () => Record<string, string>;
+    notify?: (n: any) => void;
+  }): Promise<void> {
+    try {
+      const resp = await fetch(
+        params.getUrl(`/jellyemu/leaderboards/${encodeURIComponent(params.itemId)}/${encodeURIComponent(params.userId)}`),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...params.getAuthHeaders()
+          },
+          body: JSON.stringify({
+            leaderboardId: params.board.id,
+            boardTitle: params.board.title,
+            format: params.board.format || 'VALUE',
+            lowerIsBetter: Boolean(params.board.lowerIsBetter),
+            score: params.score,
+            core: params.core || ''
+          })
+        }
+      );
+      if (resp.ok) {
+        const res = await resp.json();
+        if (res?.isNewBest) {
+          params.notify?.({
+            message: `New Server Best: ${params.board.title}`,
+            subtext: `${res.formattedScore ?? params.score} (Rank #${res.rank ?? 1})`,
+            icon: 'trophy',
+            variant: 'success'
+          });
+        }
+        await this.refreshServerLeaderboards(params.itemId, params.getUrl, params.getAuthHeaders);
+      }
+    } catch {
+      // Ignore transient submission errors
+    }
   }
 
   public static stopLoop(): void {

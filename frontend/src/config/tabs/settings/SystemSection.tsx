@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardBody, Input, Switch, Button, Tooltip } from '@heroui/react';
 import { Folder, Camera, Video, MonitorPlay, Layers, Cpu, Edit3, ListFilter, RefreshCw } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { PluginConfiguration } from '../../../types/config';
 import { jellyfinApi } from '../../../shared/apiClient';
 import { CustomSelect } from '../../../shared/CustomSelect';
@@ -148,11 +149,18 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                   size="sm"
                   variant="light"
                   isIconOnly
-                  isLoading={loadingFolders}
+                  isDisabled={loadingFolders}
                   onPress={fetchFolders}
                   aria-label="Refresh library folders"
+                  className="cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 text-slate-400" />
+                  <motion.div
+                    whileHover={{ rotate: 90 }}
+                    whileTap={{ rotate: 180, scale: 0.9 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loadingFolders ? 'animate-spin' : ''}`} />
+                  </motion.div>
                 </Button>
               </Tooltip>
             </div>
@@ -333,7 +341,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                 variant="bordered"
               />
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {['{rom_name}', '{game_name}', '{item_id}', '{user_id}', '{platform}', '{platform_short}', '{timestamp}', '{date}'].map((token) => (
+                {['{rom_name}', '{game_name}', '{item_id}', '{user_id}', '{platform_short}', '{timestamp}', '{date}'].map((token) => (
                   <button
                     key={token}
                     type="button"
@@ -359,7 +367,6 @@ export const SystemSection: React.FC<SystemSectionProps> = ({ config, onUpdate }
                       .replace(/\{game_name\}/gi, 'GoldenEye 007')
                       .replace(/\{item_id\}/gi, 'f7fd3bcf0a48953fb81eb14c4c632333')
                       .replace(/\{user_id\}/gi, '2999f82e6359450a8885d75fadc93aaa')
-                      .replace(/\{platform\}/gi, 'Nintendo 64')
                       .replace(/\{platform_short\}/gi, 'N64')
                       .replace(/\{timestamp\}/gi, '20261215-004500')
                       .replace(/\{date\}/gi, '2026-12-15');

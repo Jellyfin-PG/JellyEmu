@@ -42,10 +42,10 @@ export const ConfigApp: React.FC = () => {
             radius="lg"
             size="lg"
             classNames={{
-              base: "w-full max-w-full overflow-x-auto scrollbar-none pb-1",
-              tabList: "w-max min-w-full sm:w-full flex items-center gap-1.5 p-1.5 bg-[#141416]/90 border border-white/10 backdrop-blur-2xl rounded-2xl shadow-xl justify-between",
+              base: "w-full max-w-full pb-1",
+              tabList: "w-full flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#141416]/90 border border-white/10 backdrop-blur-2xl rounded-2xl shadow-xl justify-between",
               cursor: "bg-gradient-to-r from-primary to-primary-600 shadow-lg shadow-primary/30 rounded-xl",
-              tab: "flex-1 shrink-0 min-w-[115px] sm:min-w-[140px] h-11 px-3 text-slate-400 hover:text-white data-[selected=true]:text-white font-semibold text-sm transition-all duration-200 rounded-xl",
+              tab: "flex-1 min-w-0 sm:min-w-[120px] h-10 sm:h-11 px-2 sm:px-3 text-slate-400 hover:text-white data-[selected=true]:text-white font-semibold text-sm transition-all duration-200 rounded-xl",
               tabContent: "font-bold tracking-wide flex items-center justify-center gap-2 text-sm",
               panel: "pt-6 w-full max-w-full"
             }}
@@ -53,9 +53,9 @@ export const ConfigApp: React.FC = () => {
             <Tab
               key="statistics"
               title={
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-cyan-400 group-data-[selected=true]:text-white transition-colors" />
-                  <span>{t('config.tabs.statistics')}</span>
+                <div className="flex items-center gap-2" title={t('config.tabs.statistics')} aria-label={t('config.tabs.statistics')}>
+                  <BarChart3 className="w-4 h-4 text-cyan-400 group-data-[selected=true]:text-white transition-colors shrink-0" />
+                  <span className="hidden sm:inline">{t('config.tabs.statistics')}</span>
                 </div>
               }
             >
@@ -65,9 +65,9 @@ export const ConfigApp: React.FC = () => {
             <Tab
               key="settings"
               title={
-                <div className="flex items-center gap-2">
-                  <SettingsIcon className="w-4 h-4 text-blue-400 group-data-[selected=true]:text-white transition-colors" />
-                  <span>{t('config.tabs.settings')}</span>
+                <div className="flex items-center gap-2" title={t('config.tabs.settings')} aria-label={t('config.tabs.settings')}>
+                  <SettingsIcon className="w-4 h-4 text-blue-400 group-data-[selected=true]:text-white transition-colors shrink-0" />
+                  <span className="hidden sm:inline">{t('config.tabs.settings')}</span>
                 </div>
               }
             >
@@ -83,9 +83,9 @@ export const ConfigApp: React.FC = () => {
             <Tab
               key="marketplace"
               title={
-                <div className="flex items-center gap-2">
-                  <ShoppingBag className="w-4 h-4 text-emerald-400 group-data-[selected=true]:text-white transition-colors" />
-                  <span>{t('config.tabs.marketplace')}</span>
+                <div className="flex items-center gap-2" title={t('config.tabs.marketplace')} aria-label={t('config.tabs.marketplace')}>
+                  <ShoppingBag className="w-4 h-4 text-emerald-400 group-data-[selected=true]:text-white transition-colors shrink-0" />
+                  <span className="hidden sm:inline">{t('config.tabs.marketplace')}</span>
                 </div>
               }
             >
@@ -95,9 +95,9 @@ export const ConfigApp: React.FC = () => {
             <Tab
               key="api"
               title={
-                <div className="flex items-center gap-2">
-                  <Code className="w-4 h-4 text-amber-400 group-data-[selected=true]:text-white transition-colors" />
-                  <span>{t('config.tabs.api')}</span>
+                <div className="flex items-center gap-2" title={t('config.tabs.api')} aria-label={t('config.tabs.api')}>
+                  <Code className="w-4 h-4 text-amber-400 group-data-[selected=true]:text-white transition-colors shrink-0" />
+                  <span className="hidden sm:inline">{t('config.tabs.api')}</span>
                 </div>
               }
             >
@@ -107,9 +107,9 @@ export const ConfigApp: React.FC = () => {
             <Tab
               key="about"
               title={
-                <div className="flex items-center gap-2">
-                  <Info className="w-4 h-4 text-sky-400 group-data-[selected=true]:text-white transition-colors" />
-                  <span>{t('config.tabs.about')}</span>
+                <div className="flex items-center gap-2" title={t('config.tabs.about')} aria-label={t('config.tabs.about')}>
+                  <Info className="w-4 h-4 text-sky-400 group-data-[selected=true]:text-white transition-colors shrink-0" />
+                  <span className="hidden sm:inline">{t('config.tabs.about')}</span>
                 </div>
               }
             >

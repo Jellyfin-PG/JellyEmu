@@ -112,6 +112,31 @@ canvas.ejs_canvas,
     opacity: .6;
 }
 
+#je-loader-exit {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 16px;
+    padding: 7px 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .1);
+    border: 1px solid rgba(255, 255, 255, .18);
+    color: rgba(255, 255, 255, .9);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+#je-loader-exit:hover {
+    background: rgba(255, 255, 255, .2);
+    border-color: rgba(255, 255, 255, .35);
+    color: #fff;
+}
+
 #je-loader-log-toggle {
     display: inline-flex;
     align-items: center;

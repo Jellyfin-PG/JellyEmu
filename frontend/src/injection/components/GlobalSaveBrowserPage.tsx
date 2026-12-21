@@ -13,6 +13,7 @@ import {
   Tab
 } from '@heroui/react';
 import {
+  ArrowLeft,
   Save,
   Play,
   Trash2,
@@ -377,13 +378,22 @@ export const GlobalSaveBrowserPage: React.FC = () => {
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-8 space-y-6"
     >
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/10">
+      <div className="flex items-center justify-between gap-4 pb-5 border-b border-white/10">
         <div className="flex items-center gap-3">
+          <Button
+            isIconOnly
+            variant="flat"
+            onPress={() => window.history.back()}
+            aria-label="Back"
+            className="w-10 h-10 min-w-10 rounded-xl bg-white/10 text-white hover:bg-white/20 border border-white/15 shadow-md shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
           <motion.div
             initial={{ scale: 0.8, rotate: -10 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-            className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-md"
+            className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-md shrink-0"
           >
             <Save className="w-5 h-5" />
           </motion.div>
@@ -391,36 +401,91 @@ export const GlobalSaveBrowserPage: React.FC = () => {
             <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
               JellyEmu Save Browser
             </h1>
-            <p className="text-xs sm:text-sm text-default-400">
+            <p className="hidden sm:block text-xs sm:text-sm text-default-400">
               Manage, download, upload, and launch saves across your retro collection
             </p>
           </div>
         </div>
 
-        {/* Filters & Search */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Slot Filter (Save States only) */}
+        <Button
+          variant="flat"
+          isIconOnly
+          isDisabled={loading}
+          onPress={loadSaves}
+          title="Refresh Saves"
+          aria-label="Refresh Saves"
+          className="w-10 h-10 min-w-10 rounded-xl bg-white/10 text-white hover:bg-white/20 border border-white/15 shadow-md cursor-pointer shrink-0"
+        >
+          <motion.div
+            whileHover={{ rotate: 90 }}
+            whileTap={{ rotate: 180, scale: 0.9 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+          >
+            <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+          </motion.div>
+        </Button>
+      </div>
+
+      {/* Save Type Tabs + Per-Tab Filters */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <Tabs
+          selectedKey={activeTab}
+          onSelectionChange={(key) => {
+            setActiveTab(key as 'states' | 'sram');
+            setSelectedPlatform('');
+          }}
+          variant="solid"
+          classNames={{
+            tabList: 'bg-black/60 p-1 rounded-xl border border-white/10 w-full sm:w-auto',
+            cursor: 'bg-white/15 border border-white/20 rounded-lg shadow-sm',
+            tab: 'h-8 px-4 text-xs font-medium text-neutral-400 hover:text-neutral-200 data-[selected=true]:text-white transition-colors',
+            tabContent: 'text-neutral-400 group-data-[selected=true]:text-white font-semibold'
+          }}
+        >
+          <Tab key="states" title={`Save States (${saves.length})`} />
+          <Tab key="sram" title={`SRAM Saves (${srams.length})`} />
+        </Tabs>
+
+        {/* Active Tab Filters & Actions */}
+        <div className="flex flex-wrap items-center gap-2.5">
           {activeTab === 'states' && (
-            <div className="w-36">
-              <CustomSelect
-                value={selectedSlot}
-                onChange={val => setSelectedSlot(val)}
-                options={[
-                  { value: '', label: 'All Slots' },
-                  { value: '1', label: 'Slot 1' },
-                  { value: '2', label: 'Slot 2' },
-                  { value: '3', label: 'Slot 3' },
-                  { value: '4', label: 'Slot 4' },
-                  { value: '5', label: 'Slot 5' }
-                ]}
-                size="sm"
-              />
+            <div
+              className="inline-flex items-center rounded-xl bg-black/60 border border-white/10 p-1 shrink-0"
+              role="group"
+              aria-label="Filter by save slot"
+            >
+              <span className="px-2.5 text-[11px] font-semibold text-neutral-400 select-none">
+                Slot
+              </span>
+              {[
+                { value: '', label: 'All' },
+                { value: '1', label: '1' },
+                { value: '2', label: '2' },
+                { value: '3', label: '3' },
+                { value: '4', label: '4' },
+                { value: '5', label: '5' }
+              ].map((opt) => {
+                const isSelected = selectedSlot === opt.value;
+                return (
+                  <button
+                    key={opt.value || 'all'}
+                    type="button"
+                    onClick={() => setSelectedSlot(opt.value)}
+                    className={`min-w-[30px] h-7 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                      isSelected
+                        ? 'bg-white text-black shadow-sm'
+                        : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Platform Filter */}
           {platforms.length > 0 && (
-            <div className="w-44">
+            <div className="w-40 shrink-0">
               <CustomSelect
                 value={selectedPlatform}
                 onChange={val => setSelectedPlatform(val)}
@@ -433,7 +498,6 @@ export const GlobalSaveBrowserPage: React.FC = () => {
             </div>
           )}
 
-          {/* Search Box */}
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -441,7 +505,7 @@ export const GlobalSaveBrowserPage: React.FC = () => {
               placeholder="Search games..."
               value={filterQuery}
               onChange={e => setFilterQuery(e.target.value)}
-              className="pl-8 pr-3 py-2 rounded-xl bg-[#16161a] border border-white/15 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white/25 w-44 sm:w-56 transition-colors"
+              className="pl-8 pr-3 h-9 rounded-xl bg-[#16161a] border border-white/15 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white/25 w-44 sm:w-56 transition-colors"
             />
           </div>
 
@@ -451,44 +515,13 @@ export const GlobalSaveBrowserPage: React.FC = () => {
               variant="solid"
               onPress={openUploadNewSramModal}
               startContent={<Upload className="w-3.5 h-3.5" />}
-              className="h-8 px-3 text-xs font-semibold bg-white text-black hover:bg-neutral-200 cursor-pointer shrink-0"
+              className="h-9 px-3.5 rounded-xl text-xs font-semibold bg-white text-black hover:bg-neutral-200 cursor-pointer shrink-0"
             >
               Upload SRAM
             </Button>
           )}
-
-          <Button
-            size="sm"
-            variant="light"
-            isIconOnly
-            onPress={loadSaves}
-            isLoading={loading}
-            title="Refresh Saves"
-            className="text-neutral-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </Button>
         </div>
       </div>
-
-      {/* Save Type Tabs */}
-      <Tabs
-        selectedKey={activeTab}
-        onSelectionChange={(key) => {
-          setActiveTab(key as 'states' | 'sram');
-          setSelectedPlatform('');
-        }}
-        variant="solid"
-        classNames={{
-          tabList: 'bg-black/60 p-1 rounded-xl border border-white/10 w-full sm:w-auto',
-          cursor: 'bg-white/15 border border-white/20 rounded-lg shadow-sm',
-          tab: 'h-8 px-4 text-xs font-medium text-neutral-400 hover:text-neutral-200 data-[selected=true]:text-white transition-colors',
-          tabContent: 'text-neutral-400 group-data-[selected=true]:text-white font-semibold'
-        }}
-      >
-        <Tab key="states" title={`Save States (${saves.length})`} />
-        <Tab key="sram" title={`SRAM Saves (${srams.length})`} />
-      </Tabs>
 
       <input
         ref={replaceSramInputRef}

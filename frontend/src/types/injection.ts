@@ -80,6 +80,8 @@ export interface GlobalUserPreferences {
   haptics?: string;
   virtualGamepad?: string;
   virtualGamepadLefty?: string;
+  avatarPreset?: string;
+  avatarBorder?: string;
 }
 
 export interface SystemUserPreferences {
@@ -110,6 +112,91 @@ export interface RetroAchievementsProgress {
   progressPercent?: number;
   raGameUrl?: string;
   gameTitle?: string;
+}
+
+export interface RetroAchievementItem {
+  id: number;
+  title: string;
+  description: string;
+  points: number;
+  badgeName?: string | null;
+  badgeUrl?: string | null;
+  unlocked: boolean;
+  unlockedHardcore?: boolean;
+  dateEarned?: string | null;
+  dateEarnedHardcore?: string | null;
+  displayOrder?: number;
+  type?: string | null;
+}
+
+export interface RetroAchievementsListResponse {
+  hasAchievements: boolean;
+  requiresAuth?: boolean;
+  gameId?: string | null;
+  gameName?: string;
+  raGameUrl?: string;
+  numUnlocked: number;
+  numTotal: number;
+  progressPercent: number;
+  achievements: RetroAchievementItem[];
+  error?: string;
+}
+
+export interface GameLeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  score: number;
+  formattedScore: string;
+  core?: string;
+  updatedAt?: string;
+}
+
+export interface GameLeaderboard {
+  leaderboardId: number;
+  title: string;
+  format: string;
+  lowerIsBetter: boolean;
+  entries: GameLeaderboardEntry[];
+}
+
+export interface RetroAchievementsAwardItem {
+  awardType: string;
+  isMastery: boolean;
+  title: string;
+  consoleName: string;
+  awardedAt?: string | null;
+  imageUrl?: string | null;
+}
+
+export interface RetroAchievementsRecentItem {
+  id: number;
+  title: string;
+  description: string;
+  points: number;
+  gameTitle: string;
+  dateAwarded?: string | null;
+  hardcoreAchieved?: boolean;
+  badgeUrl?: string | null;
+}
+
+export interface RetroAchievementsProfileResponse {
+  connected: boolean;
+  username?: string;
+  profileUrl?: string;
+  userPicUrl?: string | null;
+  motto?: string;
+  memberSince?: string | null;
+  totalPoints?: number;
+  totalSoftcorePoints?: number;
+  totalTruePoints?: number;
+  rank?: number;
+  totalRanked?: number;
+  masteryCount?: number;
+  completedCount?: number;
+  totalAwards?: number;
+  awards?: RetroAchievementsAwardItem[];
+  recentAchievements?: RetroAchievementsRecentItem[];
 }
 
 export interface GameGuideData {

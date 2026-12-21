@@ -178,8 +178,8 @@ namespace JellyEmu.Controllers
 
         public static readonly List<SelectOption> AvailableMute = new()
         {
-            new("0", "Sound Enabled (Default)"),
-            new("1", "Muted on Launch")
+            new("0", "Enabled"),
+            new("1", "Muted")
         };
 
         public static readonly List<SelectOption> AvailableFps = new()
@@ -191,26 +191,26 @@ namespace JellyEmu.Controllers
 
         public static readonly List<SelectOption> AvailableAutosave = new()
         {
-            new("0", "Disabled (Manual SRAM Sync Only)"),
-            new("1", "Enabled (Auto-Sync SRAM)")
+            new("0", "Disabled"),
+            new("1", "Enabled")
         };
 
         public static readonly List<SelectOption> AvailableHaptics = new()
         {
-            new("1", "Enabled (Vibration Feedback)"),
+            new("1", "Enabled"),
             new("0", "Disabled")
         };
 
         public static readonly List<SelectOption> AvailableVirtualGamepad = new()
         {
-            new("0", "Disabled by Default"),
-            new("1", "Enabled by Default")
+            new("0", "Disabled"),
+            new("1", "Enabled")
         };
 
         public static readonly List<SelectOption> AvailableVirtualGamepadLefty = new()
         {
-            new("0", "Right-Handed (Standard)"),
-            new("1", "Left-Handed (Lefty Mode)")
+            new("0", "Right-Handed"),
+            new("1", "Left-Handed")
         };
 
         /// <summary>
