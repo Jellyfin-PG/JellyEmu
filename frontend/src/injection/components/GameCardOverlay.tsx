@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Gamepad2, Star, AlertTriangle, Globe, Trophy } from 'lucide-react';
 import { injectionService } from '../services/injectionService';
 import { CardMeta } from '../../types/injection';
@@ -38,7 +38,27 @@ export const GameCardOverlay: React.FC<GameCardOverlayProps> = ({
 
   const rating = meta?.communityRating;
   const pids = meta?.providerIds || {};
-  const hasRetroAchievements = Boolean(pids.RetroAchievements || pids.retroachievements);
+  const raGameId = String(pids.RetroAchievements || pids.retroachievements || '').trim();
+  const hasRetroAchievements = Boolean(raGameId);
+  const [raCounts, setRaCounts] = useState<{ numUnlocked: number; numTotal: number } | null>(null);
+
+  useEffect(() => {
+    if (!raGameId) {
+      setRaCounts(null);
+      return;
+    }
+    const uid = injectionService.getCurrentUserId();
+    if (!uid) return;
+    let cancelled = false;
+    injectionService.getRetroAchievementsUserProgress(uid).then((prog) => {
+      if (!cancelled && prog.connected && prog.games[raGameId]?.numTotal > 0) {
+        setRaCounts(prog.games[raGameId]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [raGameId]);
   const hasRating = typeof rating === 'number' && rating > 0 && (pids.IGDB || pids.Romm || pids.RAWG || pids.ScreenScraper || pids.screenscraper);
   const ratingSource = pids.IGDB ? 'IGDB' : pids.Romm ? 'RoMM' : pids.RAWG ? 'RAWG' : pids.ScreenScraper ? 'ScreenScraper' : 'Rating';
 
@@ -54,11 +74,12 @@ export const GameCardOverlay: React.FC<GameCardOverlayProps> = ({
       {hasRetroAchievements && (
         <div className="absolute top-1.5 left-1.5 pointer-events-none">
           <span
-            title="RetroAchievements Supported"
-            aria-label="RetroAchievements Supported"
-            className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#111111] border border-amber-400 text-amber-400 shadow"
+            title={raCounts ? `RetroAchievements: ${raCounts.numUnlocked}/${raCounts.numTotal}` : 'RetroAchievements Supported'}
+            aria-label={raCounts ? `RetroAchievements: ${raCounts.numUnlocked}/${raCounts.numTotal}` : 'RetroAchievements Supported'}
+            className="inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded bg-[#111111] border border-amber-400 text-amber-400 text-[9px] font-bold leading-none shadow"
           >
             <Trophy className="w-2.5 h-2.5" />
+            {raCounts && <span>{raCounts.numUnlocked}/{raCounts.numTotal}</span>}
           </span>
         </div>
       )}

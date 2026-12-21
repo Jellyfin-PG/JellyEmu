@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, CardBody, Chip, Input, Textarea } from '@heroui/react';
+import { Button, Card, CardBody, Chip, Input, Textarea, Tooltip } from '@heroui/react';
 import { Check, Copy, KeyRound, MonitorPlay, RefreshCw, Terminal } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { PluginConfiguration } from '../../../types/config';
 import { jellyfinApi } from '../../../shared/apiClient';
 
@@ -118,15 +119,25 @@ export const StreamuSection: React.FC<StreamuSectionProps> = ({ config, onUpdate
                     ? `${hosts.length} Online`
                     : 'Waiting for Sidecar'}
               </Chip>
-              <Button
-                size="sm"
-                variant="flat"
-                isLoading={loadingHosts}
-                onPress={loadHosts}
-                startContent={!loadingHosts ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
-              >
-                Refresh
-              </Button>
+              <Tooltip content="Refresh Hosts">
+                <Button
+                  isIconOnly
+                  variant="flat"
+                  color="primary"
+                  isDisabled={loadingHosts}
+                  onPress={loadHosts}
+                  aria-label="Refresh Hosts"
+                  className="w-8 h-8 min-w-8 rounded-xl cursor-pointer"
+                >
+                  <motion.div
+                    whileHover={{ rotate: 90 }}
+                    whileTap={{ rotate: 180, scale: 0.9 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                  >
+                    <RefreshCw className={`w-4 h-4 ${loadingHosts ? 'animate-spin' : ''}`} />
+                  </motion.div>
+                </Button>
+              </Tooltip>
             </div>
           </div>
 

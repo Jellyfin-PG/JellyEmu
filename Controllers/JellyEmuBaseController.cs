@@ -691,7 +691,6 @@ namespace JellyEmu.Controllers
                 .Replace("{game_name}", gameName, StringComparison.OrdinalIgnoreCase)
                 .Replace("{item_id}", itemId, StringComparison.OrdinalIgnoreCase)
                 .Replace("{user_id}", userId, StringComparison.OrdinalIgnoreCase)
-                .Replace("{platform}", platform, StringComparison.OrdinalIgnoreCase)
                 .Replace("{platform_short}", platformShort, StringComparison.OrdinalIgnoreCase)
                 .Replace("{timestamp}", nowUtc.ToString("yyyyMMdd-HHmmss"), StringComparison.OrdinalIgnoreCase)
                 .Replace("{date}", nowUtc.ToString("yyyy-MM-dd"), StringComparison.OrdinalIgnoreCase);

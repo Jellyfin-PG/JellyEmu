@@ -31,6 +31,29 @@ namespace JellyEmu.Controllers
             : base(libraryManager, appPaths, logger, ejsManager, sessionService, httpClientFactory) { }
 
         /// <summary>
+        /// Returns the public map of JellyEmu avatar presets and frames for all customized users.
+        /// Allows Jellyfin Web to render custom avatars/frames for all users (login screen, dashboard, activity).
+        /// Path: GET /jellyemu/avatars
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet("/jellyemu/avatars")]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAllAvatarAppearances()
+        {
+            const string cacheKey = "jellyemu:avatars:all";
+            if (CacheService.TryGetValue<object>(cacheKey, out var cached) && cached != null)
+            {
+                return Ok(cached);
+            }
+
+            var avatars = await PreferenceService.GetAllAvatarAppearancesAsync();
+            var result = new { avatars };
+            CacheService.Set(cacheKey, (object)result, slidingExpiration: TimeSpan.FromMinutes(15));
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Returns effective runtime preferences hierarchically merged (Defaults -> Global -> System).
         /// Path: GET /jellyemu/prefs/{userId}/effective?platform={platform}
         /// </summary>
@@ -200,6 +223,10 @@ namespace JellyEmu.Controllers
                 CacheService.EvictByPrefix(JellyEmuCacheKeys.EffectivePrefsUserPrefix(userId));
                 CacheService.EvictByPrefix(JellyEmuCacheKeys.ScopedPrefsUserPrefix(userId));
                 CacheService.Evict(JellyEmuCacheKeys.PrefsSummary(userId));
+                if (targetScope == "global")
+                {
+                    CacheService.Evict("jellyemu:avatars:all");
+                }
 
                 var updated = await PreferenceService.GetScopedPreferencesAsync(userId, targetScope, finalTargetId);
                 return Ok(new

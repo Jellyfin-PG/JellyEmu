@@ -200,15 +200,28 @@ function applyGameCardTreatment(card: HTMLElement) {
 
           // Top-left RetroAchievements icon badge (when RetroAchievements provider ID is present)
           const pids = meta?.providerIds || {};
-          if (pids.RetroAchievements || pids.retroachievements) {
+          const raGameId = String(pids.RetroAchievements || pids.retroachievements || '').trim();
+          if (raGameId) {
             const raBadge = document.createElement('div');
             raBadge.className = 'jellyemu-card-ra-badge';
             raBadge.title = 'RetroAchievements Supported';
             raBadge.style.cssText = 'position:absolute;top:4px;left:4px;z-index:2;pointer-events:none;' +
-              'display:inline-flex;align-items:center;justify-content:center;' +
-              'background:#111111;border:1px solid #fbbf24;border-radius:3px;padding:2px 4px;color:#fbbf24;opacity:1;';
+              'display:inline-flex;align-items:center;justify-content:center;gap:3px;' +
+              'background:#111111;border:1px solid #fbbf24;border-radius:3px;padding:2px 4px;color:#fbbf24;opacity:1;' +
+              'font-size:9px;font-weight:700;line-height:1;';
             raBadge.innerHTML = '<span class="material-icons" aria-hidden="true" style="font-size:11px;line-height:1;">emoji_events</span>';
             imgCtr.appendChild(raBadge);
+
+            const uid = injectionService.getCurrentUserId();
+            if (uid) {
+              injectionService.getRetroAchievementsUserProgress(uid).then((prog) => {
+                const entry = prog.connected ? prog.games[raGameId] : undefined;
+                if (entry && entry.numTotal > 0 && raBadge.isConnected) {
+                  raBadge.title = `RetroAchievements: ${entry.numUnlocked}/${entry.numTotal}`;
+                  raBadge.innerHTML = `<span class="material-icons" aria-hidden="true" style="font-size:11px;line-height:1;">emoji_events</span><span>${entry.numUnlocked}/${entry.numTotal}</span>`;
+                }
+              });
+            }
           }
 
           // Top-right community rating badge
@@ -510,6 +523,24 @@ export const domObserver = {
         window.location.hash = '#/jellyemu-saves' + (userId ? '?userId=' + userId : '');
       });
 
+      // Profile Entry (above JellyEmu Settings)
+      const profileEntry = document.createElement('a');
+      profileEntry.className = 'emby-button jellyemu-prefs-entry listItem-border';
+      profileEntry.href = '#/jellyemu-profile' + (userId ? '?userId=' + userId : '');
+      profileEntry.style.cssText = 'display:block; margin:0; padding:0; cursor:pointer;';
+      profileEntry.innerHTML = `
+        <div class="listItem">
+          <span class="material-icons listItemIcon listItemIcon-transparent person" aria-hidden="true"></span>
+          <div class="listItemBody">
+            <div class="listItemBodyText">JellyEmu Profile</div>
+          </div>
+        </div>
+      `;
+      profileEntry.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.location.hash = '#/jellyemu-profile' + (userId ? '?userId=' + userId : '');
+      });
+
       // Settings Entry
       const settingsEntry = document.createElement('a');
       settingsEntry.className = 'emby-button jellyemu-prefs-entry listItem-border';
@@ -528,6 +559,7 @@ export const domObserver = {
         window.location.hash = '#/jellyemu-settings';
       });
 
+      targetSection.appendChild(profileEntry);
       targetSection.appendChild(settingsEntry);
       targetSection.appendChild(savesEntry);
     };

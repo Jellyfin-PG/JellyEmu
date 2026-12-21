@@ -247,6 +247,239 @@ namespace JellyEmu.Controllers
         }
 
         /// <summary>
+        /// Returns batch RetroAchievements completion progress (gameId -> unlocked/total) for a user's library cards.
+        /// Path: GET /jellyemu/retroachievements/user-progress/{userId}
+        /// </summary>
+        [HttpGet("/jellyemu/retroachievements/user-progress/{userId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetUserCompletionProgress(string userId)
+        {
+            if (!VerifyUser(userId)) return Forbid();
+
+            var (raUsername, raApiKey, _) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(raUsername) || string.IsNullOrEmpty(raApiKey))
+            {
+                return Ok(new { connected = false, games = new Dictionary<string, object>() });
+            }
+
+            var cacheKey = $"ra:userprogress:{userId}:{raUsername.ToLowerInvariant()}";
+            if (CacheService.TryGetValue<object>(cacheKey, out var cached) && cached != null)
+            {
+                return Ok(cached);
+            }
+
+            var games = new Dictionary<string, object>(StringComparer.Ordinal);
+            try
+            {
+                var url = $"https://retroachievements.org/API/API_GetUserCompletionProgress.php?z={Uri.EscapeDataString(raUsername)}&y={Uri.EscapeDataString(raApiKey)}&u={Uri.EscapeDataString(raUsername)}&c=500";
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                using var response = await client.GetAsync(url, HttpContext.RequestAborted).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    var content = await response.Content.ReadAsStringAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                    using var doc = JsonDocument.Parse(content);
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                        doc.RootElement.TryGetProperty("Results", out var resultsEl) &&
+                        resultsEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var entry in resultsEl.EnumerateArray())
+                        {
+                            var gameId = entry.TryGetProperty("GameID", out var gidEl) ? gidEl.ToString() : null;
+                            if (string.IsNullOrWhiteSpace(gameId)) continue;
+                            var awarded = entry.TryGetProperty("NumAwarded", out var naEl) && naEl.TryGetInt32(out var na) ? na : 0;
+                            var hardcore = entry.TryGetProperty("NumAwardedHardcore", out var nahEl) && nahEl.TryGetInt32(out var nah) ? nah : 0;
+                            var maxPossible = entry.TryGetProperty("MaxPossible", out var mpEl) && mpEl.TryGetInt32(out var mp) ? mp : 0;
+                            var numUnlocked = Math.Max(awarded, hardcore);
+                            if (maxPossible > 0)
+                            {
+                                games[gameId] = new { numUnlocked, numTotal = maxPossible };
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug(ex, "[JellyEmu] RA: Failed to fetch batch user completion progress for {UserId}", userId);
+            }
+
+            var payload = new { connected = true, games };
+            CacheService.Set(cacheKey, payload, absoluteExpirationRelativeToNow: TimeSpan.FromMinutes(2));
+            return Ok(payload);
+        }
+
+        /// <summary>
+        /// Returns the connected user's RetroAchievements profile summary (points, rank, awards, recent unlocks).
+        /// Path: GET /jellyemu/retroachievements/profile/{userId}
+        /// </summary>
+        [HttpGet("/jellyemu/retroachievements/profile/{userId}")]
+        [Produces(MediaTypeNames.Application.Json)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetUserProfileSummary(string userId)
+        {
+            if (!VerifyUser(userId)) return Forbid();
+
+            var (raUsername, raApiKey, _) = await GetEffectiveRaCredentialsAsync(userId).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(raUsername) || string.IsNullOrEmpty(raApiKey))
+            {
+                return Ok(new { connected = false });
+            }
+
+            var cacheKey = $"ra:profile:{userId}:{raUsername.ToLowerInvariant()}";
+            if (CacheService.TryGetValue<object>(cacheKey, out var cached) && cached != null)
+            {
+                return Ok(cached);
+            }
+
+            try
+            {
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+
+                var summaryUrl = $"https://retroachievements.org/API/API_GetUserSummary.php?z={Uri.EscapeDataString(raUsername)}&y={Uri.EscapeDataString(raApiKey)}&u={Uri.EscapeDataString(raUsername)}&g=6&a=8";
+                var awardsUrl = $"https://retroachievements.org/API/API_GetUserAwards.php?z={Uri.EscapeDataString(raUsername)}&y={Uri.EscapeDataString(raApiKey)}&u={Uri.EscapeDataString(raUsername)}";
+
+                var summaryTask = client.GetAsync(summaryUrl, HttpContext.RequestAborted);
+                var awardsTask = client.GetAsync(awardsUrl, HttpContext.RequestAborted);
+                await Task.WhenAll(summaryTask, awardsTask).ConfigureAwait(false);
+
+                using var summaryResp = summaryTask.Result;
+                using var awardsResp = awardsTask.Result;
+
+                if (!summaryResp.IsSuccessStatusCode)
+                {
+                    return Ok(new
+                    {
+                        connected = true,
+                        username = raUsername,
+                        profileUrl = $"https://retroachievements.org/user/{Uri.EscapeDataString(raUsername)}",
+                        totalPoints = 0,
+                        totalSoftcorePoints = 0,
+                        totalTruePoints = 0,
+                        awards = Array.Empty<object>(),
+                        recentAchievements = Array.Empty<object>()
+                    });
+                }
+
+                var summaryJson = await summaryResp.Content.ReadAsStringAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                using var sDoc = JsonDocument.Parse(summaryJson);
+                var sRoot = sDoc.RootElement;
+
+                static int ReadInt(JsonElement el, string prop) =>
+                    el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i)
+                        ? i
+                        : (el.TryGetProperty(prop, out v) && v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), out var si) ? si : 0);
+
+                static string? ReadStr(JsonElement el, string prop) =>
+                    el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+                var totalPoints = ReadInt(sRoot, "TotalPoints");
+                var totalSoftcorePoints = ReadInt(sRoot, "TotalSoftcorePoints");
+                var totalTruePoints = ReadInt(sRoot, "TotalTruePoints");
+                var rank = ReadInt(sRoot, "Rank");
+                var totalRanked = ReadInt(sRoot, "TotalRanked");
+                var motto = ReadStr(sRoot, "Motto") ?? string.Empty;
+                var memberSince = ReadStr(sRoot, "MemberSince");
+                var userPic = ReadStr(sRoot, "UserPic");
+                var userPicUrl = !string.IsNullOrEmpty(userPic)
+                    ? (userPic.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? userPic : $"https://retroachievements.org{userPic}")
+                    : null;
+
+                var recentAchievements = new List<object>();
+                if (sRoot.TryGetProperty("RecentAchievements", out var recentEl) && recentEl.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var gameProp in recentEl.EnumerateObject())
+                    {
+                        if (gameProp.Value.ValueKind != JsonValueKind.Object) continue;
+                        foreach (var achProp in gameProp.Value.EnumerateObject())
+                        {
+                            var a = achProp.Value;
+                            var badgeName = ReadStr(a, "BadgeName");
+                            recentAchievements.Add(new
+                            {
+                                id = ReadInt(a, "ID"),
+                                title = ReadStr(a, "Title") ?? "Achievement",
+                                description = ReadStr(a, "Description") ?? string.Empty,
+                                points = ReadInt(a, "Points"),
+                                gameTitle = ReadStr(a, "GameTitle") ?? string.Empty,
+                                dateAwarded = ReadStr(a, "DateAwarded"),
+                                hardcoreAchieved = ReadInt(a, "HardcoreAchieved") == 1,
+                                badgeUrl = !string.IsNullOrEmpty(badgeName) ? $"https://media.retroachievements.org/Badge/{badgeName}.png" : null
+                            });
+                        }
+                    }
+                }
+
+                var awards = new List<object>();
+                int masteryCount = 0;
+                int completedCount = 0;
+                if (awardsResp.IsSuccessStatusCode)
+                {
+                    var awardsJson = await awardsResp.Content.ReadAsStringAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                    using var aDoc = JsonDocument.Parse(awardsJson);
+                    if (aDoc.RootElement.ValueKind == JsonValueKind.Object &&
+                        aDoc.RootElement.TryGetProperty("VisibleUserAwards", out var visEl) &&
+                        visEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var aw in visEl.EnumerateArray())
+                        {
+                            var awardType = ReadStr(aw, "AwardType") ?? string.Empty;
+                            var awardDataExtra = ReadInt(aw, "AwardDataExtra");
+                            if (awardType.Equals("Mastery/Completion", StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (awardDataExtra == 1) masteryCount++;
+                                else completedCount++;
+                            }
+                            var imgIcon = ReadStr(aw, "ImageIcon");
+                            awards.Add(new
+                            {
+                                awardType,
+                                isMastery = awardDataExtra == 1,
+                                title = ReadStr(aw, "Title") ?? "Award",
+                                consoleName = ReadStr(aw, "ConsoleName") ?? string.Empty,
+                                awardedAt = ReadStr(aw, "AwardedAt"),
+                                imageUrl = !string.IsNullOrEmpty(imgIcon)
+                                    ? (imgIcon.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? imgIcon : $"https://media.retroachievements.org{imgIcon}")
+                                    : null
+                            });
+                        }
+                    }
+                }
+
+                var payload = new
+                {
+                    connected = true,
+                    username = raUsername,
+                    profileUrl = $"https://retroachievements.org/user/{Uri.EscapeDataString(raUsername)}",
+                    userPicUrl,
+                    motto,
+                    memberSince,
+                    totalPoints,
+                    totalSoftcorePoints,
+                    totalTruePoints,
+                    rank,
+                    totalRanked,
+                    masteryCount,
+                    completedCount,
+                    totalAwards = awards.Count,
+                    awards = awards.Take(12).ToList(),
+                    recentAchievements = recentAchievements.Take(8).ToList()
+                };
+
+                CacheService.Set(cacheKey, payload, absoluteExpirationRelativeToNow: TimeSpan.FromMinutes(2));
+                return Ok(payload);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "[JellyEmu] RA: Failed to fetch user profile summary for {UserId}", userId);
+                return Ok(new { connected = false });
+            }
+        }
+
+        /// <summary>
         /// Fetches user progress for a specific game from RetroAchievements.
         /// Path: GET /jellyemu/retroachievements/progress/{itemId}/{userId}
         /// </summary>

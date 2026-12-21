@@ -3,6 +3,9 @@ import {
   SaveStateEntry,
   CardMeta,
   RetroAchievementsProgress,
+  RetroAchievementsListResponse,
+  RetroAchievementsProfileResponse,
+  GameLeaderboard,
   GameGuideData,
   SystemInfo,
   SettingOptionsData,
@@ -10,6 +13,10 @@ import {
   SystemUserPreferences,
   RetroAchievementsPreferences
 } from '../../types/injection';
+
+export type RaUserProgressMap = Record<string, { numUnlocked: number; numTotal: number }>;
+
+let _raUserProgressCache: { userId: string; promise: Promise<{ connected: boolean; games: RaUserProgressMap }> } | null = null;
 
 export const injectionService = {
   getCurrentUserId: (): string | null => {
@@ -314,6 +321,28 @@ export const injectionService = {
     }
   },
 
+  getRetroAchievementsUserProgress: (userId: string): Promise<{ connected: boolean; games: RaUserProgressMap }> => {
+    if (_raUserProgressCache && _raUserProgressCache.userId === userId) {
+      return _raUserProgressCache.promise;
+    }
+    const promise = (async () => {
+      try {
+        const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/user-progress/${encodeURIComponent(userId)}`);
+        const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+        if (!res.ok) return { connected: false, games: {} };
+        const data = await res.json();
+        return {
+          connected: Boolean(data?.connected),
+          games: (data?.games && typeof data.games === 'object') ? data.games : {}
+        };
+      } catch {
+        return { connected: false, games: {} };
+      }
+    })();
+    _raUserProgressCache = { userId, promise };
+    return promise;
+  },
+
   getRetroAchievementsProgress: async (itemId: string, userId: string): Promise<RetroAchievementsProgress | null> => {
     try {
       const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/progress/${itemId}/${userId}`);
@@ -323,6 +352,40 @@ export const injectionService = {
       return await res.json();
     } catch {
       return null;
+    }
+  },
+
+  getRetroAchievementsList: async (itemId: string, userId: string): Promise<RetroAchievementsListResponse | null> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/list/${itemId}/${userId}`);
+      const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  },
+
+  getRetroAchievementsProfile: async (userId: string): Promise<RetroAchievementsProfileResponse | null> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/profile/${encodeURIComponent(userId)}`);
+      const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  },
+
+  getGameLeaderboards: async (itemId: string): Promise<GameLeaderboard[]> => {
+    try {
+      const url = jellyfinApi.getApiUrl(`jellyemu/leaderboards/${encodeURIComponent(itemId)}`);
+      const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data?.leaderboards) ? data.leaderboards : [];
+    } catch {
+      return [];
     }
   },
 

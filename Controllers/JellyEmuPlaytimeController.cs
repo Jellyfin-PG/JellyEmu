@@ -64,14 +64,14 @@ namespace JellyEmu.Controllers
                 var col = db.GetCollection<PlaytimeEntry>("Playtime");
                 foreach (var entry in col.Find(x => x.UserId == userId))
                 {
-                    totalSeconds += entry.Seconds;
                     var item = LibraryManager.GetItemById(entry.ItemId);
-                    var itemName = item?.Name ?? "Unknown Game";
+                    if (item == null || string.IsNullOrWhiteSpace(item.Name)) continue;
 
+                    totalSeconds += entry.Seconds;
                     games.Add(new
                     {
                         itemId = entry.ItemId,
-                        itemName,
+                        itemName = item.Name,
                         seconds = entry.Seconds
                     });
                 }
@@ -142,18 +142,20 @@ namespace JellyEmu.Controllers
 
                 var topGames = allEntries
                     .GroupBy(x => x.ItemId)
-                    .Select(g => new { ItemId = g.Key, Seconds = g.Sum(x => x.Seconds) })
+                    .Select(g => new
+                    {
+                        ItemId = g.Key,
+                        Seconds = g.Sum(x => x.Seconds),
+                        Item = LibraryManager.GetItemById(g.Key)
+                    })
+                    .Where(g => g.Item != null && !string.IsNullOrWhiteSpace(g.Item.Name))
                     .OrderByDescending(g => g.Seconds)
                     .Take(10)
-                    .Select(g =>
+                    .Select(g => (object)new
                     {
-                        var item = LibraryManager.GetItemById(g.ItemId);
-                        return (object)new
-                        {
-                            itemId = g.ItemId,
-                            itemName = item?.Name ?? "Unknown Game",
-                            seconds = g.Seconds
-                        };
+                        itemId = g.ItemId,
+                        itemName = g.Item!.Name,
+                        seconds = g.Seconds
                     })
                     .ToList();
 

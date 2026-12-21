@@ -40,6 +40,10 @@ namespace JellyEmu.Services
         int PreferenceCount,
         DateTime LastUpdatedUtc);
 
+    public record AvatarAppearanceDto(
+        string avatarPreset,
+        string avatarBorder);
+
     public class PreferenceEntry
     {
         public string Id { get; set; } = string.Empty;
@@ -577,6 +581,49 @@ namespace JellyEmu.Services
             }
 
             return Task.FromResult(list);
+        }
+
+        public Task<Dictionary<string, AvatarAppearanceDto>> GetAllAvatarAppearancesAsync()
+        {
+            var result = new Dictionary<string, AvatarAppearanceDto>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                lock (_dbLock)
+                {
+                    using var db = new LiteDatabase(_connectionString);
+                    var col = db.GetCollection<PreferenceEntry>("UserPreferences");
+                    var entries = col.Find(x => x.Scope == "global" && (x.Key == "avatarPreset" || x.Key == "avatarBorder")).ToList();
+
+                    foreach (var group in entries.GroupBy(e => e.UserId))
+                    {
+                        var normUid = group.Key.Replace("-", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+                        if (string.IsNullOrWhiteSpace(normUid)) continue;
+
+                        string preset = "default";
+                        string border = "none";
+                        foreach (var e in group)
+                        {
+                            var val = UnprotectEntryValue(e);
+                            if (e.Key.Equals("avatarPreset", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(val))
+                                preset = val;
+                            else if (e.Key.Equals("avatarBorder", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(val))
+                                border = val;
+                        }
+
+                        if (!string.Equals(preset, "default", StringComparison.OrdinalIgnoreCase) ||
+                            !string.Equals(border, "none", StringComparison.OrdinalIgnoreCase))
+                        {
+                            result[normUid] = new AvatarAppearanceDto(preset, border);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[JellyEmu] Failed to query avatar appearances from LiteDB");
+            }
+
+            return Task.FromResult(result);
         }
 
         private static string NormalizeScope(string? scope)

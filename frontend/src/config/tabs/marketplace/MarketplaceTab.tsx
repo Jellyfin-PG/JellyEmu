@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardBody, Button, Chip, Input, Spinner, Switch, Tooltip } from '@heroui/react';
 import { Search, Download, CheckCircle2, AlertCircle, Globe, RefreshCw, Gamepad2, Layers, BookOpen, Sparkles, Plus, Save, Check } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useMarketplace } from '../../hooks/useMarketplace';
 
 const SYSTEM_OPTIONS = [
@@ -121,11 +122,18 @@ export const MarketplaceTab: React.FC = () => {
                 size="sm"
                 variant="light"
                 isIconOnly
+                isDisabled={loadingProviders}
                 onPress={reloadProviders}
-                isLoading={loadingProviders}
                 aria-label="Refresh providers"
+                className="cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-slate-400" />
+                <motion.div
+                  whileHover={{ rotate: 90 }}
+                  whileTap={{ rotate: 180, scale: 0.9 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-slate-400 ${loadingProviders ? 'animate-spin' : ''}`} />
+                </motion.div>
               </Button>
             </Tooltip>
           </div>
@@ -133,7 +141,7 @@ export const MarketplaceTab: React.FC = () => {
           {/* Marketplace Scraper Feed URL configuration */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300">Marketplace Scraper Feed URL</label>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex items-center gap-2">
               <Input
                 size="sm"
                 placeholder="e.g. https://example.com/jellyemu-feed.json"
@@ -143,17 +151,21 @@ export const MarketplaceTab: React.FC = () => {
                 startContent={<Globe className="w-4 h-4 text-slate-400" />}
                 className="flex-1"
               />
-              <Button
-                size="sm"
-                color={feedUrlSaved ? "success" : "primary"}
-                variant={feedUrlSaved ? "flat" : "solid"}
-                startContent={feedUrlSaved ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-                isLoading={savingFeedUrl}
-                onPress={handleSaveFeedUrl}
-                className="font-semibold shrink-0 text-xs"
-              >
-                {feedUrlSaved ? 'Feed Saved' : 'Save Feed URL'}
-              </Button>
+              <Tooltip content={feedUrlSaved ? 'Feed Saved' : 'Save Feed URL'}>
+                <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }}>
+                  <Button
+                    isIconOnly
+                    color={feedUrlSaved ? 'success' : 'primary'}
+                    variant={feedUrlSaved ? 'flat' : 'shadow'}
+                    isLoading={savingFeedUrl}
+                    onPress={handleSaveFeedUrl}
+                    aria-label={feedUrlSaved ? 'Feed Saved' : 'Save Feed URL'}
+                    className="w-10 h-10 min-w-10 rounded-xl shrink-0 cursor-pointer"
+                  >
+                    {!savingFeedUrl && (feedUrlSaved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
+                  </Button>
+                </motion.div>
+              </Tooltip>
             </div>
             <p className="text-[11px] text-slate-400">
               JSON endpoint defining ROM scraper providers, search regexes, and download parsers for the Marketplace.
@@ -163,7 +175,7 @@ export const MarketplaceTab: React.FC = () => {
           {/* Add Custom Provider URL */}
           <div className="pt-2 border-t border-white/10 space-y-1.5">
             <label className="text-xs font-semibold text-slate-300">Add Custom Provider URL</label>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex items-center gap-2">
               <Input
                 size="sm"
                 placeholder="e.g. https://custom-scraper.example.com"
@@ -176,17 +188,21 @@ export const MarketplaceTab: React.FC = () => {
                 startContent={<Plus className="w-4 h-4 text-slate-400" />}
                 className="flex-1"
               />
-              <Button
-                size="sm"
-                variant="flat"
-                color="primary"
-                startContent={<Plus className="w-3.5 h-3.5" />}
-                isLoading={addingCustomProvider}
-                onPress={handleAddCustomProvider}
-                className="font-semibold shrink-0 text-xs"
-              >
-                Add Provider
-              </Button>
+              <Tooltip content="Add Provider">
+                <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }}>
+                  <Button
+                    isIconOnly
+                    variant="flat"
+                    color="primary"
+                    isLoading={addingCustomProvider}
+                    onPress={handleAddCustomProvider}
+                    aria-label="Add Provider"
+                    className="w-10 h-10 min-w-10 rounded-xl shrink-0 cursor-pointer"
+                  >
+                    {!addingCustomProvider && <Plus className="w-5 h-5" />}
+                  </Button>
+                </motion.div>
+              </Tooltip>
             </div>
             {customProviderMsg && (
               <p className="text-[11px] font-medium text-emerald-400 animate-in fade-in duration-200">
@@ -249,17 +265,21 @@ export const MarketplaceTab: React.FC = () => {
               variant="bordered"
               className="flex-1"
             />
-            <Button
-              color="primary"
-              variant="shadow"
-              size="md"
-              startContent={<Search className="w-4 h-4" />}
-              isLoading={searching}
-              onPress={() => handleSearch()}
-              className="font-semibold px-6 shadow-lg shadow-primary/25"
-            >
-              Search ROMs
-            </Button>
+            <Tooltip content="Search ROMs">
+              <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.94 }}>
+                <Button
+                  isIconOnly
+                  color="primary"
+                  variant="shadow"
+                  isLoading={searching}
+                  onPress={() => handleSearch()}
+                  aria-label="Search ROMs"
+                  className="w-10 h-10 min-w-10 rounded-xl shadow-lg shadow-primary/25 shrink-0 cursor-pointer"
+                >
+                  {!searching && <Search className="w-5 h-5" />}
+                </Button>
+              </motion.div>
+            </Tooltip>
           </div>
 
           {/* System Filter Grid */}

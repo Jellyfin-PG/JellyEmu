@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import {
   Modal,
   ModalContent,
@@ -457,14 +458,22 @@ export const InGameNetplayModal: React.FC<InGameNetplayModalProps> = ({
                     </div>
 
                     <Button
+                      isIconOnly
                       size="sm"
                       variant="flat"
-                      isLoading={loadingRooms}
+                      isDisabled={loadingRooms}
                       onPress={fetchRooms}
-                      className="h-7 px-2.5 text-xs bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 rounded-lg"
-                      startContent={<RefreshCw className="w-3 h-3" />}
+                      title="Refresh Rooms"
+                      aria-label="Refresh Rooms"
+                      className="w-8 h-8 min-w-8 bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 rounded-lg cursor-pointer"
                     >
-                      Refresh
+                      <motion.div
+                        whileHover={{ rotate: 90 }}
+                        whileTap={{ rotate: 180, scale: 0.9 }}
+                        transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${loadingRooms ? 'animate-spin' : ''}`} />
+                      </motion.div>
                     </Button>
                   </div>
 

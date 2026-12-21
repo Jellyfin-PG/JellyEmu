@@ -8,6 +8,8 @@ import {
   CardBody
 } from '@heroui/react';
 import {
+  ArrowLeft,
+  Check,
   Settings,
   Tv,
   Trophy,
@@ -71,6 +73,11 @@ export const getTabFromHash = (hash: string): string => {
 export const ClientSettingsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const triggerSaved = () => {
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
+  };
   const [verifyingRa, setVerifyingRa] = useState(false);
   const [raVerifyStatus, setRaVerifyStatus] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -229,6 +236,7 @@ export const ClientSettingsPage: React.FC = () => {
       const ok = await injectionService.saveScopedPrefs(userId, 'global', mergedToSave);
       if (ok) {
         setGlobalPrefs(mergedToSave);
+        triggerSaved();
         injectionService.toast('Global settings saved successfully!');
       } else {
         injectionService.toast('Failed to save global settings.');
@@ -247,6 +255,7 @@ export const ClientSettingsPage: React.FC = () => {
       };
       const ok = await injectionService.saveScopedPrefs(userId, 'system', payload, selectedSystem);
       if (ok) {
+        triggerSaved();
         injectionService.toast(`${selectedSystem} core preference saved successfully!`);
       } else {
         injectionService.toast(`Failed to save ${selectedSystem} core preference.`);
@@ -270,6 +279,7 @@ export const ClientSettingsPage: React.FC = () => {
         setRaPrefs(payload);
         setHasSavedRaCreds(Boolean(payload.username?.trim() && payload.token?.trim()));
         setHasRaPassword(Boolean(pw));
+        triggerSaved();
         injectionService.toast('RetroAchievements settings saved successfully!');
       } else {
         injectionService.toast('Failed to save RetroAchievements settings.');
@@ -400,11 +410,20 @@ export const ClientSettingsPage: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
         <div className="flex items-center gap-3">
+          <Button
+            isIconOnly
+            variant="flat"
+            onPress={() => window.history.back()}
+            aria-label="Back"
+            className="w-10 h-10 min-w-10 rounded-xl bg-white/10 text-white hover:bg-white/20 border border-white/15 shadow-md shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
           <motion.div
             initial={{ scale: 0.8, rotate: -10 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-            className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-md"
+            className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-md shrink-0"
           >
             <Settings className="w-5 h-5" />
           </motion.div>
@@ -412,7 +431,7 @@ export const ClientSettingsPage: React.FC = () => {
             <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
               JellyEmu Settings
             </h1>
-            <p className="text-xs sm:text-sm text-default-400">
+            <p className="hidden sm:block text-xs sm:text-sm text-default-400">
               Configure global defaults, preferred system cores, and RetroAchievements
             </p>
           </div>
@@ -563,13 +582,16 @@ export const ClientSettingsPage: React.FC = () => {
                     </motion.div>
                     <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
                       <Button
-                        variant="solid"
+                        isIconOnly
+                        color={saved ? 'success' : 'primary'}
+                        variant="shadow"
                         isLoading={saving}
-                        startContent={!saving ? <Save className="w-4 h-4 text-black" /> : null}
                         onPress={handleSaveGlobal}
-                        className="font-semibold text-xs px-5 bg-white hover:bg-neutral-200 text-black border border-white/40 shadow-lg cursor-pointer"
+                        title={saved ? 'Saved' : 'Save'}
+                        aria-label={saved ? 'Saved' : 'Save'}
+                        className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
                       >
-                        Save
+                        {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
                       </Button>
                     </motion.div>
                   </div>
@@ -653,13 +675,16 @@ export const ClientSettingsPage: React.FC = () => {
                         </motion.div>
                         <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
                           <Button
-                            variant="solid"
+                            isIconOnly
+                            color={saved ? 'success' : 'primary'}
+                            variant="shadow"
                             isLoading={saving}
-                            startContent={!saving ? <Save className="w-4 h-4 text-black" /> : null}
                             onPress={handleSaveSystem}
-                            className="font-semibold text-xs px-5 bg-white hover:bg-neutral-200 text-black border border-white/40 shadow-lg cursor-pointer"
+                            title={saved ? 'Saved' : 'Save'}
+                            aria-label={saved ? 'Saved' : 'Save'}
+                            className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
                           >
-                            Save
+                            {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
                           </Button>
                         </motion.div>
                       </div>
@@ -830,13 +855,16 @@ export const ClientSettingsPage: React.FC = () => {
                       </motion.div>
                       <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
                         <Button
-                          variant="solid"
+                          isIconOnly
+                          color={saved ? 'success' : 'primary'}
+                          variant="shadow"
                           isLoading={saving}
-                          startContent={!saving ? <Save className="w-4 h-4 text-black" /> : null}
                           onPress={handleSaveRa}
-                          className="font-semibold text-xs px-5 bg-white hover:bg-neutral-200 text-black border border-white/40 shadow-lg cursor-pointer"
+                          title={saved ? 'Saved' : 'Save'}
+                          aria-label={saved ? 'Saved' : 'Save'}
+                          className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
                         >
-                          Save
+                          {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
                         </Button>
                       </motion.div>
                     </div>

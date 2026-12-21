@@ -91,7 +91,22 @@
         <div id="je-loader-title">{{ game_name }}</div>
         <div id="je-loader-system">{{ platform_tag }}</div>
         <div id="je-loader-status">Loading…</div>
+        <button id="je-loader-exit" type="button" onclick="window._jeExitLoader()">Exit</button>
         <script>
+            window._jeExitLoader = function() {
+                if (typeof window._jeExitPlayer === 'function') {
+                    window._jeExitPlayer();
+                    return;
+                }
+                if (window.opener) {
+                    window.close();
+                } else if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.parent.postMessage('close-jellyemu', '*');
+                    window.location.href = '{{ base_url }}/';
+                }
+            };
             (function() {
                 var fmt = "{{ media_format }}";
                 var el = document.getElementById('je-loader-status');

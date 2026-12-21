@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Card, CardBody, Input, Button, Chip, Accordion, AccordionItem } from '@heroui/react';
+import { Card, CardBody, Input, Button, Chip, Accordion, AccordionItem, Tooltip } from '@heroui/react';
 import { FolderGit2, RefreshCw, CheckCircle2, XCircle, HardDrive, Search } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { PluginConfiguration } from '../../../types/config';
 import { useBiosManager } from '../../hooks/useBiosManager';
 
@@ -46,17 +47,25 @@ export const BiosSection: React.FC<BiosSectionProps> = ({ config, onUpdate }) =>
               <FolderGit2 className="w-4 h-4 text-primary" />
               BIOS Directory & System Firmware
             </h4>
-            <Button
-              size="sm"
-              variant="flat"
-              color="primary"
-              startContent={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
-              isLoading={loading}
-              onPress={rescan}
-              className="font-semibold text-xs"
-            >
-              Rescan Directory
-            </Button>
+            <Tooltip content="Rescan Directory">
+              <Button
+                isIconOnly
+                variant="flat"
+                color="primary"
+                isDisabled={loading}
+                onPress={rescan}
+                aria-label="Rescan Directory"
+                className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
+              >
+                <motion.div
+                  whileHover={{ rotate: 90 }}
+                  whileTap={{ rotate: 180, scale: 0.9 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                >
+                  <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+                </motion.div>
+              </Button>
+            </Tooltip>
           </div>
 
           <div className="space-y-1.5">

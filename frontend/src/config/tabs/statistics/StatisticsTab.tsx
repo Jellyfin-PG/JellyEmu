@@ -64,9 +64,14 @@ export const StatisticsTab: React.FC = () => {
 
   const topPlatform = libraryStats.platforms?.[0]?.platform || 'None';
   const topUser = playtimeStats.users?.[0]?.username || 'No sessions yet';
-  const topGamesList = (playtimeStats.topGames && playtimeStats.topGames.length > 0)
+  const isKnownGame = (name?: string) => {
+    const trimmed = name?.trim();
+    return Boolean(trimmed) && trimmed !== 'Unknown Game' && trimmed !== 'Unnamed Game';
+  };
+  const topGamesList = ((playtimeStats.topGames && playtimeStats.topGames.length > 0)
     ? playtimeStats.topGames
-    : (userGames?.games || []);
+    : (userGames?.games || []))
+    .filter((g) => isKnownGame(g.itemName));
 
   return (
     <div className="space-y-6">
@@ -84,13 +89,20 @@ export const StatisticsTab: React.FC = () => {
 
         <Tooltip content="Refresh Statistics">
           <Button
-            size="sm"
+            isIconOnly
             variant="flat"
             color="primary"
-            startContent={<RefreshCw className="w-3.5 h-3.5" />}
             onPress={reload}
+            aria-label="Refresh Statistics"
+            className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
           >
-            Refresh Data
+            <motion.div
+              whileHover={{ rotate: 90 }}
+              whileTap={{ rotate: 180, scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+            >
+              <RefreshCw className="w-5 h-5" />
+            </motion.div>
           </Button>
         </Tooltip>
       </div>
