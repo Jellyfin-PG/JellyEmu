@@ -94,7 +94,8 @@ namespace JellyEmu.Controllers
             if (!IsTrustworthyOrigin()) return;
 
             Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            Response.Headers["Cross-Origin-Embedder-Policy"] = "credentialless";
+            Response.Headers["Cross-Origin-Embedder-Policy"] = "require-corp";
+            Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
         }
 
         protected readonly ILibraryManager LibraryManager;
@@ -862,18 +863,18 @@ namespace JellyEmu.Controllers
             public DateTime? LastPlayedUtc { get; set; }
         }
 
-        private static readonly object _dbLock = new object();
+        protected static readonly object PlaytimeDbLock = new object();
 
         protected string GetPlaytimeConnectionString()
         {
             var dbPath = Path.Combine(AppPaths.DataPath, "jellyemu-playtime.litedb");
-            return $"Filename={dbPath};Connection=shared";
+            return $"Filename={dbPath};Connection=direct";
         }
 
         protected void EnsureDatabaseCreated()
         {
             if (_dbInitialized) return;
-            lock (_dbLock)
+            lock (PlaytimeDbLock)
             {
                 if (_dbInitialized) return;
 
@@ -994,7 +995,7 @@ namespace JellyEmu.Controllers
             EnsureDatabaseCreated();
             try
             {
-                lock (_dbLock)
+                lock (PlaytimeDbLock)
                 {
                     using var db = new LiteDatabase(GetPlaytimeConnectionString());
                     var col = db.GetCollection<PlaytimeEntry>("Playtime");
@@ -1015,7 +1016,7 @@ namespace JellyEmu.Controllers
             EnsureDatabaseCreated();
             try
             {
-                lock (_dbLock)
+                lock (PlaytimeDbLock)
                 {
                     using var db = new LiteDatabase(GetPlaytimeConnectionString());
                     var col = db.GetCollection<PlaytimeEntry>("Playtime");

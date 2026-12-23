@@ -14,6 +14,13 @@ body {
     color: #fff;
 }
 
+body:fullscreen,
+body::backdrop {
+    width: 100%;
+    height: 100%;
+    background: #000;
+}
+
 #game,
 .ejs_parent,
 .ejs_canvas_parent {

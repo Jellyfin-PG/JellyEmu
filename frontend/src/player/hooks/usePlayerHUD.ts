@@ -154,11 +154,31 @@ export function usePlayerHUD(_autoHideMs: number = 3000) {
 
   // Fullscreen change listener
   useEffect(() => {
+    let rafId: number | null = null;
+    let settleTimer: number | null = null;
+    const nudgeLayout = () => {
+      window.dispatchEvent(new Event('resize'));
+    };
     const onFsChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
+      // Firefox transitions fullscreen asynchronously; re-sync canvas/layout after the frame & transition settle.
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        nudgeLayout();
+      });
+      settleTimer = window.setTimeout(() => {
+        settleTimer = null;
+        nudgeLayout();
+      }, 250);
     };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+    };
   }, []);
 
   // Netplay status listener

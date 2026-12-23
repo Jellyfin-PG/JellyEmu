@@ -400,7 +400,7 @@
                 break;
             case 35: // Fullscreen
                 if (!document.fullscreenElement) {
-                    document.documentElement.requestFullscreen().then(function () {
+                    (document.body || document.documentElement).requestFullscreen().then(function () {
                         _jeNotify({ message: 'Fullscreen Enabled', icon: 'fullscreen', variant: 'info' });
                     }).catch(function () {});
                 } else {

@@ -240,9 +240,13 @@ namespace JellyEmu.Controllers
             try
             {
                 EnsureDatabaseCreated();
-                using var db = new LiteDatabase(GetPlaytimeConnectionString());
-                var col = db.GetCollection<PlaytimeEntry>("Playtime");
-                var allEntries = col.FindAll().ToList();
+                List<PlaytimeEntry> allEntries;
+                lock (PlaytimeDbLock)
+                {
+                    using var db = new LiteDatabase(GetPlaytimeConnectionString());
+                    var col = db.GetCollection<PlaytimeEntry>("Playtime");
+                    allEntries = col.FindAll().ToList();
+                }
 
                 grandTotalSeconds = allEntries.Sum(x => x.Seconds);
 

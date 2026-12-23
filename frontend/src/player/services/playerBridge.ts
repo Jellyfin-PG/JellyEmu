@@ -2761,7 +2761,8 @@ export class PlayerBridge {
 
   public static toggleFullscreen(): void {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      const target = document.body || document.documentElement;
+      target.requestFullscreen().catch(() => {});
     } else {
       if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
     }

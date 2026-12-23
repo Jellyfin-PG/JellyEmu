@@ -30,7 +30,7 @@ namespace JellyEmu.Services
         {
             _logger = logger ?? NullLogger<JellyEmuSaveShareService>.Instance;
             var dbPath = Path.Combine(appPaths.DataPath, "jellyemu-shares.litedb");
-            _connectionString = $"Filename={dbPath};Connection=shared";
+            _connectionString = $"Filename={dbPath};Connection=direct";
             EnsureIndexes();
         }
 
