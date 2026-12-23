@@ -1,7 +1,8 @@
 export const playerService = {
   toggleFullscreen: (): void => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      const target = document.body || document.documentElement;
+      target.requestFullscreen().catch(() => {});
     } else {
       document.exitFullscreen().catch(() => {});
     }

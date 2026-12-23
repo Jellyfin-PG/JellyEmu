@@ -385,7 +385,7 @@ namespace JellyEmu.Controllers
                 var memberSince = ReadStr(sRoot, "MemberSince");
                 var userPic = ReadStr(sRoot, "UserPic");
                 var userPicUrl = !string.IsNullOrEmpty(userPic)
-                    ? (userPic.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? userPic : $"https://retroachievements.org{userPic}")
+                    ? ToProxiedImageUrl(userPic.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? userPic : $"https://retroachievements.org{userPic}")
                     : null;
 
                 var recentAchievements = new List<object>();
@@ -407,7 +407,7 @@ namespace JellyEmu.Controllers
                                 gameTitle = ReadStr(a, "GameTitle") ?? string.Empty,
                                 dateAwarded = ReadStr(a, "DateAwarded"),
                                 hardcoreAchieved = ReadInt(a, "HardcoreAchieved") == 1,
-                                badgeUrl = !string.IsNullOrEmpty(badgeName) ? $"https://media.retroachievements.org/Badge/{badgeName}.png" : null
+                                badgeUrl = !string.IsNullOrEmpty(badgeName) ? ToProxiedImageUrl($"https://media.retroachievements.org/Badge/{badgeName}.png") : null
                             });
                         }
                     }
@@ -442,7 +442,7 @@ namespace JellyEmu.Controllers
                                 consoleName = ReadStr(aw, "ConsoleName") ?? string.Empty,
                                 awardedAt = ReadStr(aw, "AwardedAt"),
                                 imageUrl = !string.IsNullOrEmpty(imgIcon)
-                                    ? (imgIcon.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? imgIcon : $"https://media.retroachievements.org{imgIcon}")
+                                    ? ToProxiedImageUrl(imgIcon.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? imgIcon : $"https://media.retroachievements.org{imgIcon}")
                                     : null
                             });
                         }
@@ -762,7 +762,7 @@ namespace JellyEmu.Controllers
                             description = desc,
                             points,
                             badgeName,
-                            badgeUrl = !string.IsNullOrEmpty(badgeName) ? $"https://media.retroachievements.org/Badge/{badgeName}.png" : null,
+                            badgeUrl = !string.IsNullOrEmpty(badgeName) ? ToProxiedImageUrl($"https://media.retroachievements.org/Badge/{badgeName}.png") : null,
                             unlocked = !string.IsNullOrEmpty(dateEarned) || !string.IsNullOrEmpty(dateEarnedHardcore),
                             unlockedHardcore = !string.IsNullOrEmpty(dateEarnedHardcore),
                             dateEarned,
@@ -975,6 +975,72 @@ namespace JellyEmu.Controllers
                 Logger.LogError(ex, "[JellyEmu] RA: Exception in ResolveRaGameIdFromHash for md5 {Md5}", md5);
             }
             return null;
+        }
+
+        private static readonly HashSet<string> AllowedImageHosts = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "media.retroachievements.org",
+            "retroachievements.org"
+        };
+
+        private static readonly string[] AllowedImagePrefixes =
+        {
+            "/Badge/",
+            "/Images/",
+            "/UserPic/"
+        };
+
+        private string? ToProxiedImageUrl(string? rawUrl)
+        {
+            if (string.IsNullOrWhiteSpace(rawUrl)) return null;
+            return ToAppUrl($"/jellyemu/retroachievements/image?url={Uri.EscapeDataString(rawUrl)}");
+        }
+
+        /// <summary>
+        /// Proxies RetroAchievements badge/avatar/award images so they satisfy COEP: require-corp (needed for Safari).
+        /// </summary>
+        [HttpGet("/jellyemu/retroachievements/image")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> ProxyImage([FromQuery] string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                return BadRequest("Invalid image URL.");
+
+            if (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)
+                || !AllowedImageHosts.Contains(uri.Host)
+                || uri.AbsolutePath.Contains("..", StringComparison.Ordinal)
+                || !AllowedImagePrefixes.Any(p => uri.AbsolutePath.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            {
+                return BadRequest("Disallowed image URL.");
+            }
+
+            try
+            {
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", JellyEmuVersion.UserAgent);
+                using var response = await client.GetAsync(uri, HttpContext.RequestAborted).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                    return NotFound();
+
+                var contentType = response.Content.Headers.ContentType?.MediaType;
+                if (string.IsNullOrEmpty(contentType))
+                    contentType = "image/png";
+                if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    return BadRequest("Upstream response is not an image.");
+
+                var bytes = await response.Content.ReadAsByteArrayAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+                Response.Headers["Cache-Control"] = "public, max-age=604800";
+                return File(bytes, contentType);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug(ex, "[JellyEmu] RA: Failed to proxy image {Url}", uri);
+                return NotFound();
+            }
         }
     }
 }

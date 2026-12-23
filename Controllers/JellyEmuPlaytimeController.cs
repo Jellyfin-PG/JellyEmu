@@ -60,10 +60,15 @@ namespace JellyEmu.Controllers
 
             try
             {
-                using var db = new LiteDatabase(GetPlaytimeConnectionString());
-                var col = db.GetCollection<PlaytimeEntry>("Playtime");
                 var rawGames = new List<(string ItemId, string ItemName, long Seconds, DateTime? LastPlayedUtc, string Platform, bool HasArt)>();
-                foreach (var entry in col.Find(x => x.UserId == userId))
+                List<PlaytimeEntry> entries;
+                lock (PlaytimeDbLock)
+                {
+                    using var db = new LiteDatabase(GetPlaytimeConnectionString());
+                    var col = db.GetCollection<PlaytimeEntry>("Playtime");
+                    entries = col.Find(x => x.UserId == userId).ToList();
+                }
+                foreach (var entry in entries)
                 {
                     var item = LibraryManager.GetItemById(entry.ItemId);
                     if (item == null || string.IsNullOrWhiteSpace(item.Name)) continue;
@@ -129,9 +134,13 @@ namespace JellyEmu.Controllers
 
             try
             {
-                using var db = new LiteDatabase(GetPlaytimeConnectionString());
-                var col = db.GetCollection<PlaytimeEntry>("Playtime");
-                var allEntries = col.FindAll().ToList();
+                List<PlaytimeEntry> allEntries;
+                lock (PlaytimeDbLock)
+                {
+                    using var db = new LiteDatabase(GetPlaytimeConnectionString());
+                    var col = db.GetCollection<PlaytimeEntry>("Playtime");
+                    allEntries = col.FindAll().ToList();
+                }
 
                 foreach (var group in allEntries.GroupBy(x => x.UserId))
                 {

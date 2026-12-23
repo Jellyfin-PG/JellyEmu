@@ -288,7 +288,7 @@ namespace JellyEmu.Controllers
 
             Response.Headers["Access-Control-Allow-Origin"] = "*";
             Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
-            Response.Headers["Cross-Origin-Embedder-Policy"] = "credentialless";
+            Response.Headers["Cross-Origin-Embedder-Policy"] = "require-corp";
             Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
             Response.Headers["Cache-Control"] = "no-cache, must-revalidate";
 

@@ -94,7 +94,7 @@ namespace JellyEmu.Services
             _crypto = crypto ?? new JellyEmuCryptoService(appPaths);
 
             var dbPath = Path.Combine(_appPaths.DataPath, "jellyemu-preferences.litedb");
-            _connectionString = $"Filename={dbPath};Connection=shared";
+            _connectionString = $"Filename={dbPath};Connection=direct";
 
             EnsureDatabaseCreated();
         }
