@@ -31,7 +31,7 @@
   </a>
 
   <a href="https://ko-fi.com/grimmdev">
-    <img src="https://img.shields.io/badge/Kofi-Support%20JellyEmu-FF424D?logo=patreon&logoColor=white" alt="Patreon" />
+    <img src="https://img.shields.io/badge/Kofi-Support%20JellyEmu-FF424D?logo=kofi&logoColor=white" alt="Kofi" />
   </a>
 
   <a href="https://discord.gg/r3nTJdn7Vd">
