@@ -38,7 +38,7 @@
     <img src="https://img.shields.io/badge/JellyEmu-Discord-5865F2?logo=discord&logoColor=white" alt="JellyEmu Discord" />
   </a>
   
-  <a href="https://discord.gg/YOUR_JELLYFIN_INVITE">
+  <a href="https://discord.gg/rxZZHhpZQ8">
     <img src="https://img.shields.io/badge/JellyfinCommunity-Discord-00A4DC?logo=discord&logoColor=white" alt="JellyfinCommunity Discord" />
   </a>
   
