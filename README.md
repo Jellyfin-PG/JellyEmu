@@ -42,7 +42,7 @@
     <img src="https://img.shields.io/badge/JellyfinCommunity-Discord-00A4DC?logo=discord&logoColor=white" alt="JellyfinCommunity Discord" />
   </a>
   
-  <a href="[https://discord.gg/YOUR_JELLYFIN_INVITE](https://jellywatch.app/hub/jellyemu)">
+  <a href="https://jellywatch.app/hub/jellyemu">
     <img src="https://jellywatch.app/hub/jellyemu/badge.svg" alt="JellyfinCommunity Discord" />
   </a>
 </p>
