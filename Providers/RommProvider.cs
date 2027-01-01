@@ -28,8 +28,9 @@ namespace JellyEmu.Providers
 
         protected HttpClient GetHttpClient()
         {
-            var client = HttpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+            var client = HttpClientFactory.CreateClient("JellyEmuMetadata");
+            if (!client.DefaultRequestHeaders.Contains("User-Agent"))
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", JellyEmuVersion.UserAgent);
             if (!string.IsNullOrEmpty(Username) && !string.IsNullOrEmpty(Password))
             {
                 var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Username}:{Password}"));

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardBody, Input, Chip } from '@heroui/react';
-import { Key, Globe, Image as ImageIcon, ShieldCheck, Sparkles } from 'lucide-react';
+import { Key, Globe, Image as ImageIcon, ShieldCheck, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { PluginConfiguration } from '../../../types/config';
+
+const isEncrypted = (val?: string) => typeof val === 'string' && val.startsWith('JEENCv1:');
 
 interface ScrapersSectionProps {
   config: PluginConfiguration;
@@ -9,6 +11,23 @@ interface ScrapersSectionProps {
 }
 
 export const ScrapersSection: React.FC<ScrapersSectionProps> = ({ config, onUpdate }) => {
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const toggleReveal = (key: string) => setRevealed(prev => ({ ...prev, [key]: !prev[key] }));
+
+  const visibilityButton = (key: string) => (
+    <button
+      type="button"
+      onClick={() => toggleReveal(key)}
+      aria-label={revealed[key] ? 'Hide value' : 'Show value'}
+      title={revealed[key] ? 'Hide value' : 'Show value'}
+      className="text-slate-400 hover:text-white transition-colors focus:outline-none p-0.5"
+    >
+      {revealed[key] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+    </button>
+  );
+
+  const displayValue = (val?: string) => (isEncrypted(val) ? '' : val || '');
+
   return (
     <div className="space-y-6">
       <div>
@@ -50,12 +69,13 @@ export const ScrapersSection: React.FC<ScrapersSectionProps> = ({ config, onUpda
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300">Twitch Client Secret</label>
                 <Input
-                  type="password"
+                  type={revealed.IgdbClientSecret ? 'text' : 'password'}
                   size="sm"
                   placeholder="••••••••••••••••••••••••"
-                  value={config.IgdbClientSecret || ''}
+                  value={displayValue(config.IgdbClientSecret)}
                   onValueChange={(val) => onUpdate('IgdbClientSecret', val)}
                   startContent={<ShieldCheck className="w-4 h-4 text-slate-400" />}
+                  endContent={visibilityButton('IgdbClientSecret')}
                   variant="bordered"
                 />
                 <p className="text-[11px] text-slate-400">OAuth secret used for automated token renewal.</p>
@@ -78,11 +98,13 @@ export const ScrapersSection: React.FC<ScrapersSectionProps> = ({ config, onUpda
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">SteamGridDB API Key</label>
               <Input
+                type={revealed.SteamGridDbApiKey ? 'text' : 'password'}
                 size="sm"
                 placeholder="Paste your API key"
-                value={config.SteamGridDbApiKey || ''}
+                value={displayValue(config.SteamGridDbApiKey)}
                 onValueChange={(val) => onUpdate('SteamGridDbApiKey', val)}
                 startContent={<ImageIcon className="w-4 h-4 text-slate-400" />}
+                endContent={visibilityButton('SteamGridDbApiKey')}
                 variant="bordered"
               />
               <p className="text-[11px] text-slate-400">
@@ -106,11 +128,13 @@ export const ScrapersSection: React.FC<ScrapersSectionProps> = ({ config, onUpda
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">RAWG API Key</label>
               <Input
+                type={revealed.RawgApiKey ? 'text' : 'password'}
                 size="sm"
                 placeholder="Paste your RAWG API key"
-                value={config.RawgApiKey || ''}
+                value={displayValue(config.RawgApiKey)}
                 onValueChange={(val) => onUpdate('RawgApiKey', val)}
                 startContent={<Globe className="w-4 h-4 text-slate-400" />}
+                endContent={visibilityButton('RawgApiKey')}
                 variant="bordered"
               />
               <p className="text-[11px] text-slate-400">
@@ -134,11 +158,13 @@ export const ScrapersSection: React.FC<ScrapersSectionProps> = ({ config, onUpda
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">TheGamesDB API Key</label>
               <Input
+                type={revealed.TheGamesDbApiKey ? 'text' : 'password'}
                 size="sm"
                 placeholder="Paste your TheGamesDB API key"
-                value={config.TheGamesDbApiKey || ''}
+                value={displayValue(config.TheGamesDbApiKey)}
                 onValueChange={(val) => onUpdate('TheGamesDbApiKey', val)}
                 startContent={<Key className="w-4 h-4 text-slate-400" />}
+                endContent={visibilityButton('TheGamesDbApiKey')}
                 variant="bordered"
               />
               <p className="text-[11px] text-slate-400">

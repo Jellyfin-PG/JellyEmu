@@ -27,7 +27,7 @@ namespace JellyEmu.Providers
 
         protected HttpClient GetHttpClient()
         {
-            var client = HttpClientFactory.CreateClient();
+            var client = HttpClientFactory.CreateClient("JellyEmuMetadata");
             if (!client.DefaultRequestHeaders.Contains("User-Agent"))
             {
                 client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", JellyEmuVersion.UserAgent);
@@ -90,11 +90,17 @@ namespace JellyEmu.Providers
             return null;
         }
 
-        public Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken)
+        public async Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(url) || !Uri.IsWellFormedUriString(url, UriKind.Absolute))
-                return Task.FromException<HttpResponseMessage>(new ArgumentException("URL must be a well-formed absolute URI.", nameof(url)));
-            return GetHttpClient().GetAsync(url, cancellationToken);
+                throw new ArgumentException("URL must be a well-formed absolute URI.", nameof(url));
+
+            var resp = await GetHttpClient().GetAsync(url, cancellationToken).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                Logger.LogWarning("[JellyEmu] TheGamesDB GetImageResponse returned HTTP {StatusCode} for {Url}", (int)resp.StatusCode, url);
+            }
+            return resp;
         }
     }
 
@@ -160,14 +166,14 @@ namespace JellyEmu.Providers
                 // First attempt: with platform filter if resolved
                 if (platformId.HasValue)
                 {
-                    var filteredUrl = $"{BaseUrl}Games/ByGameName?apikey={ApiKey}&name={Uri.EscapeDataString(query)}&filter%5Bplatform%5D={platformId.Value}&include=boxart,platform";
+                    var filteredUrl = $"{BaseUrl}Games/ByGameName?apikey={ApiKey}&name={Uri.EscapeDataString(query)}&filter%5Bplatform%5D={platformId.Value}&include=boxart";
                     var res = await QueryGamesByNameAsync(filteredUrl, cancellationToken).ConfigureAwait(false);
                     if (res.Count > 0)
                         return res;
                 }
 
                 // Fallback attempt: without platform filter
-                var fallbackUrl = $"{BaseUrl}Games/ByGameName?apikey={ApiKey}&name={Uri.EscapeDataString(query)}&include=boxart,platform";
+                var fallbackUrl = $"{BaseUrl}Games/ByGameName?apikey={ApiKey}&name={Uri.EscapeDataString(query)}&include=boxart";
                 var fallbackRes = await QueryGamesByNameAsync(fallbackUrl, cancellationToken).ConfigureAwait(false);
                 if (fallbackRes.Count > 0)
                     return fallbackRes;
@@ -176,48 +182,84 @@ namespace JellyEmu.Providers
             return results;
         }
 
+        private static string ToProxiedSearchImageUrl(string imageUrl)
+        {
+            return JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imageUrl);
+        }
+
         private async Task<List<RemoteSearchResult>> QueryGamesByNameAsync(string url, CancellationToken cancellationToken)
         {
             var results = new List<RemoteSearchResult>();
             try
             {
-                var response = await GetHttpClient().GetAsync(url, cancellationToken).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode)
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(TimeSpan.FromSeconds(8));
+
+                var response = await GetHttpClient().GetAsync(url, cts.Token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
                 {
-                    var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                    using var doc = JsonDocument.Parse(json);
-                    var root = doc.RootElement;
+                    Logger.LogWarning("[JellyEmu] TheGamesDB search returned HTTP {StatusCode}.", (int)response.StatusCode);
+                    return results;
+                }
 
-                    if (root.TryGetProperty("data", out var data) && data.TryGetProperty("games", out var games) && games.ValueKind == JsonValueKind.Array)
+                var json = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+
+                if (root.TryGetProperty("data", out var data) && data.TryGetProperty("games", out var games) && games.ValueKind == JsonValueKind.Array)
+                {
+                    var boxartMap = ExtractBoxartMap(root);
+
+                    foreach (var game in games.EnumerateArray().Take(5).Where(g => g.TryGetProperty("id", out _)))
                     {
-                        var boxartMap = ExtractBoxartMap(root);
+                        var idEl = game.GetProperty("id");
+                        var idStr = idEl.ValueKind == JsonValueKind.Number
+                            ? idEl.GetInt32().ToString()
+                            : idEl.GetString() ?? string.Empty;
+                        if (string.IsNullOrEmpty(idStr)) continue;
 
-                        foreach (var game in games.EnumerateArray().Take(5).Where(g => g.TryGetProperty("id", out _)))
+                        var title = game.TryGetProperty("game_title", out var titleEl) ? titleEl.GetString() ?? string.Empty : string.Empty;
+
+                        var sr = new RemoteSearchResult
                         {
-                            var idEl = game.GetProperty("id");
-                            var idStr = idEl.GetInt32().ToString();
-                            var title = game.TryGetProperty("game_title", out var titleEl) ? titleEl.GetString() ?? string.Empty : string.Empty;
+                            Name = title,
+                            ProviderIds = new Dictionary<string, string> { { "TheGamesDB", idStr } },
+                            SearchProviderName = Name
+                        };
 
-                            var sr = new RemoteSearchResult
-                            {
-                                Name = title,
-                                ProviderIds = new Dictionary<string, string> { { "TheGamesDB", idStr } },
-                                SearchProviderName = Name
-                            };
+                        if (game.TryGetProperty("release_date", out var relEl) &&
+                            relEl.ValueKind == JsonValueKind.String &&
+                            DateTime.TryParse(relEl.GetString(), out var relDate))
+                        {
+                            sr.ProductionYear = relDate.Year;
+                        }
 
-                            if (game.TryGetProperty("release_date", out var relEl) &&
-                                relEl.ValueKind == JsonValueKind.String &&
-                                DateTime.TryParse(relEl.GetString(), out var relDate))
+                        if (boxartMap.TryGetValue(idStr, out var imgUrl))
+                        {
+                            sr.ImageUrl = ToProxiedSearchImageUrl(imgUrl);
+                        }
+
+                        results.Add(sr);
+                    }
+
+                    // If include=boxart didn't return cover URLs for any results, fetch them all in ONE batched Games/Images call.
+                    var missingIds = results
+                        .Where(r => string.IsNullOrEmpty(r.ImageUrl) && r.ProviderIds.TryGetValue("TheGamesDB", out var pid) && !string.IsNullOrEmpty(pid))
+                        .Select(r => r.ProviderIds["TheGamesDB"])
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    if (missingIds.Count > 0)
+                    {
+                        var fetched = await FetchBatchBoxartAsync(missingIds, cancellationToken).ConfigureAwait(false);
+                        foreach (var sr in results)
+                        {
+                            if (string.IsNullOrEmpty(sr.ImageUrl) &&
+                                sr.ProviderIds.TryGetValue("TheGamesDB", out var pid) &&
+                                fetched.TryGetValue(pid, out var imgUrl))
                             {
-                                sr.ProductionYear = relDate.Year;
+                                sr.ImageUrl = ToProxiedSearchImageUrl(imgUrl);
                             }
-
-                            if (boxartMap.TryGetValue(idStr, out var imgUrl))
-                            {
-                                sr.ImageUrl = imgUrl;
-                            }
-
-                            results.Add(sr);
                         }
                     }
                 }
@@ -227,6 +269,119 @@ namespace JellyEmu.Providers
                 Logger.LogDebug(ex, "[JellyEmu] TheGamesDB query failed for URL {Url}", url);
             }
             return results;
+        }
+
+        private async Task<Dictionary<string, string>> FetchBatchBoxartAsync(IReadOnlyList<string> gameIds, CancellationToken cancellationToken)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (gameIds.Count == 0) return map;
+
+            try
+            {
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(TimeSpan.FromSeconds(5));
+
+                var csvIds = string.Join(",", gameIds.Select(Uri.EscapeDataString));
+                var url = $"{BaseUrl}Games/Images?apikey={ApiKey}&games_id={csvIds}";
+                var response = await GetHttpClient().GetAsync(url, cts.Token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    Logger.LogWarning("[JellyEmu] TheGamesDB batch boxart returned HTTP {StatusCode} for IDs {Ids}.", (int)response.StatusCode, csvIds);
+                    return map;
+                }
+
+                var json = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+
+                if (!root.TryGetProperty("data", out var data))
+                {
+                    Logger.LogWarning("[JellyEmu] TheGamesDB batch boxart response missing 'data' property for IDs {Ids}.", csvIds);
+                    return map;
+                }
+
+                var baseUrl = CdnFallback;
+                if (data.TryGetProperty("base_url", out var bUrl))
+                {
+                    if (bUrl.ValueKind == JsonValueKind.String)
+                    {
+                        baseUrl = bUrl.GetString() ?? baseUrl;
+                    }
+                    else if (bUrl.ValueKind == JsonValueKind.Object)
+                    {
+                        if (bUrl.TryGetProperty("thumb", out var thumbUrl) && thumbUrl.ValueKind == JsonValueKind.String)
+                            baseUrl = thumbUrl.GetString() ?? baseUrl;
+                        else if (bUrl.TryGetProperty("small", out var smallUrl) && smallUrl.ValueKind == JsonValueKind.String)
+                            baseUrl = smallUrl.GetString() ?? baseUrl;
+                        else if (bUrl.TryGetProperty("medium", out var medUrl) && medUrl.ValueKind == JsonValueKind.String)
+                            baseUrl = medUrl.GetString() ?? baseUrl;
+                        else if (bUrl.TryGetProperty("large", out var lrgUrl) && lrgUrl.ValueKind == JsonValueKind.String)
+                            baseUrl = lrgUrl.GetString() ?? baseUrl;
+                        else if (bUrl.TryGetProperty("original", out var origUrl) && origUrl.ValueKind == JsonValueKind.String)
+                            baseUrl = origUrl.GetString() ?? baseUrl;
+                    }
+                }
+
+                if (data.TryGetProperty("images", out var imagesEl) && imagesEl.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in imagesEl.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind != JsonValueKind.Array) continue;
+                        string? front = null;
+                        string? boxartFallback = null;
+                        string? anyFallback = null;
+                        foreach (var img in prop.Value.EnumerateArray())
+                        {
+                            var type = img.TryGetProperty("type", out var t) ? t.GetString() : null;
+                            var side = img.TryGetProperty("side", out var s) ? s.GetString() : null;
+                            var fn = img.TryGetProperty("filename", out var f) ? f.GetString() : null;
+                            if (string.IsNullOrWhiteSpace(fn)) continue;
+
+                            var full = CombineUrl(baseUrl, fn);
+                            if (string.Equals(type, "boxart", StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (string.Equals(side, "front", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    front = full;
+                                    break;
+                                }
+                                if (boxartFallback == null && !string.Equals(side, "back", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    boxartFallback = full;
+                                }
+                            }
+                            else if (anyFallback == null &&
+                                     (string.Equals(type, "titlescreen", StringComparison.OrdinalIgnoreCase) ||
+                                      string.Equals(type, "screenshot", StringComparison.OrdinalIgnoreCase) ||
+                                      string.Equals(type, "fanart", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                anyFallback = full;
+                            }
+                        }
+
+                        var chosen = front ?? boxartFallback ?? anyFallback;
+                        if (chosen != null)
+                        {
+                            map[prop.Name] = chosen;
+                        }
+                    }
+                }
+                else
+                {
+                    Logger.LogWarning("[JellyEmu] TheGamesDB batch boxart response missing 'data.images' object for IDs {Ids}.", csvIds);
+                }
+
+                if (map.Count == 0)
+                {
+                    Logger.LogWarning("[JellyEmu] TheGamesDB batch boxart found 0 images for IDs {Ids}.", csvIds);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+            {
+                Logger.LogDebug(ex, "[JellyEmu] TheGamesDB batch boxart fetch failed.");
+            }
+
+            return map;
         }
 
         private RemoteSearchResult? ParseSingleGameSearchResult(JsonElement root, string directId)
@@ -252,7 +407,7 @@ namespace JellyEmu.Providers
                 var boxartMap = ExtractBoxartMap(root);
                 if (boxartMap.TryGetValue(directId, out var imgUrl))
                 {
-                    sr.ImageUrl = imgUrl;
+                    sr.ImageUrl = ToProxiedSearchImageUrl(imgUrl);
                 }
 
                 return sr;
@@ -260,11 +415,24 @@ namespace JellyEmu.Providers
             return null;
         }
 
+        private static bool TryGetBoxartElement(JsonElement root, out JsonElement boxart)
+        {
+            if (root.TryGetProperty("include", out var rootInclude) && rootInclude.TryGetProperty("boxart", out boxart))
+                return true;
+
+            if (root.TryGetProperty("data", out var data) &&
+                data.TryGetProperty("include", out var dataInclude) &&
+                dataInclude.TryGetProperty("boxart", out boxart))
+                return true;
+
+            boxart = default;
+            return false;
+        }
+
         internal static Dictionary<string, string> ExtractBoxartMap(JsonElement root, bool preferOriginal = false)
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (!root.TryGetProperty("include", out var include)) return map;
-            if (!include.TryGetProperty("boxart", out var boxart)) return map;
+            if (!TryGetBoxartElement(root, out var boxart)) return map;
 
             var baseUrl = CdnFallback;
             if (boxart.TryGetProperty("base_url", out var bUrl))
@@ -294,15 +462,27 @@ namespace JellyEmu.Providers
                     var gameId = prop.Name;
                     if (prop.Value.ValueKind == JsonValueKind.Array)
                     {
+                        string? fallback = null;
                         foreach (var item in prop.Value.EnumerateArray())
                         {
                             var side = item.TryGetProperty("side", out var s) ? s.GetString() : null;
                             var fn = item.TryGetProperty("filename", out var f) ? f.GetString() : null;
-                            if (string.Equals(side, "front", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(fn))
+                            if (string.IsNullOrWhiteSpace(fn)) continue;
+
+                            if (string.Equals(side, "front", StringComparison.OrdinalIgnoreCase))
                             {
                                 map[gameId] = CombineUrl(baseUrl, fn);
+                                fallback = null;
                                 break;
                             }
+                            if (fallback == null && !string.Equals(side, "back", StringComparison.OrdinalIgnoreCase))
+                            {
+                                fallback = CombineUrl(baseUrl, fn);
+                            }
+                        }
+                        if (fallback != null && !map.ContainsKey(gameId))
+                        {
+                            map[gameId] = fallback;
                         }
                     }
                 }
@@ -312,8 +492,7 @@ namespace JellyEmu.Providers
 
         internal static (string? frontUrl, string? backUrl) ExtractBoxartUrls(JsonElement root, string gameId, bool preferOriginal = true)
         {
-            if (!root.TryGetProperty("include", out var include)) return (null, null);
-            if (!include.TryGetProperty("boxart", out var boxart)) return (null, null);
+            if (!TryGetBoxartElement(root, out var boxart)) return (null, null);
 
             var baseUrl = CdnFallback;
             if (boxart.TryGetProperty("base_url", out var bUrl))
@@ -353,6 +532,7 @@ namespace JellyEmu.Providers
 
                 if (gameItems.ValueKind == JsonValueKind.Array)
                 {
+                    string? fallbackFront = null;
                     foreach (var item in gameItems.EnumerateArray())
                     {
                         var side = item.TryGetProperty("side", out var s) ? s.GetString() : null;
@@ -367,6 +547,14 @@ namespace JellyEmu.Providers
                         {
                             back = CombineUrl(baseUrl, fn);
                         }
+                        else if (fallbackFront == null && !string.Equals(side, "back", StringComparison.OrdinalIgnoreCase))
+                        {
+                            fallbackFront = CombineUrl(baseUrl, fn);
+                        }
+                    }
+                    if (front == null && fallbackFront != null)
+                    {
+                        front = fallbackFront;
                     }
                 }
             }
@@ -509,130 +697,164 @@ namespace JellyEmu.Providers
             var bannerImages = new List<RemoteImageInfo>();
             var logoImages = new List<RemoteImageInfo>();
 
-            // Fast path: Fetch front and back box art via ByGameID?include=boxart
-            try
+            // Fetch front/back boxart and extra images (backdrops, banners, logos) in parallel
+            var boxartTask = Task.Run(async () =>
             {
-                var byGameUrl = $"{BaseUrl}Games/ByGameID?apikey={ApiKey}&id={Uri.EscapeDataString(gameId.Trim())}&include=boxart";
-                var bgResponse = await GetHttpClient().GetAsync(byGameUrl, cancellationToken).ConfigureAwait(false);
-                if (bgResponse.IsSuccessStatusCode)
+                var frontList = new List<RemoteImageInfo>();
+                var backList = new List<RemoteImageInfo>();
+                try
                 {
-                    var json = await bgResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                    using var bgDoc = JsonDocument.Parse(json);
-                    var (frontUrl, backUrl) = TheGamesDbMetadataProvider.ExtractBoxartUrls(bgDoc.RootElement, gameId.Trim(), preferOriginal: true);
-                    if (!string.IsNullOrWhiteSpace(frontUrl))
+                    var byGameUrl = $"{BaseUrl}Games/ByGameID?apikey={ApiKey}&id={Uri.EscapeDataString(gameId.Trim())}&include=boxart";
+                    var bgResponse = await GetHttpClient().GetAsync(byGameUrl, cancellationToken).ConfigureAwait(false);
+                    if (bgResponse.IsSuccessStatusCode)
                     {
-                        primaryImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Primary, Url = frontUrl });
-                    }
-                    if (!string.IsNullOrWhiteSpace(backUrl))
-                    {
-                        boxRearImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.BoxRear, Url = backUrl });
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
-            {
-                Logger.LogDebug(ex, "[JellyEmu] ByGameID boxart lookup failed for TheGamesDB game ID {GameId}", gameId);
-            }
-
-            // Fetch backdrops, banners, and logos from Games/Images
-            try
-            {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                cts.CancelAfter(TimeSpan.FromSeconds(3));
-
-                var url = $"{BaseUrl}Games/Images?apikey={ApiKey}&games_id={Uri.EscapeDataString(gameId.Trim())}";
-                var response = await GetHttpClient().GetAsync(url, cts.Token).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode)
-                {
-                    var json = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
-                    using var doc = JsonDocument.Parse(json);
-                    var root = doc.RootElement;
-
-                    if (root.TryGetProperty("data", out var data))
-                    {
-                        var baseUrl = CdnFallback;
-                        if (data.TryGetProperty("base_url", out var bUrl))
+                        var json = await bgResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                        using var bgDoc = JsonDocument.Parse(json);
+                        var (frontUrl, backUrl) = TheGamesDbMetadataProvider.ExtractBoxartUrls(bgDoc.RootElement, gameId.Trim(), preferOriginal: true);
+                        if (!string.IsNullOrWhiteSpace(frontUrl))
                         {
-                            if (bUrl.ValueKind == JsonValueKind.String)
-                            {
-                                baseUrl = bUrl.GetString() ?? baseUrl;
-                            }
-                            else if (bUrl.ValueKind == JsonValueKind.Object)
-                            {
-                                if (bUrl.TryGetProperty("original", out var origUrl) && origUrl.ValueKind == JsonValueKind.String)
-                                    baseUrl = origUrl.GetString() ?? baseUrl;
-                                else if (bUrl.TryGetProperty("large", out var lrgUrl) && lrgUrl.ValueKind == JsonValueKind.String)
-                                    baseUrl = lrgUrl.GetString() ?? baseUrl;
-                            }
+                            frontList.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Primary, Url = frontUrl });
                         }
-
-                        if (data.TryGetProperty("images", out var imagesElement))
+                        if (!string.IsNullOrWhiteSpace(backUrl))
                         {
-                            JsonElement gameImages = default;
-                            if (imagesElement.ValueKind == JsonValueKind.Object)
-                            {
-                                if (!imagesElement.TryGetProperty(gameId.Trim(), out gameImages))
-                                {
-                                    var prop = imagesElement.EnumerateObject().FirstOrDefault(p => string.Equals(p.Name, gameId.Trim(), StringComparison.OrdinalIgnoreCase));
-                                    if (!prop.Equals(default(JsonProperty)))
-                                    {
-                                        gameImages = prop.Value;
-                                    }
-                                }
-                            }
-                            else if (imagesElement.ValueKind == JsonValueKind.Array)
-                            {
-                                gameImages = imagesElement;
-                            }
-
-                            if (gameImages.ValueKind == JsonValueKind.Array)
-                            {
-                                foreach (var img in gameImages.EnumerateArray())
-                                {
-                                    var type = img.TryGetProperty("type", out var t) ? t.GetString() : null;
-                                    var side = img.TryGetProperty("side", out var s) ? s.GetString() : null;
-                                    var fn = img.TryGetProperty("filename", out var f) ? f.GetString() : null;
-
-                                    if (string.IsNullOrWhiteSpace(fn)) continue;
-                                    var fullUrl = CombineUrl(baseUrl, fn);
-
-                                    if (string.Equals(type, "boxart", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        if (string.Equals(side, "back", StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            if (!boxRearImages.Any(i => i.Url == fullUrl))
-                                                boxRearImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.BoxRear, Url = fullUrl });
-                                        }
-                                        else
-                                        {
-                                            if (!primaryImages.Any(i => i.Url == fullUrl))
-                                                primaryImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Primary, Url = fullUrl });
-                                        }
-                                    }
-                                    else if ((string.Equals(type, "fanart", StringComparison.OrdinalIgnoreCase) ||
-                                             string.Equals(type, "screenshot", StringComparison.OrdinalIgnoreCase)) &&
-                                             backdropImages.Count < 5)
-                                    {
-                                        backdropImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Backdrop, Url = fullUrl });
-                                    }
-                                    else if (string.Equals(type, "banner", StringComparison.OrdinalIgnoreCase) && bannerImages.Count < 2)
-                                    {
-                                        bannerImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Banner, Url = fullUrl });
-                                    }
-                                    else if (string.Equals(type, "clearlogo", StringComparison.OrdinalIgnoreCase) && logoImages.Count < 2)
-                                    {
-                                        logoImages.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Logo, Url = fullUrl });
-                                    }
-                                }
-                            }
+                            backList.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.BoxRear, Url = backUrl });
                         }
                     }
                 }
-            }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+                catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+                {
+                    Logger.LogDebug(ex, "[JellyEmu] ByGameID boxart lookup failed for TheGamesDB game ID {GameId}", gameId);
+                }
+                return (frontList, backList);
+            }, cancellationToken);
+
+            var extrasTask = Task.Run(async () =>
             {
-                Logger.LogDebug(ex, "[JellyEmu] Extra image fetching from TheGamesDB skipped for game ID {GameId}", gameId);
+                var extraPrimary = new List<RemoteImageInfo>();
+                var extraBack = new List<RemoteImageInfo>();
+                var extraBackdrop = new List<RemoteImageInfo>();
+                var extraBanner = new List<RemoteImageInfo>();
+                var extraLogo = new List<RemoteImageInfo>();
+                try
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    cts.CancelAfter(TimeSpan.FromSeconds(5));
+
+                    var url = $"{BaseUrl}Games/Images?apikey={ApiKey}&games_id={Uri.EscapeDataString(gameId.Trim())}";
+                    var response = await GetHttpClient().GetAsync(url, cts.Token).ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var json = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+                        using var doc = JsonDocument.Parse(json);
+                        var root = doc.RootElement;
+
+                        if (root.TryGetProperty("data", out var data))
+                        {
+                            var baseUrl = CdnFallback;
+                            if (data.TryGetProperty("base_url", out var bUrl))
+                            {
+                                if (bUrl.ValueKind == JsonValueKind.String)
+                                {
+                                    baseUrl = bUrl.GetString() ?? baseUrl;
+                                }
+                                else if (bUrl.ValueKind == JsonValueKind.Object)
+                                {
+                                    if (bUrl.TryGetProperty("original", out var origUrl) && origUrl.ValueKind == JsonValueKind.String)
+                                        baseUrl = origUrl.GetString() ?? baseUrl;
+                                    else if (bUrl.TryGetProperty("large", out var lrgUrl) && lrgUrl.ValueKind == JsonValueKind.String)
+                                        baseUrl = lrgUrl.GetString() ?? baseUrl;
+                                }
+                            }
+
+                            if (data.TryGetProperty("images", out var imagesElement))
+                            {
+                                JsonElement gameImages = default;
+                                if (imagesElement.ValueKind == JsonValueKind.Object)
+                                {
+                                    if (!imagesElement.TryGetProperty(gameId.Trim(), out gameImages))
+                                    {
+                                        var prop = imagesElement.EnumerateObject().FirstOrDefault(p => string.Equals(p.Name, gameId.Trim(), StringComparison.OrdinalIgnoreCase));
+                                        if (!prop.Equals(default(JsonProperty)))
+                                        {
+                                            gameImages = prop.Value;
+                                        }
+                                    }
+                                }
+                                else if (imagesElement.ValueKind == JsonValueKind.Array)
+                                {
+                                    gameImages = imagesElement;
+                                }
+
+                                if (gameImages.ValueKind == JsonValueKind.Array)
+                                {
+                                    foreach (var img in gameImages.EnumerateArray())
+                                    {
+                                        var type = img.TryGetProperty("type", out var t) ? t.GetString() : null;
+                                        var side = img.TryGetProperty("side", out var s) ? s.GetString() : null;
+                                        var fn = img.TryGetProperty("filename", out var f) ? f.GetString() : null;
+
+                                        if (string.IsNullOrWhiteSpace(fn)) continue;
+                                        var fullUrl = CombineUrl(baseUrl, fn);
+
+                                        if (string.Equals(type, "boxart", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            if (string.Equals(side, "back", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                if (!extraBack.Any(i => i.Url == fullUrl))
+                                                    extraBack.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.BoxRear, Url = fullUrl });
+                                            }
+                                            else
+                                            {
+                                                if (!extraPrimary.Any(i => i.Url == fullUrl))
+                                                    extraPrimary.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Primary, Url = fullUrl });
+                                            }
+                                        }
+                                        else if ((string.Equals(type, "fanart", StringComparison.OrdinalIgnoreCase) ||
+                                                 string.Equals(type, "screenshot", StringComparison.OrdinalIgnoreCase)) &&
+                                                 extraBackdrop.Count < 5)
+                                        {
+                                            extraBackdrop.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Backdrop, Url = fullUrl });
+                                        }
+                                        else if (string.Equals(type, "banner", StringComparison.OrdinalIgnoreCase) && extraBanner.Count < 2)
+                                        {
+                                            extraBanner.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Banner, Url = fullUrl });
+                                        }
+                                        else if (string.Equals(type, "clearlogo", StringComparison.OrdinalIgnoreCase) && extraLogo.Count < 2)
+                                        {
+                                            extraLogo.Add(new RemoteImageInfo { ProviderName = Name, Type = ImageType.Logo, Url = fullUrl });
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+                {
+                    Logger.LogDebug(ex, "[JellyEmu] Extra image fetching from TheGamesDB skipped for game ID {GameId}", gameId);
+                }
+                return (extraPrimary, extraBack, extraBackdrop, extraBanner, extraLogo);
+            }, cancellationToken);
+
+            await Task.WhenAll(boxartTask, extrasTask).ConfigureAwait(false);
+            var (boxFront, boxBack) = await boxartTask.ConfigureAwait(false);
+            var (extPrimary, extBack, extBackdrop, extBanner, extLogo) = await extrasTask.ConfigureAwait(false);
+
+            primaryImages.AddRange(boxFront);
+            foreach (var img in extPrimary)
+            {
+                if (!primaryImages.Any(i => i.Url == img.Url))
+                    primaryImages.Add(img);
             }
+            boxRearImages.AddRange(boxBack);
+            foreach (var img in extBack)
+            {
+                if (!boxRearImages.Any(i => i.Url == img.Url))
+                    boxRearImages.Add(img);
+            }
+            backdropImages.AddRange(extBackdrop);
+            bannerImages.AddRange(extBanner);
+            logoImages.AddRange(extLogo);
 
             // Order: Primary first so Jellyfin picks the primary cover art
             list.AddRange(primaryImages);

@@ -25,8 +25,9 @@ namespace JellyEmu.Providers
 
         protected HttpClient GetHttpClient()
         {
-            var client = HttpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.UserAgent);
+            var client = HttpClientFactory.CreateClient("JellyEmuMetadata");
+            if (!client.DefaultRequestHeaders.Contains("User-Agent"))
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", JellyEmuVersion.UserAgent);
             return client;
         }
 
@@ -130,7 +131,7 @@ namespace JellyEmu.Providers
                         if (root.TryGetProperty("background_image", out var bg) && bg.ValueKind != JsonValueKind.Null)
                         {
                             var imgUrl = bg.GetString();
-                            if (!string.IsNullOrWhiteSpace(imgUrl)) sr.ImageUrl = imgUrl;
+                            if (!string.IsNullOrWhiteSpace(imgUrl)) sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                         }
 
                         if (root.TryGetProperty("released", out var rel) && rel.ValueKind == JsonValueKind.String &&
@@ -173,7 +174,7 @@ namespace JellyEmu.Providers
                                 {
                                     var imgUrl = bg.GetString();
                                     if (!string.IsNullOrWhiteSpace(imgUrl))
-                                        sr.ImageUrl = imgUrl;
+                                        sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                                 }
 
                                 results.Add(sr);
@@ -327,7 +328,7 @@ namespace JellyEmu.Providers
                                     if (member.TryGetProperty("image", out var imgEl) && imgEl.ValueKind == JsonValueKind.String)
                                     {
                                         var imgUrl = imgEl.GetString();
-                                        if (!string.IsNullOrWhiteSpace(imgUrl)) pInfo.ImageUrl = imgUrl;
+                                        if (!string.IsNullOrWhiteSpace(imgUrl)) pInfo.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                                     }
 
                                     result.AddPerson(pInfo);
@@ -438,7 +439,7 @@ namespace JellyEmu.Providers
                         if (root.TryGetProperty("image", out var img) && img.ValueKind == JsonValueKind.String)
                         {
                             var imgUrl = img.GetString();
-                            if (!string.IsNullOrWhiteSpace(imgUrl)) sr.ImageUrl = imgUrl;
+                            if (!string.IsNullOrWhiteSpace(imgUrl)) sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                         }
 
                         return new[] { sr };
@@ -474,7 +475,7 @@ namespace JellyEmu.Providers
                             if (creator.TryGetProperty("image", out var imgEl) && imgEl.ValueKind == JsonValueKind.String)
                             {
                                 var imgUrl = imgEl.GetString();
-                                if (!string.IsNullOrWhiteSpace(imgUrl)) sr.ImageUrl = imgUrl;
+                                if (!string.IsNullOrWhiteSpace(imgUrl)) sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                             }
 
                             results.Add(sr);

@@ -408,7 +408,7 @@ export const ClientSettingsPage: React.FC = () => {
       className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6"
     >
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+      <div className="flex items-center justify-between gap-4 pb-5 border-b border-white/10">
         <div className="flex items-center gap-3">
           <Button
             isIconOnly
@@ -435,6 +435,56 @@ export const ClientSettingsPage: React.FC = () => {
               Configure global defaults, preferred system cores, and RetroAchievements
             </p>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
+            <Button
+              isIconOnly
+              variant="flat"
+              isDisabled={saving}
+              onPress={() => {
+                if (activeTab === 'system') void handleResetSystem();
+                else if (activeTab === 'ra') void handleResetRa();
+                else void handleResetGlobal();
+              }}
+              title={
+                activeTab === 'system'
+                  ? `Reset ${selectedSystem} Core`
+                  : activeTab === 'ra'
+                  ? 'Clear Credentials'
+                  : 'Reset Defaults'
+              }
+              aria-label={
+                activeTab === 'system'
+                  ? `Reset ${selectedSystem} Core`
+                  : activeTab === 'ra'
+                  ? 'Clear Credentials'
+                  : 'Reset Defaults'
+              }
+              className="w-10 h-10 min-w-10 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 shadow-md cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+          </motion.div>
+          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
+            <Button
+              isIconOnly
+              color={saved ? 'success' : 'primary'}
+              variant="shadow"
+              isLoading={saving}
+              onPress={() => {
+                if (activeTab === 'system') void handleSaveSystem();
+                else if (activeTab === 'ra') void handleSaveRa();
+                else void handleSaveGlobal();
+              }}
+              title={saved ? 'Saved' : 'Save Settings'}
+              aria-label={saved ? 'Saved' : 'Save Settings'}
+              className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
+            >
+              {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
+            </Button>
+          </motion.div>
         </div>
       </div>
 
@@ -567,34 +617,6 @@ export const ClientSettingsPage: React.FC = () => {
                       />
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-end gap-3 pt-2">
-                    <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
-                      <Button
-                        variant="flat"
-                        disabled={saving}
-                        startContent={<RotateCcw className="w-3.5 h-3.5" />}
-                        onPress={handleResetGlobal}
-                        className="font-medium text-xs px-4 bg-white/10 hover:bg-white/20 text-white border border-white/15 cursor-pointer"
-                      >
-                        Reset Defaults
-                      </Button>
-                    </motion.div>
-                    <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
-                      <Button
-                        isIconOnly
-                        color={saved ? 'success' : 'primary'}
-                        variant="shadow"
-                        isLoading={saving}
-                        onPress={handleSaveGlobal}
-                        title={saved ? 'Saved' : 'Save'}
-                        aria-label={saved ? 'Saved' : 'Save'}
-                        className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
-                      >
-                        {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
-                      </Button>
-                    </motion.div>
-                  </div>
                 </motion.div>
               </AnimatePresence>
             </Tab>
@@ -660,34 +682,6 @@ export const ClientSettingsPage: React.FC = () => {
                           No alternative cores available for {selectedSystem}. All preferences follow your Global Settings.
                         </div>
                       )}
-
-                      <div className="flex items-center justify-end gap-3 pt-2">
-                        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
-                          <Button
-                            variant="flat"
-                            disabled={saving}
-                            startContent={<RotateCcw className="w-3.5 h-3.5" />}
-                            onPress={handleResetSystem}
-                            className="font-medium text-xs px-4 bg-white/10 hover:bg-white/20 text-white border border-white/15 cursor-pointer"
-                          >
-                            Reset {selectedSystem} Core
-                          </Button>
-                        </motion.div>
-                        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
-                          <Button
-                            isIconOnly
-                            color={saved ? 'success' : 'primary'}
-                            variant="shadow"
-                            isLoading={saving}
-                            onPress={handleSaveSystem}
-                            title={saved ? 'Saved' : 'Save'}
-                            aria-label={saved ? 'Saved' : 'Save'}
-                            className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
-                          >
-                            {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
-                          </Button>
-                        </motion.div>
-                      </div>
                     </div>
                   )}
                 </motion.div>
@@ -841,33 +835,6 @@ export const ClientSettingsPage: React.FC = () => {
                         Test Connection
                       </Button>
                     </motion.div>
-                    <div className="flex items-center gap-3">
-                      <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
-                        <Button
-                          variant="flat"
-                          disabled={saving}
-                          startContent={<RotateCcw className="w-3.5 h-3.5" />}
-                          onPress={handleResetRa}
-                          className="font-medium text-xs px-4 bg-white/10 hover:bg-white/20 text-white border border-white/15 cursor-pointer"
-                        >
-                          Clear Credentials
-                        </Button>
-                      </motion.div>
-                      <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
-                        <Button
-                          isIconOnly
-                          color={saved ? 'success' : 'primary'}
-                          variant="shadow"
-                          isLoading={saving}
-                          onPress={handleSaveRa}
-                          title={saved ? 'Saved' : 'Save'}
-                          aria-label={saved ? 'Saved' : 'Save'}
-                          className="w-10 h-10 min-w-10 rounded-xl cursor-pointer"
-                        >
-                          {!saving && (saved ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />)}
-                        </Button>
-                      </motion.div>
-                    </div>
                   </div>
                 </motion.div>
               </AnimatePresence>

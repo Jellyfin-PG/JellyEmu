@@ -50,9 +50,16 @@ namespace JellyEmu
         public static string UnprotectConfigSecret(string? value, string fieldName)
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
-            return Instance?.Crypto != null
-                ? Instance.Crypto.Unprotect(value, $"config:{fieldName}")
-                : value;
+            if (Instance?.Crypto == null) return value;
+
+            try
+            {
+                return Instance.Crypto.Unprotect(value, $"config:{fieldName}");
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException || ex is FormatException)
+            {
+                return string.Empty;
+            }
         }
 
         private bool ProtectConfigSecrets(PluginConfiguration cfg)
@@ -61,8 +68,24 @@ namespace JellyEmu
 
             string ProtectField(string val, string name)
             {
-                if (string.IsNullOrEmpty(val) || JellyEmuCryptoService.IsProtected(val))
+                if (string.IsNullOrEmpty(val))
                     return val;
+
+                if (JellyEmuCryptoService.IsProtected(val))
+                {
+                    try
+                    {
+                        Crypto.Unprotect(val, $"config:{name}");
+                        return val;
+                    }
+                    catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException || ex is FormatException)
+                    {
+                        Console.Error.WriteLine($"[JellyEmu] Config secret '{name}' could not be decrypted ({ex.GetType().Name}) and was cleared. Please re-enter it in JellyEmu Settings.");
+                        changed = true;
+                        return string.Empty;
+                    }
+                }
+
                 changed = true;
                 return Crypto.Protect(val, $"config:{name}");
             }

@@ -27,8 +27,9 @@ namespace JellyEmu.Providers
 
         protected HttpClient GetHttpClient()
         {
-            var client = HttpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Add("User-Agent", JellyEmuVersion.BrowserUserAgent);
+            var client = HttpClientFactory.CreateClient("JellyEmuMetadata");
+            if (!client.DefaultRequestHeaders.Contains("User-Agent"))
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", JellyEmuVersion.BrowserUserAgent);
             return client;
         }
 
@@ -164,7 +165,7 @@ namespace JellyEmu.Providers
 
                                 if (links.TryGetProperty("boxArtImage", out var boxArt) && boxArt.TryGetProperty("href", out var boxHref))
                                 {
-                                    sr.ImageUrl = NormalizeImageUrl(boxHref.GetString());
+                                    sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(NormalizeImageUrl(boxHref.GetString()));
                                 }
                             }
 
@@ -273,7 +274,7 @@ namespace JellyEmu.Providers
 
                             if (!string.IsNullOrEmpty(imgUrl))
                             {
-                                sr.ImageUrl = NormalizeImageUrl(imgUrl);
+                                sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(NormalizeImageUrl(imgUrl));
                             }
 
                             if (prod.TryGetProperty("releaseDate", out var rdProp) &&
