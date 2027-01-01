@@ -107,6 +107,7 @@ namespace JellyEmu
                 Name                 = "JellyEmuConfigPage",
                 DisplayName          = "JellyEmu",
                 EnableInMainMenu     = true,
+                MenuIcon             = "sports_esports",
                 EmbeddedResourcePath = $"{GetType().Namespace}.Configuration.configPage.html"
             }
         };
