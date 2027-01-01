@@ -30,7 +30,7 @@
     <img src="https://img.shields.io/badge/Google%20Groups-Join%20Community-4285F4?logo=google&logoColor=white" alt="Google Groups" />
   </a>
 
-  <a href="https://ko-fi.com/grimmdev">
+  <a href="https://ko-fi.com/jellyemu">
     <img src="https://img.shields.io/badge/Kofi-Support%20JellyEmu-FF424D?logo=kofi&logoColor=white" alt="Kofi" />
   </a>
 

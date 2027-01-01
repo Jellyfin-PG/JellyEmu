@@ -93,7 +93,7 @@ export const AboutTab: React.FC = () => {
               </Button>
               <Button
                 as="a"
-                href="https://ko-fi.com/grimmdev"
+                href="https://ko-fi.com/jellyemu"
                 target="_blank"
                 rel="noopener noreferrer"
                 size="sm"
