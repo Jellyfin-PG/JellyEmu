@@ -80,39 +80,7 @@
   <em>Click on an image to view it full size.</em>
 </p>
 
----
-
-## Optional MCP Server
-
-JellyEmu includes an optional built-in **Model Context Protocol (MCP)** server at `/jellyemu/mcp` so AI assistants can inspect your library, diagnose launch or BIOS issues, check playtime stats, and (if allowed) manage preferences, save shares, and firmware settings.
-
-It is **disabled by default** and can be toggled on or off anytime in **JellyEmu Settings → MCP Server**.
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude" />
-  <img src="https://img.shields.io/badge/ChatGPT%20%2F%20OpenAI-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI" />
-  <img src="https://img.shields.io/badge/Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini" />
-  <img src="https://img.shields.io/badge/GitHub%20Copilot-000000?style=for-the-badge&logo=githubcopilot&logoColor=white" alt="GitHub Copilot" />
-  <img src="https://img.shields.io/badge/Perplexity-1FB8CD?style=for-the-badge&logo=perplexity&logoColor=white" alt="Perplexity" />
-  <img src="https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama" />
-</p>
-
-### Security & Control
-- **Off by default** — returns `403 Forbidden` unless explicitly enabled by an admin.
-- **Scoped Bearer tokens (`je_mcp_...`)** — stored hashed with SHA-256, tied to a specific Jellyfin user, and revocable anytime.
-- **Tiered permissions & per-tool toggles** — choose `read` (default), `user_write`, and/or `admin`, and exclude individual tools per token.
-- **No secret leakage** — `get_server_health` returns booleans only, and `get_preferences` / `set_preferences` redact and block credential keys (tokens, secrets, passwords, API keys).
-- **Tool discovery** — supports standard MCP JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`.
-
-### Available Tools (21)
-
-| Tier | Tools |
-| :--- | :--- |
-| **`read`** *(14)* | `get_server_health`, `list_platforms`, `list_games`, `get_game_details`, `diagnose_game`, `get_bios_status`, `get_user_stats`, `get_top_games`, `get_active_sessions`, `list_saves`, `get_preferences`, `get_input_mapping`, `list_cosmetics`, `list_marketplace_feeds` |
-| **`user_write`** *(4)* | `set_preferences`, `set_profile_cosmetics`, `create_save_share`, `revoke_save_share` |
-| **`admin`** *(3)* | `set_active_bios`, `refresh_bios_scan`, `delete_save` *(requires `confirm: true`)* |
-
----
+--
 
 <div align="center">
 
