@@ -343,6 +343,11 @@ namespace JellyEmu.Controllers
                 .GroupBy(i => i.Md5, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+            var installedBySha1 = installed
+                .Where(i => !string.IsNullOrEmpty(i.Sha1))
+                .GroupBy(i => i.Sha1, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
             var installedByName = installed
                 .Where(i => !string.IsNullOrEmpty(i.FileName))
                 .GroupBy(i => i.FileName, StringComparer.OrdinalIgnoreCase)
@@ -366,18 +371,41 @@ namespace JellyEmu.Controllers
                         .Select(fg =>
                         {
                             var f = fg.First();
-                            bool isFound = false;
-                            bool isActive = false;
-                            string status = "Missing";
-                            string? activePath = null;
+                            BiosInfo? match = null;
 
-                            if (installedByName.TryGetValue(f.FileNameOnly, out var instByName))
+                            // 1. Prefer exact filename match first (cores look for specific filenames)
+                            installedByName.TryGetValue(f.FileNameOnly, out match);
+
+                            // 2. Fallback to exact MD5 match (catches alternate extensions/filenames like sl31253.rom -> sl31253.bin)
+                            if (match == null)
                             {
-                                isFound = true;
-                                isActive = instByName.IsActive;
-                                status = instByName.Status;
-                                activePath = instByName.RelativePath;
+                                foreach (var candidate in fg)
+                                {
+                                    if (!string.IsNullOrEmpty(candidate.Md5) && installedByMd5.TryGetValue(candidate.Md5, out var byMd5))
+                                    {
+                                        match = byMd5;
+                                        break;
+                                    }
+                                }
                             }
+
+                            // 3. Fallback to exact SHA1 match
+                            if (match == null)
+                            {
+                                foreach (var candidate in fg)
+                                {
+                                    if (!string.IsNullOrEmpty(candidate.Sha1) && installedBySha1.TryGetValue(candidate.Sha1, out var bySha1))
+                                    {
+                                        match = bySha1;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            bool isFound = match != null;
+                            bool isActive = match?.IsActive ?? false;
+                            string status = match?.Status ?? "Missing";
+                            string? activePath = match?.RelativePath;
 
                             return new
                             {
@@ -462,6 +490,91 @@ namespace JellyEmu.Controllers
         }
 
         /// <summary>
+        /// Returns decrypted plugin secret fields to elevated administrators so the config UI can display masked values with a visibility toggle.
+        /// Path: GET /jellyemu/config/secrets
+        /// </summary>
+        [HttpGet("/jellyemu/config/secrets")]
+        [Authorize(Policy = "RequiresElevation")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public IActionResult GetConfigSecrets()
+        {
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            Response.Headers["Pragma"] = "no-cache";
+
+            var cfg = Plugin.Instance?.Configuration;
+            if (cfg == null) return Ok(new { });
+
+            return Ok(new
+            {
+                IgdbClientSecret = Plugin.UnprotectConfigSecret(cfg.IgdbClientSecret, nameof(PluginConfiguration.IgdbClientSecret)),
+                SteamGridDbApiKey = Plugin.UnprotectConfigSecret(cfg.SteamGridDbApiKey, nameof(PluginConfiguration.SteamGridDbApiKey)),
+                RawgApiKey = Plugin.UnprotectConfigSecret(cfg.RawgApiKey, nameof(PluginConfiguration.RawgApiKey)),
+                TheGamesDbApiKey = Plugin.UnprotectConfigSecret(cfg.TheGamesDbApiKey, nameof(PluginConfiguration.TheGamesDbApiKey)),
+                RommPassword = Plugin.UnprotectConfigSecret(cfg.RommPassword, nameof(PluginConfiguration.RommPassword)),
+            });
+        }
+
+        /// <summary>
+        /// Unified proxy for external metadata provider preview images (TheGamesDB, IGDB, RAWG, GOG,
+        /// Hasheous, SteamGridDB, ScreenScraper, Wikimedia, RetroAchievements, Lexaloffle).
+        /// Prevents Cloudflare/hotlink 403s and COEP: require-corp blocks in browsers.
+        /// Path: GET /jellyemu/metadata/image
+        /// </summary>
+        [HttpGet("/jellyemu/metadata/image")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public Task<IActionResult> ProxyMetadataImage([FromQuery] string? url)
+            => ProxyAllowListedImageAsync(url);
+
+        /// <summary>
+        /// Backwards-compatible alias for TheGamesDB CDN image proxying.
+        /// Path: GET /jellyemu/thegamesdb/image
+        /// </summary>
+        [HttpGet("/jellyemu/thegamesdb/image")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public Task<IActionResult> ProxyTheGamesDbImage([FromQuery] string? url)
+            => ProxyAllowListedImageAsync(url);
+
+        private async Task<IActionResult> ProxyAllowListedImageAsync(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                return BadRequest("Invalid image URL.");
+
+            if (!JellyEmu.Utilities.MetadataImageProxy.IsAllowedUri(uri))
+                return BadRequest("Disallowed image URL.");
+
+            try
+            {
+                var client = HttpClientFactory.CreateClient();
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", JellyEmuVersion.UserAgent);
+                using var response = await client.GetAsync(uri, HttpContext.RequestAborted).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                    return NotFound();
+
+                var contentType = response.Content.Headers.ContentType?.MediaType;
+                if (string.IsNullOrEmpty(contentType))
+                    contentType = "image/jpeg";
+                if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    return BadRequest("Upstream response is not an image.");
+
+                var bytes = await response.Content.ReadAsByteArrayAsync(HttpContext.RequestAborted).ConfigureAwait(false);
+                Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+                Response.Headers["Cache-Control"] = "public, max-age=604800";
+                return File(bytes, contentType);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug(ex, "[JellyEmu] Failed to proxy metadata image {Url}", uri);
+                return NotFound();
+            }
+        }
+
+        /// <summary>
         /// Serves modular configuration JavaScript files from embedded resources.
         /// Path: GET /jellyemu/config/js/{name}
         /// </summary>
@@ -526,7 +639,6 @@ namespace JellyEmu.Controllers
                     var rawTitle = element.GetProperty("title").GetString() ?? "";
                     var rawBody = element.TryGetProperty("body", out var bElProp) ? (bElProp.GetString() ?? "") : "";
 
-                    var labels = new List<string>();
                     string category = "";
                     bool isStructured = false;
 
@@ -535,7 +647,6 @@ namespace JellyEmu.Controllers
                         foreach (var l in labelsArray.EnumerateArray())
                         {
                             var name = l.GetProperty("name").GetString() ?? "";
-                            labels.Add(name);
 
                             var lowerName = name.ToLowerInvariant();
                             if (lowerName.StartsWith("jellyemu:"))

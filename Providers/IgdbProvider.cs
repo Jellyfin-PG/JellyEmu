@@ -139,7 +139,7 @@ namespace JellyEmu.Providers
                             {
                                 var cIdStr = cId.GetString();
                                 if (!string.IsNullOrWhiteSpace(cIdStr))
-                                    searchResult.ImageUrl = $"https://images.igdb.com/igdb/image/upload/t_cover_big/{cIdStr}.jpg";
+                                    searchResult.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl($"https://images.igdb.com/igdb/image/upload/t_cover_big/{cIdStr}.jpg");
                             }
 
                             return new[] { searchResult };
@@ -189,7 +189,7 @@ namespace JellyEmu.Providers
                             {
                                 var cIdStr = cId.GetString();
                                 if (!string.IsNullOrWhiteSpace(cIdStr))
-                                    searchResult.ImageUrl = $"https://images.igdb.com/igdb/image/upload/t_cover_big/{cIdStr}.jpg";
+                                    searchResult.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl($"https://images.igdb.com/igdb/image/upload/t_cover_big/{cIdStr}.jpg");
                             }
 
                             results.Add(searchResult);

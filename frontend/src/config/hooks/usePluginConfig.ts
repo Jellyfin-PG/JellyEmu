@@ -14,7 +14,26 @@ export function usePluginConfig() {
       setLoading(true);
       setError(null);
       const data = await jellyfinApi.getPluginConfig();
-      setConfig(data || {});
+      const merged: PluginConfiguration = { ...(data || {}) };
+      try {
+        const res = await fetch(jellyfinApi.getApiUrl('/jellyemu/config/secrets'), {
+          headers: jellyfinApi.getAuthHeaders(),
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const secrets = await res.json();
+          if (secrets && typeof secrets === 'object') {
+            for (const key of ['IgdbClientSecret', 'SteamGridDbApiKey', 'RawgApiKey', 'TheGamesDbApiKey', 'RommPassword'] as const) {
+              if (typeof secrets[key] === 'string') {
+                merged[key] = secrets[key];
+              }
+            }
+          }
+        }
+      } catch {
+        // Keep base config values if the secrets endpoint isn't available
+      }
+      setConfig(merged);
     } catch (err: any) {
       console.error('[JellyEmu] Failed loading config:', err);
       setError(err?.message || 'Failed to load configuration');

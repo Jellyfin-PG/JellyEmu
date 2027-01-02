@@ -21,7 +21,7 @@ namespace JellyEmu.Providers
 
         protected HttpClient GetHttpClient()
         {
-            var client = HttpClientFactory.CreateClient();
+            var client = HttpClientFactory.CreateClient("JellyEmuMetadata");
             if (!client.DefaultRequestHeaders.Contains("User-Agent"))
             {
                 client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"{JellyEmuVersion.UserAgent} (https://github.com/Jellyfin-PG/JellyEmu)");
@@ -136,7 +136,7 @@ namespace JellyEmu.Providers
                             {
                                 var imgUrl = src.GetString();
                                 if (!string.IsNullOrWhiteSpace(imgUrl))
-                                    sr.ImageUrl = imgUrl;
+                                    sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                             }
 
                             return new[] { sr };
@@ -200,7 +200,7 @@ namespace JellyEmu.Providers
                                 {
                                     var imgUrl = src.GetString();
                                     if (!string.IsNullOrWhiteSpace(imgUrl))
-                                        sr.ImageUrl = imgUrl;
+                                        sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(imgUrl);
                                 }
 
                                 pageList.Add((index, sr));

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardBody, Input, Switch, Chip } from '@heroui/react';
-import { Cloud, Lock, User, RefreshCw, Trophy, Camera, Library } from 'lucide-react';
+import { Cloud, Lock, User, RefreshCw, Trophy, Camera, Library, Eye, EyeOff } from 'lucide-react';
 import { PluginConfiguration } from '../../../types/config';
+
+const isEncrypted = (val?: string) => typeof val === 'string' && val.startsWith('JEENCv1:');
 
 interface RommSectionProps {
   config: PluginConfiguration;
@@ -9,6 +11,7 @@ interface RommSectionProps {
 }
 
 export const RommSection: React.FC<RommSectionProps> = ({ config, onUpdate }) => {
+  const [showPassword, setShowPassword] = useState(false);
   return (
     <div className="space-y-6">
       <div>
@@ -80,12 +83,23 @@ export const RommSection: React.FC<RommSectionProps> = ({ config, onUpdate }) =>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-300">Romm Password</label>
                   <Input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     size="sm"
                     placeholder="••••••••"
-                    value={config.RommPassword || ''}
+                    value={isEncrypted(config.RommPassword) ? '' : config.RommPassword || ''}
                     onValueChange={(val) => onUpdate('RommPassword', val)}
                     startContent={<Lock className="w-4 h-4 text-slate-400" />}
+                    endContent={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(prev => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        className="text-slate-400 hover:text-white transition-colors focus:outline-none p-0.5"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    }
                     variant="bordered"
                   />
                 </div>

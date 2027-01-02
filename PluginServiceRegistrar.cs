@@ -30,6 +30,11 @@ namespace JellyEmu
                 client.Timeout = TimeSpan.FromMinutes(5);
             });
 
+            serviceCollection.AddHttpClient("JellyEmuMetadata", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(12);
+            });
+
             serviceCollection.AddSingleton<PlatformResolver>();
 
             serviceCollection.AddSingleton<JellyEmuEjsManager>();

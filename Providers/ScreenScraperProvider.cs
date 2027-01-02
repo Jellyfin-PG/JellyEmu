@@ -52,7 +52,7 @@ namespace JellyEmu.Providers
 
         protected HttpClient GetHttpClient()
         {
-            var client = HttpClientFactory.CreateClient();
+            var client = HttpClientFactory.CreateClient("JellyEmuMetadata");
             if (!client.DefaultRequestHeaders.Contains("User-Agent"))
             {
                 client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"{SoftName}/1.0");
@@ -644,7 +644,7 @@ namespace JellyEmu.Providers
             var boxUrl = ExtractMediaUrl(jeu, "box-2d", targetRegion) ?? ExtractMediaUrl(jeu, "box-3d", targetRegion);
             if (!string.IsNullOrEmpty(boxUrl))
             {
-                sr.ImageUrl = boxUrl;
+                sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(boxUrl);
             }
 
             return sr;
@@ -705,7 +705,7 @@ namespace JellyEmu.Providers
             var boxUrl = ExtractMediaUrl(jeu, "box-2d", targetRegion) ?? ExtractMediaUrl(jeu, "box-3d", targetRegion);
             if (!string.IsNullOrEmpty(boxUrl))
             {
-                sr.ImageUrl = boxUrl;
+                sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl(boxUrl);
             }
 
             return sr;

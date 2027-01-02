@@ -233,7 +233,7 @@ namespace JellyEmu.Controllers
             }
             catch (Exception ex)
             {
-                Logger.LogWarning(ex, "[JellyEmu] Failed to download cosmetics pack from {Url}", rawUrl);
+                Logger.LogWarning(ex, "[JellyEmu] Failed to download cosmetics pack from {Url}", SanitizeForLog(rawUrl));
                 return BadRequest(new { success = false, message = "Failed to download cosmetics pack zip." });
             }
 

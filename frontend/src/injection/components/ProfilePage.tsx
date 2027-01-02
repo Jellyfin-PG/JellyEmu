@@ -31,8 +31,9 @@ import {
 import { injectionService } from '../services/injectionService';
 
 async function syncJellyfinPrimaryImage(userId: string, preset: AvatarPreset): Promise<void> {
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(userId)) return;
   try {
-    const url = jellyfinApi.getApiUrl(`Users/${userId}/Images/Primary`);
+    const url = jellyfinApi.getApiUrl(`Users/${encodeURIComponent(userId)}/Images/Primary`);
     if (preset.id === 'default' || !preset.svg) {
       await fetch(url, {
         method: 'DELETE',

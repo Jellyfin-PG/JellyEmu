@@ -100,7 +100,7 @@ namespace JellyEmu.Providers
                                         var imageId = attr.TryGetProperty("value", out var valProp) ? valProp.GetString() : null;
                                         if (!string.IsNullOrEmpty(imageId) && (attrName == "BoxArt" || attrName == "Front"))
                                         {
-                                            sr.ImageUrl = $"https://hasheous.org/api/v1/images/{imageId}";
+                                            sr.ImageUrl = JellyEmu.Utilities.MetadataImageProxy.ToProxiedUrl($"https://hasheous.org/api/v1/images/{imageId}");
                                             break;
                                         }
                                     }

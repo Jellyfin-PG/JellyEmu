@@ -7,6 +7,7 @@ namespace JellyEmu.Services
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<IgdbClientService> _logger;
+        private readonly SemaphoreSlim _tokenLock = new(1, 1);
         private string _accessToken = string.Empty;
         private DateTime _tokenExpiration = DateTime.MinValue;
 
@@ -27,10 +28,14 @@ namespace JellyEmu.Services
             if (!string.IsNullOrEmpty(_accessToken) && DateTime.UtcNow < _tokenExpiration)
                 return _accessToken;
 
+            await _tokenLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (!string.IsNullOrEmpty(_accessToken) && DateTime.UtcNow < _tokenExpiration)
+                    return _accessToken;
+
                 var url = $"https://id.twitch.tv/oauth2/token?client_id={ClientId}&client_secret={ClientSecret}&grant_type=client_credentials";
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient("JellyEmuMetadata");
                 var response = await client.PostAsync(url, null, cancellationToken).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
                 {
@@ -40,10 +45,15 @@ namespace JellyEmu.Services
                     _tokenExpiration = DateTime.UtcNow.AddSeconds(doc.RootElement.GetProperty("expires_in").GetInt32() - 60);
                     return _accessToken;
                 }
+                _logger.LogWarning("[JellyEmu] Twitch/IGDB token request failed with HTTP {StatusCode}. Verify Twitch Client ID and Client Secret.", (int)response.StatusCode);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "[JellyEmu] Failed to get IGDB access token");
+            }
+            finally
+            {
+                _tokenLock.Release();
             }
 
             return string.Empty;
@@ -51,7 +61,7 @@ namespace JellyEmu.Services
 
         public async Task<HttpClient> GetIgdbClientAsync(CancellationToken cancellationToken)
         {
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient("JellyEmuMetadata");
             var token = await GetTokenAsync(cancellationToken).ConfigureAwait(false);
             
             if (string.IsNullOrEmpty(token)) return client;

@@ -68,7 +68,12 @@
                 renderTab(html);
             })
             .catch(function(err) {
-                container.innerHTML = '<div style="color: #FF4444; padding: 2em;">Failed to load tab view: ' + err + '</div>';
+                var errDiv = document.createElement('div');
+                errDiv.style.color = '#FF4444';
+                errDiv.style.padding = '2em';
+                errDiv.textContent = 'Failed to load tab view: ' + err;
+                container.textContent = '';
+                container.appendChild(errDiv);
             });
         }
     };
