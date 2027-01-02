@@ -80,7 +80,7 @@
   <em>Click on an image to view it full size.</em>
 </p>
 
---
+---
 
 <div align="center">
 
