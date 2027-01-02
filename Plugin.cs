@@ -422,6 +422,12 @@ namespace JellyEmu
         public bool EnablePublicShowcase { get; set; } = true;
 
         /// <summary>
+        /// Enables or disables the built-in MCP (Model Context Protocol) server endpoint at /jellyemu/mcp.
+        /// Disabled by default for security; admins can toggle it on in JellyEmu Settings.
+        /// </summary>
+        public bool EnableMcpServer { get; set; } = false;
+
+        /// <summary>
         /// URL to a JellyEmu Cosmetics Pack release zip for startup offline sync.
         /// </summary>
         public string CosmeticsPackUrl { get; set; } = "https://github.com/Jellyfin-PG/JellyEmu-Cosmetics/releases/latest/download/jellyemu-core-pack.zip";

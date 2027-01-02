@@ -59,6 +59,7 @@ namespace JellyEmu
             serviceCollection.AddSingleton<ScreenScraperService>();
             serviceCollection.AddSingleton<JellyEmuNetplayService>();
             serviceCollection.AddSingleton<JellyEmuStreamService>();
+            serviceCollection.AddSingleton<JellyEmuMcpService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<JellyEmuNetplayService>());
             serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, NetplayStartupFilter>();
             serviceCollection.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, StreamuStartupFilter>();

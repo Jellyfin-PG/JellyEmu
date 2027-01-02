@@ -19,6 +19,7 @@ export interface PluginConfiguration {
   MarketplaceConfigured?: boolean;
   MarketplaceFeedUrl?: string;
   EnablePublicShowcase?: boolean;
+  EnableMcpServer?: boolean;
   CosmeticsPackUrl?: string;
   GamesLibraryPath?: string;
   ScreenshotsFolder?: string;

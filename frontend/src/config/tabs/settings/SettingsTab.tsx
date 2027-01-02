@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Input, Button, Tooltip } from '@heroui/react';
-import { Search, Sparkles, HardDrive, Radio, Cpu, Layers, Save, Check, MonitorPlay } from 'lucide-react';
+import { Search, Sparkles, HardDrive, Radio, Cpu, Layers, Save, Check, MonitorPlay, Bot } from 'lucide-react';
 import { PluginConfiguration } from '../../../types/config';
 import { ScrapersSection } from './ScrapersSection';
 import { BiosSection } from './BiosSection';
 import { NetplaySection } from './NetplaySection';
 import { StreamuSection } from './StreamuSection';
 import { SystemSection } from './SystemSection';
+import { McpSection } from './McpSection';
 
 interface SettingsTabProps {
   config: PluginConfiguration;
@@ -16,7 +17,7 @@ interface SettingsTabProps {
   saveSuccess?: boolean;
 }
 
-type CategoryType = 'all' | 'metadata' | 'emulation' | 'netplay' | 'streamu' | 'system';
+type CategoryType = 'all' | 'metadata' | 'emulation' | 'netplay' | 'streamu' | 'system' | 'mcp';
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
   config,
@@ -34,6 +35,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     { id: 'netplay', label: 'Netplay', icon: Radio },
     { id: 'streamu', label: 'Streamu', icon: MonitorPlay },
     { id: 'system', label: 'System & Storage', icon: Cpu },
+    { id: 'mcp', label: 'MCP Server', icon: Bot },
     { id: 'emulation', label: 'Emulation & BIOS', icon: HardDrive },
   ];
 
@@ -120,6 +122,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
         {shouldShow('system') && (
           <SystemSection config={config} onUpdate={onUpdate} />
+        )}
+
+        {shouldShow('mcp') && (
+          <McpSection config={config} onUpdate={onUpdate} />
         )}
 
         {/* BIOS Section placed at the bottom */}

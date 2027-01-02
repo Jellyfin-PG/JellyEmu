@@ -203,6 +203,8 @@ namespace JellyEmu
                 { "2048", "2048" },
                 // GameCube
                 { "gamecube", "GameCube" }, { "nintendo gamecube", "GameCube" }, { "gc", "GameCube" },
+                // Dreamcast
+                { "dreamcast", "Dreamcast" }, { "dc", "Dreamcast" }, { "sega dreamcast", "Dreamcast" },
             };
 
         private static readonly Dictionary<string, string> UnambiguousExtensions =
@@ -263,7 +265,6 @@ namespace JellyEmu
         public static readonly Dictionary<string, string> LibraryOnlyAliases =
             new(StringComparer.OrdinalIgnoreCase)
             {
-                { "dreamcast", "Dreamcast" }, { "dc", "Dreamcast" }, { "sega dreamcast", "Dreamcast" },
                 { "ps3", "PlayStation 3" }, { "playstation 3", "PlayStation 3" }, { "play station 3", "PlayStation 3" },
                 { "xbox", "Xbox" }, { "xbox 360", "Xbox 360" }, { "x360", "Xbox 360" },
                 { "wii", "Wii" }, { "nintendo wii", "Wii" }, { "wii u", "Wii U" }, { "wiiu", "Wii U" },
