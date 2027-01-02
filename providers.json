@@ -3,9 +3,9 @@
     "name": "Vimm's Lair",
     "domain": "vimm.net",
     "searchUrl": "https://vimm.net/vault/?p=list&q={query}",
-    "searchRegex": "<td[^>]*>(?<system>[^<]+)</td>\\s*<td[^>]*>(?:<a href=\"[^\"]*\"[^>]*style=\"display:\\s*none\"[^>]*>.*?</a>\\s*|<a href\\s*=\\s*\"[^\"]*\"></a>\\s*)?<a href\\s*=\\s*\"(?<url>/vault/(?<id>\\d+))\"[^>]*>(?<title>[^<]+)</a>(?<extra>.*?)</td>(?:\\s*<td[^>]*>(?<regions>.*?)</td>\\s*<td[^>]*>(?<version>[^<]*)</td>\\s*<td[^>]*>(?<languages>[^<]*)</td>)?",
+    "searchRegex": "<td[^>]*>(?<system>[^<]+)</td>\\s*<td[^>]*>(?:<img[^>]*>\\s*)*(?:<a href=\"[^\"]*\"[^>]*style=\"display:\\s*none\"[^>]*>.*?</a>\\s*|<a href\\s*=\\s*\"[^\"]*\"></a>\\s*)?<a href\\s*=\\s*\"(?<url>/vault/(?<id>\\d+))\"[^>]*>(?<title>[^<]+)</a>(?<extra>.*?)</td>(?:\\s*<td[^>]*>(?<regions>.*?)</td>\\s*<td[^>]*>(?<version>[^<]*)</td>\\s*<td[^>]*>(?<languages>[^<]*)</td>)?",
     "browseUrl": "https://vimm.net/vault/?p=list&system={system}&section={letter}",
-    "browseRegex": "<td[^>]*>(?:<a href=\"[^\"]*\"[^>]*style=\"display:\\s*none\"[^>]*>.*?</a>\\s*|<a href\\s*=\\s*\"[^\"]*\"></a>\\s*)?<a href\\s*=\\s*\"(?<url>/vault/(?<id>\\d+))\"[^>]*>(?<title>[^<]+)</a>(?<extra>.*?)</td>(?:\\s*<td[^>]*>(?<regions>.*?)</td>\\s*<td[^>]*>(?<version>[^<]*)</td>\\s*<td[^>]*>(?<languages>[^<]*)</td>)?",
+    "browseRegex": "<td[^>]*>(?:<img[^>]*>\\s*)*(?:<a href=\"[^\"]*\"[^>]*style=\"display:\\s*none\"[^>]*>.*?</a>\\s*|<a href\\s*=\\s*\"[^\"]*\"></a>\\s*)?<a href\\s*=\\s*\"(?<url>/vault/(?<id>\\d+))\"[^>]*>(?<title>[^<]+)</a>(?<extra>.*?)</td>(?:\\s*<td[^>]*>(?<regions>.*?)</td>\\s*<td[^>]*>(?<version>[^<]*)</td>\\s*<td[^>]*>(?<languages>[^<]*)</td>)?",
     "thumbnailUrl": "https://dl.{domain}/image.php?type=box&id={id}",
     "downloadActionRegex": "<form\\s+([^>]*id=\"dl_form\"[^>]*)>",
     "downloadMediaIdRegexes": [
@@ -43,11 +43,11 @@
   },
   {
     "name": "CoolROM",
-    "domain": "coolrom.com.au",
-    "searchUrl": "https://coolrom.com.au/search?q={query}",
-    "searchRegex": "<a[^>]+href=\"(?:\\/roms\\/(?<systemSlug>[^\\/]+)\\/|https?:\\/\\/[^\\/]+\\/roms\\/(?<systemSlug>[^\\/]+)\\/)\"[^>]*>(?<system>[^<]+)<\\/a>\\s*(?:&raquo;|»|&raquo)\\s*<a[^>]+href=\"(?<url>(?:\\/roms\\/[^\\/]+\\/(?<id>\\d+)\\/[^\"]+\\.php|https?:\\/\\/[^\\/]+\\/roms\\/[^\\/]+\\/(?<id>\\d+)\\/[^\"]+\\.php))\"[^>]*>(?<title>[^<]+)<\\/a>",
-    "browseUrl": "https://coolrom.com.au/roms/{system}/{letter}/",
-    "browseRegex": "<a[^>]+href=\"(?<url>(?:\\/roms\\/[^\\/]+\\/(?<id>\\d+)\\/[^\"]+\\.php|https?:\\/\\/[^\\/]+\\/roms\\/[^\\/]+\\/(?<id>\\d+)\\/[^\"]+\\.php))\"[^>]*>(?<title>[^<]+)<\\/a>",
+    "domain": "coolrom.com",
+    "searchUrl": "https://coolrom.com/search?q={query}",
+    "searchRegex": "<a class=\"crs-row[^\"]*\" href=\"(?<url>/roms/(?<systemSlug>[^/\"]+)/(?<id>\\d+)/[^\"]+\\.php)\">(?:(?!</a>).)*?<span class=\"crs-ttl\">(?<title>[^<]+)</span><span class=\"crs-sub\">(?<system>[^<&]+?)\\s*(?:&middot;|<)",
+    "browseUrl": "https://coolrom.com/roms/{system}/{letter}/",
+    "browseRegex": "<div class=\"crb-lrow\"[^>]*><a href=\"(?<url>/roms/[^/\"]+/(?<id>\\d+)/[^\"]+\\.php)\"[^>]*>(?<title>[^<]+)",
     "thumbnailUrl": "https://{domain}/screenshots/{system}/{title}.jpg",
     "downloadActionRegex": "<form\\s+([^>]*action=\"[^\"]*downloader\\.php\"[^>]*)>",
     "downloadMediaIdRegexes": [
