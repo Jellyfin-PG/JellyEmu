@@ -6,45 +6,16 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/Jellyfin-PG/JellyEmu/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/Jellyfin-PG/JellyEmu/release.yml" />
-  </a>
-
-  <a href="https://github.com/Jellyfin-PG/JellyEmu/releases">
-    <img src="https://img.shields.io/github/downloads/Jellyfin-PG/JellyEmu/total?label=downloads" />
-  </a>
-
-  <a href="https://github.com/orgs/Jellyfin-PG/projects/2">
-    <img src="https://img.shields.io/badge/Project-Board-blue" />
-  </a>
-
-  <a href="https://github.com/Jellyfin-PG/JellyEmu/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Jellyfin-PG/JellyEmu/ci.yml?branch=main&label=CI%20%26%20Tests" alt="CI Status" />
-  </a>
-  
-  <a href="https://github.com/Jellyfin-PG/JellyEmu/actions/workflows/codeql.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Jellyfin-PG/JellyEmu/codeql.yml?branch=main&label=CodeQL%20Security" alt="CodeQL Status" />
-  </a>
-
-  <a href="https://groups.google.com/u/1/g/jellyemu">
-    <img src="https://img.shields.io/badge/Google%20Groups-Join%20Community-4285F4?logo=google&logoColor=white" alt="Google Groups" />
-  </a>
-
-  <a href="https://ko-fi.com/jellyemu">
-    <img src="https://img.shields.io/badge/Kofi-Support%20JellyEmu-FF424D?logo=kofi&logoColor=white" alt="Kofi" />
-  </a>
-
-  <a href="https://discord.gg/r3nTJdn7Vd">
-    <img src="https://img.shields.io/badge/JellyEmu-Discord-5865F2?logo=discord&logoColor=white" alt="JellyEmu Discord" />
-  </a>
-  
-  <a href="https://discord.gg/rxZZHhpZQ8">
-    <img src="https://img.shields.io/badge/JellyfinCommunity-Discord-00A4DC?logo=discord&logoColor=white" alt="JellyfinCommunity Discord" />
-  </a>
-  
-  <a href="https://jellywatch.app/hub/jellyemu">
-    <img src="https://jellywatch.app/hub/jellyemu/badge.svg" alt="JellyfinCommunity Discord" />
-  </a>
+  <a href="https://github.com/Jellyfin-PG/JellyEmu/actions"><img src="https://img.shields.io/github/actions/workflow/status/Jellyfin-PG/JellyEmu/release.yml" alt="Release Status" /></a>
+  <a href="https://github.com/Jellyfin-PG/JellyEmu/releases"><img src="https://img.shields.io/github/downloads/Jellyfin-PG/JellyEmu/total?label=downloads" alt="Downloads" /></a>
+  <a href="https://github.com/orgs/Jellyfin-PG/projects/2"><img src="https://img.shields.io/badge/Project-Board-blue" alt="Project Board" /></a>
+  <a href="https://github.com/Jellyfin-PG/JellyEmu/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Jellyfin-PG/JellyEmu/ci.yml?branch=main&label=CI%20%26%20Tests" alt="CI Status" /></a>
+  <a href="https://github.com/Jellyfin-PG/JellyEmu/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/Jellyfin-PG/JellyEmu/codeql.yml?branch=main&label=CodeQL%20Security" alt="CodeQL Status" /></a>
+  <a href="https://groups.google.com/u/1/g/jellyemu"><img src="https://img.shields.io/badge/Google%20Groups-Join%20Community-4285F4?logo=google&logoColor=white" alt="Google Groups" /></a>
+  <a href="https://ko-fi.com/jellyemu"><img src="https://img.shields.io/badge/Kofi-Support%20JellyEmu-FF424D?logo=kofi&logoColor=white" alt="Kofi" /></a>
+  <a href="https://discord.gg/r3nTJdn7Vd"><img src="https://img.shields.io/badge/JellyEmu-Discord-5865F2?logo=discord&logoColor=white" alt="JellyEmu Discord" /></a>
+  <a href="https://discord.gg/rxZZHhpZQ8"><img src="https://img.shields.io/badge/JellyfinCommunity-Discord-00A4DC?logo=discord&logoColor=white" alt="JellyfinCommunity Discord" /></a>
+  <a href="https://jellywatch.app/hub/jellyemu"><img src="https://jellywatch.app/hub/jellyemu/badge.svg" alt="JellyWatch" /></a>
 </p>
 
 ---
