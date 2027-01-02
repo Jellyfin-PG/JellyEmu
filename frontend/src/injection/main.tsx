@@ -357,6 +357,7 @@ export function initInjection() {
   } catch {}
 
   window.addEventListener('message', (e: MessageEvent) => {
+    if (e.origin !== window.location.origin) return;
     if (e.data === 'close-jellyemu') {
       cleanupOverlays();
     }

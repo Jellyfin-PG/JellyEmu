@@ -190,7 +190,7 @@ export const injectionService = {
 
   deleteSaveSlot: async (itemId: string, userId: string, slot: number): Promise<boolean> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/save/${itemId}/${userId}?slot=${slot}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}?slot=${encodeURIComponent(String(slot))}`);
       const res = await fetch(url, {
         method: 'DELETE',
         headers: injectionService.getAuthHeaders()
@@ -203,7 +203,7 @@ export const injectionService = {
 
   getAllUserSrams: async (userId: string): Promise<import('../../types/injection').SramSaveEntry[]> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/srams/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/srams/${encodeURIComponent(userId)}`);
       const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
       if (!res.ok) return [];
       const data = await res.json();
@@ -218,7 +218,7 @@ export const injectionService = {
       const buf = await file.arrayBuffer();
       if (buf.byteLength < 8) return false;
       const isJson = file.name.toLowerCase().endsWith('.json');
-      const url = jellyfinApi.getApiUrl(`jellyemu/sram/${itemId}/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/sram/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}`);
       const headers = { ...injectionService.getAuthHeaders() };
       headers['Content-Type'] = isJson ? 'application/json' : 'application/octet-stream';
       const res = await fetch(url, {
@@ -234,7 +234,7 @@ export const injectionService = {
 
   deleteSram: async (itemId: string, userId: string): Promise<boolean> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/sram/${itemId}/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/sram/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}`);
       const res = await fetch(url, {
         method: 'DELETE',
         headers: injectionService.getAuthHeaders()
@@ -270,7 +270,7 @@ export const injectionService = {
     slot: number
   ): Promise<{ active: boolean; token?: string; shareUrl?: string; createdAt?: string }> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${itemId}/${userId}/${slot}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}/${encodeURIComponent(String(slot))}`);
       const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
       if (!res.ok) return { active: false };
       return await res.json();
@@ -285,7 +285,7 @@ export const injectionService = {
     slot: number
   ): Promise<{ active: boolean; token?: string; shareUrl?: string; createdAt?: string }> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${itemId}/${userId}/${slot}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}/${encodeURIComponent(String(slot))}`);
       const res = await fetch(url, {
         method: 'POST',
         headers: injectionService.getAuthHeaders()
@@ -299,7 +299,7 @@ export const injectionService = {
 
   revokeSaveShare: async (itemId: string, userId: string, slot: number): Promise<boolean> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${itemId}/${userId}/${slot}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/save/share/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}/${encodeURIComponent(String(slot))}`);
       const res = await fetch(url, {
         method: 'DELETE',
         headers: injectionService.getAuthHeaders()
@@ -312,7 +312,7 @@ export const injectionService = {
 
   getPlaytime: async (itemId: string, userId: string): Promise<{ seconds: number } | null> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/playtime/${itemId}/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/playtime/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}`);
       const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
       if (!res.ok) return null;
       return await res.json();
@@ -357,7 +357,7 @@ export const injectionService = {
 
   getRetroAchievementsList: async (itemId: string, userId: string): Promise<RetroAchievementsListResponse | null> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/list/${itemId}/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/list/${encodeURIComponent(itemId)}/${encodeURIComponent(userId)}`);
       const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
       if (!res.ok) return null;
       return await res.json();
@@ -427,7 +427,7 @@ export const injectionService = {
 
   getScopedPrefs: async (userId: string, scope: 'global' | 'system' | 'ra', targetId?: string): Promise<any> => {
     try {
-      let path = `jellyemu/prefs/${userId}?scope=${scope}`;
+      let path = `jellyemu/prefs/${encodeURIComponent(userId)}?scope=${encodeURIComponent(scope)}`;
       if (targetId) path += `&targetId=${encodeURIComponent(targetId)}`;
       const url = jellyfinApi.getApiUrl(path);
       const res = await fetch(url, { headers: injectionService.getAuthHeaders() });
@@ -446,7 +446,7 @@ export const injectionService = {
     targetId?: string
   ): Promise<boolean> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/prefs/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/prefs/${encodeURIComponent(userId)}`);
       const payload: any = {
         scope,
         preferences
@@ -466,7 +466,7 @@ export const injectionService = {
 
   deleteScopedPrefs: async (userId: string, scope: 'global' | 'system' | 'ra', targetId?: string, key?: string): Promise<boolean> => {
     try {
-      let path = `jellyemu/prefs/${userId}?scope=${scope}`;
+      let path = `jellyemu/prefs/${encodeURIComponent(userId)}?scope=${encodeURIComponent(scope)}`;
       if (targetId) path += `&targetId=${encodeURIComponent(targetId)}`;
       if (key) path += `&key=${encodeURIComponent(key)}`;
       const url = jellyfinApi.getApiUrl(path);
@@ -515,7 +515,7 @@ export const injectionService = {
     password: string
   ): Promise<{ success: boolean; message?: string }> => {
     try {
-      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/login/${userId}`);
+      const url = jellyfinApi.getApiUrl(`jellyemu/retroachievements/login/${encodeURIComponent(userId)}`);
       const res = await fetch(url, {
         method: 'POST',
         headers: injectionService.getAuthHeaders(),

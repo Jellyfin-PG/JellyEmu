@@ -31,12 +31,10 @@
                 window.removeEventListener('click', unlockAll, true);
             }
 
-            if (!unlocked) {
-                window.addEventListener('pointerdown', unlockAll, true);
-                window.addEventListener('keydown', unlockAll, true);
-                window.addEventListener('touchstart', unlockAll, true);
-                window.addEventListener('click', unlockAll, true);
-            }
+            window.addEventListener('pointerdown', unlockAll, true);
+            window.addEventListener('keydown', unlockAll, true);
+            window.addEventListener('touchstart', unlockAll, true);
+            window.addEventListener('click', unlockAll, true);
 
             AC.prototype.resume = function() {
                 if (!unlocked && this && this.state === 'suspended') {

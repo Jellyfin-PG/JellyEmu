@@ -13,7 +13,7 @@ let _currentAppearance: JellyEmuProfileAppearance = {
   avatarPreset: 'default',
   avatarBorder: 'none'
 };
-let _appearanceMap: Record<string, JellyEmuProfileAppearance> = {};
+let _appearanceMap = new Map<string, JellyEmuProfileAppearance>();
 let _mapFetchStarted = false;
 let _loadedUserId: string | null = null;
 let _initialized = false;
@@ -40,7 +40,7 @@ export function saveCachedAppearance(userId: string, appearance: JellyEmuProfile
   _currentAppearance = { ...appearance };
   const norm = normalizeUserId(userId);
   if (norm) {
-    _appearanceMap[norm] = { ...appearance };
+    _appearanceMap.set(norm, { ...appearance });
   }
   try {
     localStorage.setItem(`${STORAGE_KEY_PREFIX}${userId}`, JSON.stringify(_currentAppearance));
@@ -167,8 +167,8 @@ export function applyToAllAvatars(): void {
     }
 
     const appearance = uid === currentNorm
-      ? (_appearanceMap[uid] || _currentAppearance)
-      : _appearanceMap[uid];
+      ? (_appearanceMap.get(uid) || _currentAppearance)
+      : _appearanceMap.get(uid);
 
     if (!appearance || (appearance.avatarPreset === 'default' && appearance.avatarBorder === 'none')) {
       clearAvatarDecoration(node);
@@ -188,13 +188,15 @@ async function fetchPublicAppearanceMap(): Promise<void> {
     const data = await resp.json();
     const map = data?.avatars;
     if (map && typeof map === 'object') {
-      const next: Record<string, JellyEmuProfileAppearance> = {};
+      const next = new Map<string, JellyEmuProfileAppearance>();
       for (const [k, v] of Object.entries(map)) {
+        const normKey = normalizeUserId(k);
+        if (!normKey) continue;
         const val = v as any;
-        next[normalizeUserId(k)] = {
+        next.set(normKey, {
           avatarPreset: typeof val?.avatarPreset === 'string' ? val.avatarPreset : 'default',
           avatarBorder: typeof val?.avatarBorder === 'string' ? val.avatarBorder : 'none'
-        };
+        });
       }
       _appearanceMap = next;
       applyToAllAvatars();

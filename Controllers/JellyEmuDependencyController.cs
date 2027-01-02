@@ -343,6 +343,11 @@ namespace JellyEmu.Controllers
                 .GroupBy(i => i.Md5, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+            var installedBySha1 = installed
+                .Where(i => !string.IsNullOrEmpty(i.Sha1))
+                .GroupBy(i => i.Sha1, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
             var installedByName = installed
                 .Where(i => !string.IsNullOrEmpty(i.FileName))
                 .GroupBy(i => i.FileName, StringComparer.OrdinalIgnoreCase)
@@ -366,18 +371,41 @@ namespace JellyEmu.Controllers
                         .Select(fg =>
                         {
                             var f = fg.First();
-                            bool isFound = false;
-                            bool isActive = false;
-                            string status = "Missing";
-                            string? activePath = null;
+                            BiosInfo? match = null;
 
-                            if (installedByName.TryGetValue(f.FileNameOnly, out var instByName))
+                            // 1. Prefer exact filename match first (cores look for specific filenames)
+                            installedByName.TryGetValue(f.FileNameOnly, out match);
+
+                            // 2. Fallback to exact MD5 match (catches alternate extensions/filenames like sl31253.rom -> sl31253.bin)
+                            if (match == null)
                             {
-                                isFound = true;
-                                isActive = instByName.IsActive;
-                                status = instByName.Status;
-                                activePath = instByName.RelativePath;
+                                foreach (var candidate in fg)
+                                {
+                                    if (!string.IsNullOrEmpty(candidate.Md5) && installedByMd5.TryGetValue(candidate.Md5, out var byMd5))
+                                    {
+                                        match = byMd5;
+                                        break;
+                                    }
+                                }
                             }
+
+                            // 3. Fallback to exact SHA1 match
+                            if (match == null)
+                            {
+                                foreach (var candidate in fg)
+                                {
+                                    if (!string.IsNullOrEmpty(candidate.Sha1) && installedBySha1.TryGetValue(candidate.Sha1, out var bySha1))
+                                    {
+                                        match = bySha1;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            bool isFound = match != null;
+                            bool isActive = match?.IsActive ?? false;
+                            string status = match?.Status ?? "Missing";
+                            string? activePath = match?.RelativePath;
 
                             return new
                             {
@@ -611,7 +639,6 @@ namespace JellyEmu.Controllers
                     var rawTitle = element.GetProperty("title").GetString() ?? "";
                     var rawBody = element.TryGetProperty("body", out var bElProp) ? (bElProp.GetString() ?? "") : "";
 
-                    var labels = new List<string>();
                     string category = "";
                     bool isStructured = false;
 
@@ -620,7 +647,6 @@ namespace JellyEmu.Controllers
                         foreach (var l in labelsArray.EnumerateArray())
                         {
                             var name = l.GetProperty("name").GetString() ?? "";
-                            labels.Add(name);
 
                             var lowerName = name.ToLowerInvariant();
                             if (lowerName.StartsWith("jellyemu:"))

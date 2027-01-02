@@ -64,7 +64,19 @@ async function readStreamWithProgress(
 }
 
 self.onmessage = async (event: MessageEvent<DownloadRequest>) => {
-  const { url, headers } = event.data;
+  const { url: rawUrl, headers } = event.data;
+  let safeUrl: string;
+  try {
+    const resolved = new URL(rawUrl, self.location.origin);
+    if (resolved.origin !== self.location.origin || (resolved.protocol !== 'http:' && resolved.protocol !== 'https:')) {
+      throw new Error('Disallowed ROM URL origin');
+    }
+    safeUrl = resolved.toString();
+  } catch {
+    (self as DedicatedWorkerGlobalScope).postMessage({ type: 'done', ok: false, status: 400 });
+    return;
+  }
+  const url = safeUrl;
   try {
     let total = 0;
     let acceptRanges = false;

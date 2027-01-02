@@ -303,7 +303,7 @@ namespace JellyEmu.Controllers
             }
             catch (Exception ex)
             {
-                Logger.LogDebug(ex, "[JellyEmu] RA: Failed to fetch batch user completion progress for {UserId}", userId);
+                Logger.LogDebug(ex, "[JellyEmu] RA: Failed to fetch batch user completion progress for {UserId}", SanitizeForLog(userId));
             }
 
             var payload = new { connected = true, games };
@@ -474,7 +474,7 @@ namespace JellyEmu.Controllers
             }
             catch (Exception ex)
             {
-                Logger.LogWarning(ex, "[JellyEmu] RA: Failed to fetch user profile summary for {UserId}", userId);
+                Logger.LogWarning(ex, "[JellyEmu] RA: Failed to fetch user profile summary for {UserId}", SanitizeForLog(userId));
                 return Ok(new { connected = false });
             }
         }

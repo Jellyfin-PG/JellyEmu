@@ -146,6 +146,7 @@
     };
 
     window.addEventListener('message', function(e) {
+        if (e.origin !== window.location.origin) return;
         if (e.data === 'close-jellyemu') {
             var iframe = document.getElementById('jellyemu-iframe');
             if (iframe) {
